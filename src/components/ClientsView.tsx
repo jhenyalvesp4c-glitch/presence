@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { ClipboardCopy, Gavel, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { GripVertical, Building2, CalendarClock, Check, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
+import { GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Donut, Meter, Money, Ring, Sparkline } from "@/components/finance/charts";
@@ -490,7 +490,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const qc = useQueryClient(), create = useCreateTask(), toggle = useToggleTask(), cats = useCategories().data ?? [], files = useTaskFiles(), update = useUpdateTask(), del = useDeleteTask(), allClients = useAllClients().data ?? [], allPeople = useAllPeople().data ?? [], [editing, setEditing] = useState<Task | null>(null), [applying, setApplying] = useState(false), [dragId, setDragId] = useState<string | null>(null);
   const move = (from: number, to: number) => { const ids = moveItem(tasks, from, to).map((t) => t.id); if (ids.join() === tasks.map((t) => t.id).join()) return; void saveClientOrder(ids).then(() => qc.invalidateQueries({ queryKey: ["tasks"] })).catch((e: Error) => toast.error(e.message)); };
-  const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
+  const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [bell, setBell] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none focus:border-cyan/60 [color-scheme:dark]";
   const catName = (id: string | null | undefined) => cats.find((x) => x.id === id)?.name;
   // sem categoria escolhida, a tarefa vai para "Clientes" (não para "Demandas"): assim, nas Tarefas, dá para separar tudo o que é para os clientes
@@ -561,23 +561,38 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
         </div>
       </div>}
       {adding && (
-      <form onSubmit={(e) => { e.preventDefault(); void add(); }} onPaste={files.onPaste} onDrop={files.onDrop} onDragOver={files.onDragOver} className="space-y-2 rounded-2xl border border-cyan/30 bg-black/25 p-3 backdrop-blur" data-testid="cliente-tarefa-form">
-        <div className="flex items-center justify-between"><div className="flex rounded-full border border-white/10 p-0.5 text-[0.7rem]" role="radiogroup" aria-label="O que criar"><button type="button" role="radio" aria-checked={kind === "tarefa"} onClick={() => setKind("tarefa")} data-testid="nova-tarefa-tipo" className={`rounded-full px-3 py-1 ${kind === "tarefa" ? "bg-cyan/15 text-cyan" : "text-muted-foreground"}`}>Tarefa</button><button type="button" role="radio" aria-checked={kind === "frente"} onClick={() => setKind("frente")} data-testid="nova-frente-tipo" className={`rounded-full px-3 py-1 ${kind === "frente" ? "bg-violet/20 text-violet" : "text-muted-foreground"}`}>Frente (com subtarefas)</button></div><button type="button" onClick={() => setAdding(false)} aria-label="Fechar" className="text-muted-foreground hover:text-foreground"><X size={14} /></button></div>
-        <div className="flex gap-2"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "frente" ? "Nome da frente (ex.: Campanha começa hoje)" : `Nova tarefa para ${client.name} (ex.: Treinamento)`} aria-label="Nova tarefa do cliente" data-testid="cliente-tarefa-titulo" autoFocus className={field} /><button type="submit" disabled={!title.trim() || create.isPending || files.busy} className="rounded-full border border-cyan/60 px-4 text-sm text-cyan transition hover:bg-cyan/10 disabled:opacity-40">{files.busy ? "Enviando…" : "Criar"}</button></div>
+      <form onSubmit={(e) => { e.preventDefault(); void add(); }} onPaste={files.onPaste} onDrop={files.onDrop} onDragOver={files.onDragOver} className="ex-card ex-glass space-y-4 px-4 py-4" style={{ "--rail": kind === "frente" ? "var(--violet)" : "var(--cyan)" } as CSSProperties} data-testid="cliente-tarefa-form">
+        <div className="flex items-center justify-between">
+          <div className="flex gap-5 text-sm" role="radiogroup" aria-label="O que criar">
+            {([["tarefa", "Tarefa"], ["frente", "Frente"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} data-testid={k === "frente" ? "nova-frente-tipo" : "nova-tarefa-tipo"} className={`border-b pb-1 transition ${kind === k ? (k === "frente" ? "border-violet text-violet" : "border-cyan text-cyan") : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+          </div>
+          <button type="button" onClick={() => setAdding(false)} aria-label="Fechar" className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><X size={14} /></button>
+        </div>
+        <div className="flex items-end gap-3">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "frente" ? "Nome da frente" : "O que precisa ser feito?"} aria-label="Nova tarefa do cliente" data-testid="cliente-tarefa-titulo" autoFocus maxLength={200} className="min-w-0 flex-1 border-0 border-b border-white/15 bg-transparent pb-2 font-display text-lg outline-none transition placeholder:text-muted-foreground/50 focus:border-cyan focus:shadow-[0_1px_0_0_var(--cyan)]" />
+          <button type="submit" disabled={!title.trim() || create.isPending || files.busy} aria-label="Criar" data-testid="cliente-tarefa-criar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan to-violet text-background shadow-[0_0_22px_-4px_var(--cyan)] transition hover:scale-105 active:scale-95 disabled:opacity-30 disabled:shadow-none">{files.busy || create.isPending ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={17} />}</button>
+        </div>
         {kind === "frente" && (
           <div className="space-y-2" data-testid="nova-frente-campos">
-            <textarea value={subsText} onChange={(e) => setSubsText(e.target.value)} rows={4} placeholder={"Subtarefas, uma por linha\nProduto aprovado?\nTem estoque?\nPreço correto?"} aria-label="Subtarefas, uma por linha" data-testid="nova-frente-subs" className={`${field} w-full resize-y`} />
-            <div className="flex rounded-full border border-white/10 p-0.5 text-[0.66rem]" role="radiogroup" aria-label="Ordem das subtarefas"><button type="button" role="radio" aria-checked={subMode === "par"} onClick={() => setSubMode("par")} className={`flex-1 rounded-full px-3 py-1 ${subMode === "par" ? "bg-cyan/15 text-cyan" : "text-muted-foreground"}`}>Ao mesmo tempo</button><button type="button" role="radio" aria-checked={subMode === "seq"} onClick={() => setSubMode("seq")} className={`flex-1 rounded-full px-3 py-1 ${subMode === "seq" ? "bg-violet/20 text-violet" : "text-muted-foreground"}`}>Em ordem</button></div>
+            <textarea value={subsText} onChange={(e) => setSubsText(e.target.value)} rows={3} placeholder={"Subtarefas, uma por linha\nProduto aprovado?\nTem estoque?"} aria-label="Subtarefas, uma por linha" data-testid="nova-frente-subs" className="w-full resize-none border-0 border-l border-violet/40 bg-transparent pl-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50 focus:border-violet" />
+            <div className="flex items-center gap-2 text-[0.7rem]" role="radiogroup" aria-label="Ordem das subtarefas">
+              <button type="button" role="radio" aria-checked={subMode === "par"} onClick={() => setSubMode("par")} className={subMode === "par" ? "text-cyan" : "text-muted-foreground hover:text-foreground"}>Ao mesmo tempo</button><span className="text-white/20">·</span>
+              <button type="button" role="radio" aria-checked={subMode === "seq"} onClick={() => setSubMode("seq")} className={subMode === "seq" ? "text-violet" : "text-muted-foreground hover:text-foreground"}>Em ordem</button>
+            </div>
           </div>)}
-        <TaskFilePicker files={files} />
-        {kind === "tarefa" && <button type="button" onClick={() => setOpen((o) => !o)} className="text-[0.7rem] text-muted-foreground hover:text-cyan">{open ? "Menos opções" : "Data, hora, categoria e lembrete"}</button>}
-        {(open || kind === "frente") && (
-          <div className="space-y-2">
-            <div className="flex gap-2"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Data" className={field} /><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Hora" className={field} /></div>
-            <select value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Para quem?" data-testid="tarefa-para-quem" className={`${field} w-full`}><option value="" className="bg-popover">Para quem? (ninguém)</option>{people.map((p) => <option key={p.id} value={p.id} className="bg-popover">{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}<option value={NEW} className="bg-popover">+ nova pessoa…</option></select>
-            {personId === NEW && <div className="flex gap-2"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome" aria-label="Nome da pessoa" maxLength={120} className={field} /><input value={newRole} onChange={(e) => setNewRole(e.target.value)} placeholder="Função" aria-label="Função da pessoa" maxLength={120} className={field} /></div>}
-            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria" className={`${field} w-full`}><option value="" className="bg-popover">Clientes (padrão)</option>{cats.map((x) => <option key={x.id} value={x.id} className="bg-popover">{x.name}</option>)}</select>
-            <div><p className="mb-1 text-[0.7rem] text-muted-foreground">Lembrar antes {(!date || !time) && "(precisa de data e hora)"}</p><RemindPicker value={remind} onChange={setRemind} disabled={!date || !time} /></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <TaskFilePicker files={files} compact />
+          <label className={`${PILL} focus-within:border-cyan/60`}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Data" className="w-[7.8rem] bg-transparent outline-none [color-scheme:dark]" /></label>
+          <label className={`${PILL} focus-within:border-cyan/60`}><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Hora" className="w-[5.2rem] bg-transparent outline-none [color-scheme:dark]" /></label>
+          <button type="button" onClick={() => setBell((v) => !v)} aria-pressed={bell || remind.length > 0} aria-label="Lembrar antes" className={`${PILL} ${bell || remind.length > 0 ? "!border-cyan/50 !text-cyan" : ""}`}><Bell size={13} />{remind.length > 0 && <b className="tabular-nums">{remind.length}</b>}</button>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-pressed={open} aria-label="Mais opções" className={`${PILL} ${open ? "!border-cyan/50 !text-cyan" : ""}`}><MoreHorizontal size={14} /></button>
+        </div>
+        {(bell || remind.length > 0) && <div className="space-y-1.5"><RemindPicker value={remind} onChange={setRemind} disabled={!date || !time} />{(!date || !time) && <p className="text-[0.66rem] text-muted-foreground">Escolha a data e a hora para poder ser lembrada antes.</p>}</div>}
+        {open && (
+          <div className="flex flex-wrap gap-2">
+            <label className={PILL}><Users size={13} /><select value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Para quem?" data-testid="tarefa-para-quem" className="max-w-[10rem] bg-transparent outline-none"><option value="" className="bg-popover">Para quem?</option>{people.map((p) => <option key={p.id} value={p.id} className="bg-popover">{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}<option value={NEW} className="bg-popover">+ nova pessoa…</option></select></label>
+            <label className={PILL}><ListChecks size={13} /><select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria" className="max-w-[10rem] bg-transparent outline-none"><option value="" className="bg-popover">Clientes</option>{cats.map((x) => <option key={x.id} value={x.id} className="bg-popover">{x.name}</option>)}</select></label>
+            {personId === NEW && <div className="flex w-full gap-2"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome" aria-label="Nome da pessoa" maxLength={120} className="min-w-0 flex-1 border-0 border-b border-white/15 bg-transparent pb-1 text-sm outline-none focus:border-cyan" /><input value={newRole} onChange={(e) => setNewRole(e.target.value)} placeholder="Função" aria-label="Função da pessoa" maxLength={120} className="min-w-0 flex-1 border-0 border-b border-white/15 bg-transparent pb-1 text-sm outline-none focus:border-cyan" /></div>}
           </div>
         )}
       </form>
@@ -599,6 +614,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
 }
 
 const NEW = "__nova";
+const PILL = "flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-xs text-muted-foreground transition hover:border-cyan/40 hover:text-foreground";
 
 /** Pessoas do cliente (nome e função). Dá para criar de uma vez as tarefas de "novo usuário" de cada uma. */
 function PeopleTab({ client, people, tasks }: { client: Client; people: Person[]; tasks: Task[] }) {

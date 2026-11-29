@@ -34,15 +34,15 @@ export function useTaskFiles(existing: Attachment[] = []) {
 export type TaskFiles = ReturnType<typeof useTaskFiles>;
 
 /** Botão "Anexar imagem" + miniaturas do que vai junto com a tarefa (as novas e as já salvas). */
-export function TaskFilePicker({ files }: { files: TaskFiles }) {
+export function TaskFilePicker({ files, compact = false }: { files: TaskFiles; compact?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [, setTick] = useState(0);
   useEffect(() => { primePaths(files.kept.map((k) => k.path)).then((any) => { if (any) setTick((t) => t + 1); }).catch(() => undefined); }, [files.kept]);
   return (
     <div data-testid="tarefa-imagens">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => input.current?.click()} className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-cyan/50 hover:text-cyan" data-testid="tarefa-anexar"><ImagePlus size={13} /> Anexar imagem ou arquivo</button>
-        <span className="text-[0.68rem] text-muted-foreground">ou cole um print (Ctrl+V) ou arraste para cá</span>
+        <button type="button" onClick={() => input.current?.click()} title="Anexar imagem ou arquivo (ou cole um print, ou arraste para cá)" aria-label="Anexar imagem ou arquivo" className={compact ? "flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-xs text-muted-foreground transition hover:border-cyan/40 hover:text-foreground" : "flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-cyan/50 hover:text-cyan"} data-testid="tarefa-anexar"><ImagePlus size={13} />{compact ? (files.count > 0 ? ` ${files.count}` : "") : " Anexar imagem ou arquivo"}</button>
+        {!compact && <span className="text-[0.68rem] text-muted-foreground">ou cole um print (Ctrl+V) ou arraste para cá</span>}
         <input ref={input} type="file" multiple hidden onChange={(e) => { void files.add([...(e.target.files ?? [])]); e.target.value = ""; }} />
       </div>
       {files.count > 0 && (
