@@ -1,7 +1,7 @@
 /** Painel do topo de Clientes pensado para quem dá suporte: o que está atrasado, o que é para hoje e quem está sem próxima etapa. */
 import { byAttention, clientSteps, clientTaskStats, type TaskStats } from "./client-progress";
 
-export type PTask = { id: string; title: string; client_id?: string | null | undefined; done: boolean; due_date?: string | null | undefined; due_time?: string | null | undefined; done_at?: string | null | undefined; created_at?: string | undefined; client_order?: number | null | undefined };
+export type PTask = { sub_mode?: string | null | undefined; id: string; title: string; client_id?: string | null | undefined; done: boolean; due_date?: string | null | undefined; due_time?: string | null | undefined; done_at?: string | null | undefined; created_at?: string | undefined; client_order?: number | null | undefined };
 export type PClient = { id: string; name: string; status: string };
 export type PanelRow = { id: string; name: string; overdue: number; today: number; pending: number; pct: number; next: string | null; /** posição da etapa atual (1…n); 0 = tudo feito/sem tarefas */ step: number; /** dias desde a última etapa concluída (quanto tempo está nesta etapa); nulo se não dá para saber */ days: number | null; level: "late" | "warn" | "ok" | "idle" };
 export type Stage = { name: string; step: number; waiting: boolean; rows: PanelRow[] };
@@ -26,7 +26,7 @@ export function daysInStage(tasks: PTask[], clientId: string, today: string): nu
 export function workPanel(clients: PClient[], tasks: PTask[], today: string): Panel {
   const active = activeOf(clients);
   const rows = active.map((c): PanelRow & { s: TaskStats } => {
-    const s = clientTaskStats(tasks, c.id, today), st = clientSteps(tasks, c.id);
+    const s = clientTaskStats(tasks, c.id, today), st = clientSteps(tasks.filter((t) => !t.sub_mode), c.id);
     const level: PanelRow["level"] = s.overdue > 0 ? "late" : s.today > 0 ? "warn" : s.pending > 0 ? "ok" : "idle";
     return { id: c.id, name: c.name, overdue: s.overdue, today: s.today, pending: s.pending, pct: s.pct, next: st.next?.title ?? null, level, s, step: st.current, days: st.next ? daysInStage(tasks, c.id, today) : null };
   }).sort((a, b) => Number(a.pending === 0) - Number(b.pending === 0) || byAttention(a.s, b.s) || a.name.localeCompare(b.name, "pt-BR"));
@@ -62,10 +62,10 @@ export function weekPlan(clients: PClient[], tasks: PTask[], today: string): Wee
 export function stagesOf(rows: PanelRow[]): Stage[] {
   const by = new Map<string, Stage>();
   for (const r of rows) {
-    const name = r.next ?? (r.step === 0 && r.pct === 100 ? "Tudo feito" : "Sem tarefas");
+    const name = r.next ?? (r.pending > 0 ? "Só frentes em andamento" : r.step === 0 && r.pct === 100 ? "Tudo feito" : "Sem tarefas");
     const st = by.get(name) ?? { name, step: r.next ? r.step : 999, waiting: isWaiting(r.next), rows: [] };
     st.step = Math.min(st.step, r.next ? r.step : 999); st.rows.push(r); by.set(name, st);
   }
-  const rank = (n: string) => (n === "Tudo feito" ? 1001 : n === "Sem tarefas" ? 1000 : 0);
+  const rank = (n: string) => (n === "Tudo feito" ? 1001 : n === "Sem tarefas" ? 1000 : n === "Só frentes em andamento" ? 500 : 0);
   return [...by.values()].map((st) => ({ ...st, rows: [...st.rows].sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.name.localeCompare(b.name, "pt-BR")) })).sort((a, b) => rank(a.name) - rank(b.name) || a.step - b.step || b.rows.length - a.rows.length || a.name.localeCompare(b.name, "pt-BR"));
 }

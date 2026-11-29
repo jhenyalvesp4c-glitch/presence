@@ -1,0 +1,83 @@
+/** Frentes na ficha e no card do cliente: tarefas-mãe com subtarefas que andam ao mesmo tempo. */
+import { AlarmClock, Check, ChevronDown, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { useState, type CSSProperties, type MouseEvent } from "react";
+import { toast } from "sonner";
+
+import { addSub, byUrgency, canToggle, frontTone, nextSub, removeSub, subProgress, subsOf, toggleSub } from "@/lib/fronts";
+import { useSetSubMode, useSetSubtasks, useToggleTask } from "@/lib/data/tasks";
+import type { Task } from "@/lib/types";
+
+const COLOR = { late: "var(--destructive)", soon: "var(--amber)", later: "var(--cyan)", open: "var(--violet)", done: "var(--emerald)" } as const;
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const when = (t: Task) => (t.due_date ? `${dm(t.due_date)}${t.due_time ? ` ${t.due_time.slice(0, 5)}` : ""}` : "");
+
+/** Cartão de uma frente, na aba Tarefas da ficha. */
+export function FrontCard({ task: t, now, open, onFlip, onEdit, onDelete }: { task: Task; now: number; open: boolean; onFlip: () => void; onEdit: () => void; onDelete: () => void }) {
+  const setSubs = useSetSubtasks(), setMode = useSetSubMode(), toggleTask = useToggleTask();
+  const tone = frontTone(t, now), c = COLOR[tone.kind], subs = subsOf(t), p = subProgress(t), next = nextSub(t);
+  const [txt, setTxt] = useState(""), [menu, setMenu] = useState(false);
+  const err = (e: unknown) => toast.error((e as Error).message);
+  const run = (patch: ReturnType<typeof toggleSub>) => { if (patch) setSubs.mutate({ id: t.id, ...patch }, { onError: err }); };
+  const urgent = tone.kind === "late" || tone.kind === "soon";
+  return (
+    <div className={urgent ? "ai-border" : ""} data-testid="frente">
+      <div className={`ex-card ex-glass card-sheen ${tone.kind === "done" ? "opacity-60" : ""}`} style={{ "--rail": c } as CSSProperties}>
+        <div className="flex items-center gap-1 pr-2">
+          <button onClick={onFlip} aria-expanded={open} data-testid="frente-abrir" className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className={`break-words text-sm font-medium ${tone.kind === "done" ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>{tone.chip && <span className="flex items-center gap-1 text-[0.68rem] font-semibold" style={{ color: c }}><AlarmClock size={11} />{tone.chip}</span>}</p>
+              <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{next ? `Próxima: ${next.title}` : subs.length ? "Tudo feito" : "Sem subtarefas ainda"}{subs.length > 0 && ` · ${p.done}/${p.total}`}{t.due_date && ` · ${when(t)}`}</p>
+              <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(p.pct, 3)}%`, background: `linear-gradient(90deg, var(--cyan), ${c})` }} /></span>
+            </div>
+            <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition ${open ? "rotate-180" : ""}`} />
+          </button>
+          <button type="button" onClick={onEdit} aria-label={`Editar ${t.title}`} data-testid="frente-editar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Pencil size={14} /></button>
+          <button type="button" onClick={() => setMenu((v) => !v)} aria-label={`Mais opções de ${t.title}`} aria-expanded={menu} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><MoreHorizontal size={15} /></button>
+        </div>
+        {menu && <div className="flex justify-end border-t border-white/10 px-3.5 py-2"><button type="button" onClick={() => { setMenu(false); onDelete(); }} data-testid="frente-excluir" className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-destructive transition hover:bg-destructive/10"><Trash2 size={12} /> Excluir frente</button></div>}
+        {open && (
+          <div className="space-y-2 border-t border-white/10 px-3.5 pb-3 pt-2.5">
+            <div className="flex items-center justify-between gap-2"><p className="mono-caps">Subtarefas</p>
+              <div className="flex rounded-full border border-white/10 p-0.5 text-[0.62rem]" role="radiogroup" aria-label="Ordem das subtarefas">
+                <button role="radio" aria-checked={t.sub_mode === "par"} onClick={() => setMode.mutate({ id: t.id, mode: "par" }, { onError: err })} data-testid="frente-modo-par" className={`rounded-full px-2.5 py-0.5 ${t.sub_mode === "par" ? "bg-cyan/15 text-cyan" : "text-muted-foreground"}`}>Ao mesmo tempo</button>
+                <button role="radio" aria-checked={t.sub_mode === "seq"} onClick={() => setMode.mutate({ id: t.id, mode: "seq" }, { onError: err })} data-testid="frente-modo-seq" className={`rounded-full px-2.5 py-0.5 ${t.sub_mode === "seq" ? "bg-violet/20 text-violet" : "text-muted-foreground"}`}>Em ordem</button>
+              </div>
+            </div>
+            <ul className="space-y-0.5">
+              {subs.map((s) => { const locked = !canToggle(t, s.id); return (
+                <li key={s.id} className="group flex items-center gap-1" data-testid="subtarefa">
+                  <button onClick={() => run(toggleSub(t, s.id))} disabled={locked} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm transition ${locked ? "opacity-40" : "hover:bg-white/[0.05]"}`}>
+                    <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${s.done ? "border-emerald bg-emerald/20 text-emerald" : t.sub_mode === "seq" && next?.id === s.id ? "border-violet shadow-[0_0_10px_var(--violet)]" : "border-white/30"}`}>{s.done && <Check size={11} style={{ animation: "ex-tick .45s both" }} />}</span>
+                    <span className={`break-words ${s.done ? "text-muted-foreground line-through" : ""}`}>{s.title}</span>
+                  </button>
+                  <button type="button" onClick={() => setSubs.mutate({ id: t.id, ...removeSub(t, s.id) }, { onError: err })} aria-label={`Remover ${s.title}`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground/40 transition hover:bg-white/10 hover:text-destructive"><X size={12} /></button>
+                </li>); })}
+            </ul>
+            <form onSubmit={(e) => { e.preventDefault(); const patch = addSub(t, txt); if (!patch) return; setSubs.mutate({ id: t.id, ...patch }, { onSuccess: () => setTxt(""), onError: err }); }} className="flex gap-2"><input value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="+ subtarefa" aria-label={`Nova subtarefa de ${t.title}`} data-testid="subtarefa-nova" maxLength={200} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-2.5 py-1.5 text-base outline-none focus:border-cyan/60 md:text-xs" /></form>
+            {subs.length === 0 && !t.done && <button type="button" onClick={() => toggleTask.mutate({ id: t.id, done: true }, { onError: err })} className="text-[0.7rem] text-emerald hover:underline">Concluir a frente</button>}
+            {t.done && subs.length === 0 && <button type="button" onClick={() => toggleTask.mutate({ id: t.id, done: false }, { onError: err })} className="text-[0.7rem] text-muted-foreground hover:underline">Reabrir</button>}
+          </div>)}
+      </div>
+    </div>
+  );
+}
+
+/** Linhas das frentes abertas no card do cliente (mais urgente primeiro), cada uma com o ✓ da próxima ação. */
+export function FrontLines({ fronts, now, max = 3 }: { fronts: Task[]; now: number; max?: number }) {
+  const setSubs = useSetSubtasks(), toggleTask = useToggleTask();
+  const open = byUrgency(fronts.filter((f) => !f.done), now), shown = open.slice(0, max);
+  if (!shown.length) return null;
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  const err = (e: unknown) => toast.error((e as Error).message);
+  return (
+    <ul className="mt-2.5 space-y-1.5" data-testid="cliente-frentes" onClick={stop}>
+      {shown.map((f) => { const tone = frontTone(f, now), c = COLOR[tone.kind], nx = nextSub(f), p = subProgress(f); return (
+        <li key={f.id} className="flex items-center gap-2.5 rounded-xl border bg-white/[0.03] px-3 py-2" style={{ borderColor: `color-mix(in oklab, ${c} 35%, transparent)` }} data-testid="cliente-frente">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c, boxShadow: `0 0 10px ${c}` }} />
+          <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{f.title}{tone.chip && <span className="ml-1.5 font-normal" style={{ color: c }}>· {tone.chip}</span>}</p><p className="break-words text-[0.68rem] text-muted-foreground">{nx ? `Próxima: ${nx.title}` : p.total ? "Tudo feito" : "Sem subtarefas"}{p.total > 0 && ` · ${p.done}/${p.total}`}</p></div>
+          <button type="button" onClick={(e) => { stop(e); if (nx) { const patch = toggleSub(f, nx.id); if (patch) setSubs.mutate({ id: f.id, ...patch }, { onError: err }); } else toggleTask.mutate({ id: f.id, done: true }, { onError: err }); }} aria-label={nx ? `Concluir: ${nx.title}` : `Concluir ${f.title}`} data-testid="cliente-frente-concluir" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90"><Check size={13} /></button>
+        </li>); })}
+      {open.length > max && <li className="text-center text-[0.66rem] text-muted-foreground">+{open.length - max} frente{open.length - max === 1 ? "" : "s"}</li>}
+    </ul>
+  );
+}

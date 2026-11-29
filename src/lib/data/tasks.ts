@@ -4,7 +4,7 @@ import { deadlineIso, type Demand } from "../demands";
 import type { Category, Color, Priority, Task } from "../types";
 import { must, supabase } from "./db";
 
-const TASK_COLS = "id, title, description, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id";
+const TASK_COLS = "id, title, description, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks";
 
 export function useCategories() {
   return useQuery({
@@ -45,6 +45,8 @@ export type NewTask = {
   attachments?: { path: string; name: string; mime: string; size: number }[];
   client_order?: number | null;
   person_id?: string | null;
+  sub_mode?: "par" | "seq" | null;
+  subtasks?: { id: string; title: string; done: boolean }[];
 };
 
 /** Cria a tarefa no topo da lista manual (usado pela tela e pelo MCP). `extra` leva os campos novos (origem, vínculos). */
@@ -64,6 +66,26 @@ export function useCreateTask() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (t: NewTask) => createTaskRow(t),
+    onSuccess: invalidate,
+  });
+}
+
+/** Grava as subtarefas de uma frente (e se ela está concluída). */
+export function useSetSubtasks() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, subtasks, done }: { id: string; subtasks: { id: string; title: string; done: boolean }[]; done: boolean }) => {
+      must(await supabase.from("tasks").update({ subtasks, done, done_at: done ? new Date().toISOString() : null }).eq("id", id).select("id"));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** Troca entre "ao mesmo tempo" e "em ordem". */
+export function useSetSubMode() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, mode }: { id: string; mode: "par" | "seq" }) => { must(await supabase.from("tasks").update({ sub_mode: mode }).eq("id", id).select("id")); },
     onSuccess: invalidate,
   });
 }

@@ -103,3 +103,8 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Reuniões do cliente
 - Aba Reuniões da ficha: **Iniciar agora** (abre /reunioes já ligada ao cliente e começa a gravar; `?gravar=1&cliente=<id>`), **Agendar** (cria um compromisso com data, hora, local e lembrete, ligado ao cliente: aparece em Tarefas, no Calendário e na ficha) e a lista de agendadas/gravadas. O microfone de uma reunião agendada conclui o compromisso sozinho quando a ata é salva (`?agendada=<id>`). Código: `client-meetings.ts`, `MeetingsTab`.
+
+## Frentes (tarefas ao mesmo tempo)
+- **Frente** = tarefa-mãe com **subtarefas** que andam em paralelo (`tasks.sub_mode` = `par`|`seq`, `tasks.subtasks` jsonb). Tem prazo (data/hora), progresso e conclui sozinha quando a última subtarefa é marcada. "Em ordem" libera uma subtarefa por vez.
+- Ficha → Tarefas: as frentes ficam no topo (mais urgente primeiro, borda de luz se atrasada/perto do prazo); as tarefas comuns continuam na linha do tempo "Etapas em ordem". Criar: botão + → "Frente (com subtarefas)" (uma subtarefa por linha).
+- Card do cliente: a etapa atual (ordem) + até 3 frentes abertas, cada uma com a próxima ação e ✓. As frentes contam nos chips de atrasadas/hoje e no painel de Prioridades. Lógica pura em `src/lib/fronts.ts`; telas em `FrontCard.tsx`.

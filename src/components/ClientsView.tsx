@@ -36,6 +36,8 @@ import { SetupSummary } from "@/components/SetupGuide";
 import { MAX_PENDING, readPending, sizeLabel, toPending, type Pending } from "@/lib/brain-files";
 import { signedUrls } from "@/lib/data/brain";
 import { useAllClients, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
+import { FrontCard, FrontLines } from "@/components/FrontCard";
+import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
 import { CreateDefaultButton, QuickTask, StepDoneButton } from "@/components/ClientCardParts";
@@ -85,6 +87,8 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const sel = clients.find((c) => c.id === selId) ?? null;
   // tarefas de cada cliente: filtro "quem precisa de mim" (atrasadas, hoje, pendentes, sem tarefas, em dia)
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("todos"), [padrao, setPadrao] = useState(false);
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
@@ -185,10 +189,10 @@ export function ClientsView({ projectId }: { projectId: string }) {
                           <span title={taskProg(c.id).total ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={taskProg(c.id).pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{taskProg(c.id).total ? `${taskProg(c.id).pct}%` : "—"}</span></Ring></span>
                         </div>
                         {(() => {
-                          const st = stats.get(c.id)!, sp = clientSteps(allTasks, c.id);
+                          const st = stats.get(c.id)!, sp = clientSteps(allTasks.filter((x) => !isFront(x)), c.id), frentes = allTasks.filter((x) => x.client_id === c.id && isFront(x));
                           const tone2 = sp.total === 0 ? "border-white/10 bg-white/[0.03]" : sp.current === 0 ? "border-emerald/50 bg-emerald/10" : st.overdue > 0 ? "border-rose-400/60 bg-rose-400/10" : "border-cyan/50 bg-cyan/10";
-                          return (
-                            <div className={`mt-3 rounded-xl border px-3 py-2 ${tone2}`} data-testid="cliente-etapa">
+                          return (<>
+                            {!(sp.total === 0 && frentes.length > 0) && <div className={`mt-3 rounded-xl border px-3 py-2 ${tone2}`} data-testid="cliente-etapa">
                               {sp.total === 0 ? <><p className="text-[0.72rem] text-muted-foreground">Nenhuma etapa criada ainda.</p><CreateDefaultButton clientId={c.id} /></> : sp.current === 0 ? (
                                 <p className="text-[0.78rem] font-semibold text-emerald">✓ Todas as {sp.total} etapas feitas</p>
                               ) : (
@@ -199,7 +203,9 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                   {sp.missing.length > 1 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={sp.missing.slice(1).map((x) => x.title).join(" · ")}>Depois: {sp.missing.slice(1, 3).map((x) => x.title).join(" · ")}{sp.missing.length > 3 ? ` · +${sp.missing.length - 3}` : ""}</p>}
                                 </>
                               )}
-                            </div>);
+                            </div>}
+                            <FrontLines fronts={frentes} now={nowMs} />
+                          </>);
                         })()}
                         {(() => {
                           const st = stats.get(c.id)!, nx = nextDated(allTasks, c.id), who = (peopleByClient.get(c.id) ?? []).map((x) => x.name);
@@ -478,7 +484,10 @@ function CopyPass({ user, pass }: { user: string; pass: string }) {
 }
 
 /** Tarefas, compromissos, treinamentos e implantações ligados ao cliente — e um jeito rápido de criar mais, já vinculadas. */
-function ClientTasks({ client, tasks, people }: { client: Client; tasks: Task[]; people: Person[] }) {
+function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: Task[]; people: Person[] }) {
+  const tasks = every.filter((t) => !isFront(t)), fronts = every.filter(isFront);
+  const [nowMs, setNowMs] = useState(() => Date.now()), [openFronts, setOpenFronts] = useState<Set<string>>(new Set()), [kind, setKind] = useState<"tarefa" | "frente">("tarefa"), [subMode, setSubMode] = useState<"par" | "seq">("par"), [subsText, setSubsText] = useState("");
+  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const qc = useQueryClient(), create = useCreateTask(), toggle = useToggleTask(), cats = useCategories().data ?? [], files = useTaskFiles(), update = useUpdateTask(), del = useDeleteTask(), allClients = useAllClients().data ?? [], allPeople = useAllPeople().data ?? [], [editing, setEditing] = useState<Task | null>(null), [applying, setApplying] = useState(false), [dragId, setDragId] = useState<string | null>(null);
   const move = (from: number, to: number) => { const ids = moveItem(tasks, from, to).map((t) => t.id); if (ids.join() === tasks.map((t) => t.id).join()) return; void saveClientOrder(ids).then(() => qc.invalidateQueries({ queryKey: ["tasks"] })).catch((e: Error) => toast.error(e.message)); };
   const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
@@ -493,23 +502,33 @@ function ClientTasks({ client, tasks, people }: { client: Client; tasks: Task[];
     const client_order = await nextClientOrder(client.id).catch(() => null);
     let person_id: string | null = personId && personId !== NEW ? personId : null;
     if (personId === NEW && newName.trim()) { try { person_id = (await createPerson(client.id, newName, newRole)).id; void qc.invalidateQueries({ queryKey: ["client-people"] }); } catch (e) { toast.error(`Não consegui criar a pessoa: ${(e as Error).message}`); return; } }
-    create.mutate({ title: title.trim(), category_id, ...(person_id ? { person_id } : {}), ...(client_order !== null ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id },
-      { onSuccess: () => { setTitle(""); setDate(""); setTime(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(`Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
+    const front = kind === "frente";
+    create.mutate({ title: title.trim(), category_id, ...(front ? { sub_mode: subMode, subtasks: parseSubLines(subsText) } : {}), ...(person_id ? { person_id } : {}), ...(client_order !== null && !front ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id },
+      { onSuccess: () => { setTitle(""); setDate(""); setTime(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); setSubsText(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(front ? `Frente criada · ${client.name}` : `Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
   };
   return (
     <div className="space-y-3" data-testid="cliente-tarefas">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 font-display text-sm font-semibold"><ListChecks size={15} className="text-cyan" /> Tarefas <span className="font-normal text-muted-foreground">({tasks.length})</span></h4>
-        {tasks.length > 0 && <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Mostrar tarefas" data-testid="cliente-tarefas-filtro" className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-xs outline-none focus:border-cyan/60"><option value="abertas" className="bg-popover">Abertas</option><option value="todas" className="bg-popover">Todas</option><option value="feitas" className="bg-popover">Concluídas</option></select>}
+        <h4 className="flex items-center gap-2 font-display text-sm font-semibold"><ListChecks size={15} className="text-cyan" /> Tarefas <span className="font-normal text-muted-foreground">({every.length})</span></h4>
+        {every.length > 0 && <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Mostrar tarefas" data-testid="cliente-tarefas-filtro" className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-xs outline-none focus:border-cyan/60"><option value="abertas" className="bg-popover">Abertas</option><option value="todas" className="bg-popover">Todas</option><option value="feitas" className="bg-popover">Concluídas</option></select>}
       </div>
-      {tasks.length === 0 && (
+      {every.length === 0 && (
         <div className="space-y-2 py-3 text-center">
           <p className="text-sm text-muted-foreground">Nenhuma tarefa vinculada a este cliente ainda.</p>
           <button type="button" data-testid="criar-tarefas-padrao" onClick={() => { void createDefaultTasks(client.id, { force: true }).then((n) => { void qc.invalidateQueries({ queryKey: ["tasks"] }); toast.success(n ? `${n} tarefas padrão criadas` : "Nada novo para criar"); }).catch((e: Error) => toast.error(e.message)); }} className="rounded-full border border-cyan/50 px-4 py-1.5 text-xs text-cyan transition hover:bg-cyan/10">Criar as tarefas padrão</button>
         </div>
       )}
-      {tasks.length > 0 && tasks.every((t) => t.done) && filtro === "abertas" && <p className="py-2 text-center text-sm text-emerald">✓ Todas as tarefas concluídas</p>}
-      <div className="relative pl-7">
+      {every.length > 0 && every.every((t) => t.done) && filtro === "abertas" && <p className="py-2 text-center text-sm text-emerald">✓ Todas as tarefas concluídas</p>}
+      {(() => {
+        const visible = byUrgency(fronts.filter((f) => (filtro === "todas" ? true : filtro === "abertas" ? !f.done : f.done)), nowMs);
+        return visible.length > 0 ? (
+          <div className="space-y-2.5" data-testid="cliente-frentes-lista">
+            {visible.map((f) => <FrontCard key={f.id} task={f} now={nowMs} open={openFronts.has(f.id)} onFlip={() => setOpenFronts((o) => { const n = new Set(o); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })} onEdit={() => setEditing(f)} onDelete={() => { if (window.confirm(`Excluir a frente "${f.title}" e as subtarefas dela?`)) del.mutate(f.id, { onSuccess: () => toast.success("Frente excluída"), onError: (e) => toast.error((e as Error).message) }); }} />)}
+            {tasks.length > 0 && <p className="mono-caps pt-1">Etapas em ordem</p>}
+          </div>
+        ) : null;
+      })()}
+      {tasks.length > 0 && <div className="relative pl-7">
         <span aria-hidden className="absolute bottom-3 left-[0.45rem] top-3 w-px bg-gradient-to-b from-cyan/60 via-violet/40 to-transparent" />
         <div className="space-y-2.5">
           {tasks.map((t, idx) => (filtro === "todas" || (filtro === "abertas" ? !t.done : t.done)) && (
@@ -540,14 +559,19 @@ function ClientTasks({ client, tasks, people }: { client: Client; tasks: Task[];
               })()}
             </div>))}
         </div>
-      </div>
+      </div>}
       {adding && (
       <form onSubmit={(e) => { e.preventDefault(); void add(); }} onPaste={files.onPaste} onDrop={files.onDrop} onDragOver={files.onDragOver} className="space-y-2 rounded-2xl border border-cyan/30 bg-black/25 p-3 backdrop-blur" data-testid="cliente-tarefa-form">
-        <div className="flex items-center justify-between"><p className="mono-caps">Nova tarefa</p><button type="button" onClick={() => setAdding(false)} aria-label="Fechar" className="text-muted-foreground hover:text-foreground"><X size={14} /></button></div>
-        <div className="flex gap-2"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Nova tarefa para ${client.name} (ex.: Treinamento)`} aria-label="Nova tarefa do cliente" data-testid="cliente-tarefa-titulo" autoFocus className={field} /><button type="submit" disabled={!title.trim() || create.isPending || files.busy} className="rounded-full border border-cyan/60 px-4 text-sm text-cyan transition hover:bg-cyan/10 disabled:opacity-40">{files.busy ? "Enviando…" : "Criar"}</button></div>
+        <div className="flex items-center justify-between"><div className="flex rounded-full border border-white/10 p-0.5 text-[0.7rem]" role="radiogroup" aria-label="O que criar"><button type="button" role="radio" aria-checked={kind === "tarefa"} onClick={() => setKind("tarefa")} data-testid="nova-tarefa-tipo" className={`rounded-full px-3 py-1 ${kind === "tarefa" ? "bg-cyan/15 text-cyan" : "text-muted-foreground"}`}>Tarefa</button><button type="button" role="radio" aria-checked={kind === "frente"} onClick={() => setKind("frente")} data-testid="nova-frente-tipo" className={`rounded-full px-3 py-1 ${kind === "frente" ? "bg-violet/20 text-violet" : "text-muted-foreground"}`}>Frente (com subtarefas)</button></div><button type="button" onClick={() => setAdding(false)} aria-label="Fechar" className="text-muted-foreground hover:text-foreground"><X size={14} /></button></div>
+        <div className="flex gap-2"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "frente" ? "Nome da frente (ex.: Campanha começa hoje)" : `Nova tarefa para ${client.name} (ex.: Treinamento)`} aria-label="Nova tarefa do cliente" data-testid="cliente-tarefa-titulo" autoFocus className={field} /><button type="submit" disabled={!title.trim() || create.isPending || files.busy} className="rounded-full border border-cyan/60 px-4 text-sm text-cyan transition hover:bg-cyan/10 disabled:opacity-40">{files.busy ? "Enviando…" : "Criar"}</button></div>
+        {kind === "frente" && (
+          <div className="space-y-2" data-testid="nova-frente-campos">
+            <textarea value={subsText} onChange={(e) => setSubsText(e.target.value)} rows={4} placeholder={"Subtarefas, uma por linha\nProduto aprovado?\nTem estoque?\nPreço correto?"} aria-label="Subtarefas, uma por linha" data-testid="nova-frente-subs" className={`${field} w-full resize-y`} />
+            <div className="flex rounded-full border border-white/10 p-0.5 text-[0.66rem]" role="radiogroup" aria-label="Ordem das subtarefas"><button type="button" role="radio" aria-checked={subMode === "par"} onClick={() => setSubMode("par")} className={`flex-1 rounded-full px-3 py-1 ${subMode === "par" ? "bg-cyan/15 text-cyan" : "text-muted-foreground"}`}>Ao mesmo tempo</button><button type="button" role="radio" aria-checked={subMode === "seq"} onClick={() => setSubMode("seq")} className={`flex-1 rounded-full px-3 py-1 ${subMode === "seq" ? "bg-violet/20 text-violet" : "text-muted-foreground"}`}>Em ordem</button></div>
+          </div>)}
         <TaskFilePicker files={files} />
-        <button type="button" onClick={() => setOpen((o) => !o)} className="text-[0.7rem] text-muted-foreground hover:text-cyan">{open ? "Menos opções" : "Data, hora, categoria e lembrete"}</button>
-        {open && (
+        {kind === "tarefa" && <button type="button" onClick={() => setOpen((o) => !o)} className="text-[0.7rem] text-muted-foreground hover:text-cyan">{open ? "Menos opções" : "Data, hora, categoria e lembrete"}</button>}
+        {(open || kind === "frente") && (
           <div className="space-y-2">
             <div className="flex gap-2"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Data" className={field} /><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Hora" className={field} /></div>
             <select value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Para quem?" data-testid="tarefa-para-quem" className={`${field} w-full`}><option value="" className="bg-popover">Para quem? (ninguém)</option>{people.map((p) => <option key={p.id} value={p.id} className="bg-popover">{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}<option value={NEW} className="bg-popover">+ nova pessoa…</option></select>

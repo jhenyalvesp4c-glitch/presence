@@ -26,7 +26,6 @@ import { Route as HojeRouteImport } from './routes/hoje'
 import { Route as IdeiasRouteImport } from './routes/ideias'
 import { Route as ListasRouteImport } from './routes/listas'
 import { Route as MapaRouteImport } from './routes/mapa'
-import { Route as MockupFrentesRouteImport } from './routes/mockup-frentes'
 import { Route as OrganizarRouteImport } from './routes/organizar'
 import { Route as PlanejamentoRouteImport } from './routes/planejamento'
 import { Route as ProgramaRouteImport } from './routes/programa'
@@ -139,11 +138,6 @@ const ListasRoute = ListasRouteImport.update({
 const MapaRoute = MapaRouteImport.update({
   id: '/mapa',
   path: '/mapa',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MockupFrentesRoute = MockupFrentesRouteImport.update({
-  id: '/mockup-frentes',
-  path: '/mockup-frentes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizarRoute = OrganizarRouteImport.update({
@@ -305,7 +299,6 @@ export interface FileRoutesByFullPath {
   '/ideias': typeof IdeiasRoute
   '/listas': typeof ListasRoute
   '/mapa': typeof MapaRoute
-  '/mockup-frentes': typeof MockupFrentesRoute
   '/organizar': typeof OrganizarRoute
   '/planejamento': typeof PlanejamentoRoute
   '/programa': typeof ProgramaRoute
@@ -353,7 +346,6 @@ export interface FileRoutesByTo {
   '/ideias': typeof IdeiasRoute
   '/listas': typeof ListasRoute
   '/mapa': typeof MapaRoute
-  '/mockup-frentes': typeof MockupFrentesRoute
   '/organizar': typeof OrganizarRoute
   '/planejamento': typeof PlanejamentoRoute
   '/programa': typeof ProgramaRoute
@@ -402,7 +394,6 @@ export interface FileRoutesById {
   '/ideias': typeof IdeiasRoute
   '/listas': typeof ListasRoute
   '/mapa': typeof MapaRoute
-  '/mockup-frentes': typeof MockupFrentesRoute
   '/organizar': typeof OrganizarRoute
   '/planejamento': typeof PlanejamentoRoute
   '/programa': typeof ProgramaRoute
@@ -452,7 +443,6 @@ export interface FileRouteTypes {
     | '/ideias'
     | '/listas'
     | '/mapa'
-    | '/mockup-frentes'
     | '/organizar'
     | '/planejamento'
     | '/programa'
@@ -500,7 +490,6 @@ export interface FileRouteTypes {
     | '/ideias'
     | '/listas'
     | '/mapa'
-    | '/mockup-frentes'
     | '/organizar'
     | '/planejamento'
     | '/programa'
@@ -548,7 +537,6 @@ export interface FileRouteTypes {
     | '/ideias'
     | '/listas'
     | '/mapa'
-    | '/mockup-frentes'
     | '/organizar'
     | '/planejamento'
     | '/programa'
@@ -597,7 +585,6 @@ export interface RootRouteChildren {
   IdeiasRoute: typeof IdeiasRoute
   ListasRoute: typeof ListasRoute
   MapaRoute: typeof MapaRoute
-  MockupFrentesRoute: typeof MockupFrentesRoute
   OrganizarRoute: typeof OrganizarRoute
   PlanejamentoRoute: typeof PlanejamentoRoute
   ProgramaRoute: typeof ProgramaRoute
@@ -745,13 +732,6 @@ declare module '@tanstack/react-router' {
       path: '/mapa'
       fullPath: '/mapa'
       preLoaderRoute: typeof MapaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mockup-frentes': {
-      id: '/mockup-frentes'
-      path: '/mockup-frentes'
-      fullPath: '/mockup-frentes'
-      preLoaderRoute: typeof MockupFrentesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizar': {
@@ -992,7 +972,6 @@ const rootRouteChildren: RootRouteChildren = {
   IdeiasRoute: IdeiasRoute,
   ListasRoute: ListasRoute,
   MapaRoute: MapaRoute,
-  MockupFrentesRoute: MockupFrentesRoute,
   OrganizarRoute: OrganizarRoute,
   PlanejamentoRoute: PlanejamentoRoute,
   ProgramaRoute: ProgramaRoute,

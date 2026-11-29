@@ -36,6 +36,9 @@ export type Task = {
   client_order?: number | null;
   /** Pessoa (do cliente) responsável pela tarefa. */
   person_id?: string | null;
+  /** Frente (tarefa-mãe): "par" = subtarefas ao mesmo tempo, "seq" = em ordem. Nulo = tarefa comum. */
+  sub_mode?: "par" | "seq" | null;
+  subtasks?: { id: string; title: string; done: boolean }[] | null;
 };
 
 export type RoutineItem = {
