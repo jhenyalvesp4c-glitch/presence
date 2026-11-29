@@ -125,7 +125,6 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
               const inMonth = d.getMonth() === cursor.m;
               const isToday = iso === todayIso;
               const isSel = iso === sel;
-              const past = !!todayIso && iso < todayIso;
               const weekend = d.getDay() === 0 || d.getDay() === 6;
               const list = appointmentsOn(shown, iso);
               return (
@@ -133,8 +132,8 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                   onKeyDown={(e) => { if (e.key === "Enter") setSel(iso); }} data-testid={`dia-${iso}`} aria-label={longDay(iso)}
                   style={{ animationDelay: `${(i % 7) * 25 + Math.floor(i / 7) * 35}ms` }}
                   className={`group/day relative flex min-h-[68px] cursor-pointer flex-col rounded-2xl border p-1.5 text-left outline-none transition duration-300 animate-in fade-in zoom-in-95 fill-mode-both focus-visible:ring-2 focus-visible:ring-cyan/50 sm:min-h-[132px] sm:p-2
-                    ${isSel ? "border-cyan/70 bg-cyan/[0.08] shadow-[0_0_34px_-10px_var(--cyan),inset_0_0_24px_-14px_var(--cyan)]" : `border-border/50 ${weekend ? "bg-violet/[0.04]" : "bg-secondary/15"} hover:-translate-y-1 hover:border-cyan/35 hover:bg-secondary/40 hover:shadow-[0_14px_30px_-18px_var(--cyan)]`}
-                    ${inMonth ? (past && !isSel ? "opacity-70" : "") : "opacity-30"}`}>
+                    ${isSel ? "border-cyan/70 bg-cyan/[0.08] shadow-[0_0_34px_-10px_var(--cyan),inset_0_0_24px_-14px_var(--cyan)]" : `border-border/70 ${weekend ? "bg-violet/[0.07]" : "bg-secondary/30"} hover:-translate-y-1 hover:border-cyan/35 hover:bg-secondary/40 hover:shadow-[0_14px_30px_-18px_var(--cyan)]`}
+                    ${inMonth ? "" : "opacity-40"}`}>
                   <span className="flex items-center justify-between">
                     <span className="relative grid h-7 w-7 place-items-center">
                       {isToday && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-cyan/30" />}
@@ -257,7 +256,7 @@ function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string |
         </button>
       </HoverCardTrigger>
       <HoverCardContent side="top" style={tint(a.color)}
-        className="w-72 overflow-hidden rounded-2xl border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-popover/95 p-0 shadow-[0_20px_50px_-20px_var(--glow)] backdrop-blur-xl">
+        className="w-72 overflow-hidden rounded-2xl border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-popover p-0 text-popover-foreground opacity-100 shadow-[0_20px_50px_-20px_var(--glow)]">
         <div className="h-1 bg-[var(--glow)] shadow-[0_0_14px_var(--glow)]" />
         <div className="space-y-2 p-4">
           <div>
