@@ -39,7 +39,7 @@ import { FrontCard, FrontLines } from "@/components/FrontCard";
 import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
-import { CreateDefaultButton, QuickTask, StepDoneButton, CardNotes } from "@/components/ClientCardParts";
+import { CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
@@ -93,6 +93,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id;
   const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("todos"), [padrao, setPadrao] = useState(false);
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
@@ -209,16 +210,17 @@ export function ClientsView({ projectId }: { projectId: string }) {
                           </>);
                         })()}
                         {(() => {
-                          const st = stats.get(c.id)!, hasStep = !!clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next, nx = nextDated(allTasks, c.id), who = (peopleByClient.get(c.id) ?? []).map((x) => x.name);
+                          const st = stats.get(c.id)!, hasStep = !!clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next, nx = nextDated(allTasks, c.id), meet = compCat ? allTasks.filter((x) => x.client_id === c.id && x.category_id === compCat && !x.done && !!x.due_date && x.due_date >= hoje).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""))[0] : undefined, who = (peopleByClient.get(c.id) ?? []).map((x) => x.name);
                           return (
                             <div className="mt-2.5 space-y-1.5" data-testid="cliente-resumo">
+                              {meet && <MeetingBadge task={meet} todayIso={hoje} />}
                               {st.total > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
                                 {st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 text-rose-300">{st.overdue} atrasada{st.overdue === 1 ? "" : "s"}</span>}
                                 {st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 text-amber">{st.today} hoje</span>}
                                 {st.overdue === 0 && st.today === 0 && st.pending > 0 && <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-emerald">Em dia</span>}
                                 {st.pending > 0 && <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">{st.pending} aberta{st.pending === 1 ? "" : "s"}</span>}
                               </p>}
-                              {nx && <p className="truncate text-[0.68rem] text-muted-foreground" title={nx.title}>Próxima: <span className="text-foreground/80">{nx.title}</span> · {dateBR(nx.due_date!)}{nx.due_time ? ` ${nx.due_time.slice(0, 5)}` : ""}</p>}
+                              {nx && nx.id !== meet?.id && <p className="truncate text-[0.68rem] text-muted-foreground" title={nx.title}>Próxima: <span className="text-foreground/80">{nx.title}</span> · {dateBR(nx.due_date!)}{nx.due_time ? ` ${nx.due_time.slice(0, 5)}` : ""}</p>}
                               {who.length > 0 && <p className="truncate text-[0.68rem] text-muted-foreground" data-testid="cliente-pessoas-resumo"><Users size={10} className="mr-1 inline" />{peopleLabel(who)}</p>}
                               {!hasStep && <CardNotes clientId={c.id} clientNote={c.notes} />}
                               <div className="flex"><QuickTask clientId={c.id} /></div>

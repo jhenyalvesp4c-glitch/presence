@@ -1,9 +1,11 @@
 /** Ações rápidas dentro do card do cliente (sem abrir a ficha): concluir a etapa, criar tarefa e criar as tarefas padrão. */
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Pencil, Plus, X } from "lucide-react";
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { CalendarClock, Check, Pencil, Plus, X } from "lucide-react";
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 
+import { splitLinks } from "@/lib/linkify";
+import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
 import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
@@ -86,6 +88,26 @@ export function CardNotes({ task, clientId, clientNote }: { task?: { id: string;
       ) : addable.length > 0 && (
         <button type="button" onClick={(e) => { stop(e); if (addable.length === 1) open(addable[0]!)(e); else setChoose(true); }} data-testid="etapa-aviso-abrir" className="mt-1.5 flex items-center gap-1 text-[0.68rem] text-muted-foreground transition hover:text-amber"><Plus size={11} /> aviso</button>
       )}
+    </div>
+  );
+}
+
+/** Reunião/treinamento agendado em destaque no card: quando é ("Amanhã · 09:00"), com o link da videochamada à mão. */
+export function MeetingBadge({ task, todayIso }: { task: { id: string; title: string; due_date?: string | null | undefined; due_time?: string | null | undefined; place?: string | null | undefined; description?: string | null | undefined }; todayIso: string }) {
+  const rel = relDay(task.due_date ?? todayIso, todayIso), hot = rel.tone === "hoje" || rel.tone === "amanha";
+  const url = splitLinks(`${task.place ?? ""} ${task.description ?? ""}`).find((p) => p.url)?.url;
+  const pill = { hoje: "bg-rose-400/20 text-rose-300", amanha: "bg-cyan/20 text-cyan", semana: "bg-violet/20 text-violet", depois: "bg-white/10 text-muted-foreground" }[rel.tone];
+  const hora = task.due_time?.slice(0, 5);
+  return (
+    <div className={hot ? "ai-border" : ""} data-testid="cartao-reuniao">
+      <div className="ex-card ex-glass flex items-center gap-3 px-3 py-2.5" style={{ "--rail": "var(--violet)" } as CSSProperties}>
+        <span className="icon-tile h-9 w-9 shrink-0 !rounded-xl shadow-[0_0_18px_-4px_var(--glow)]" style={{ "--glow": "var(--violet)" } as CSSProperties}><CalendarClock size={16} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="text-[0.52rem] font-semibold uppercase tracking-[0.16em] text-violet/80">Reunião</span><span className={`rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="cartao-reuniao-quando">{rel.label}{hora ? ` · ${hora}` : ""}</span></p>
+          <p className="break-words text-[0.8rem] font-semibold leading-snug">{task.title}</p>
+        </div>
+        {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={stop} data-testid="cartao-reuniao-entrar" className="shrink-0 rounded-full border border-violet/50 px-3 py-1 text-[0.68rem] font-medium text-violet transition hover:bg-violet/15">Entrar</a>}
+      </div>
     </div>
   );
 }
