@@ -415,7 +415,7 @@ function Demandas() {
         </header>
 
         {/* abas de tipo */}
-        <nav className="mt-4 animate-rise max-md:order-first max-md:mb-3 max-md:mt-0 max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-4 max-md:flex max-md:snap-x max-md:gap-2 max-md:overflow-x-auto max-md:bg-gradient-to-b max-md:from-background/75 max-md:via-background/35 max-md:to-transparent max-md:px-4 max-md:py-2.5 max-md:backdrop-blur-sm max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:grid md:grid-cols-3 md:gap-3" style={{ animationDelay: ".05s" }} data-testid="abas-demandas">
+        <nav className="mt-4 animate-rise max-md:order-first max-md:mb-3 max-md:mt-0 max-md:-mx-4 max-md:flex max-md:snap-x max-md:gap-2 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:grid md:grid-cols-3 md:gap-3" style={{ animationDelay: ".05s" }} data-testid="abas-demandas">
           {tabs.map((t) => {
             const on = tab === t.k;
             return (
