@@ -1,3 +1,4 @@
+import { relDay } from "@/lib/rel-day";
 import { Linkified } from "@/components/Linkified";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { backdropProps } from "@/lib/backdrop";
@@ -110,9 +111,9 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
           </button>
         </div>
 
-        <div className="relative grid grid-cols-7 gap-1.5 sm:gap-2">
+        <div className="relative grid grid-cols-7 gap-1.5 sm:gap-1.5">
           {WEEK.map((w, i) => (
-            <p key={w} className={`pb-2 text-center font-mono text-[0.6rem] uppercase tracking-[0.25em] ${i === 0 || i === 6 ? "text-violet" : "text-muted-foreground"}`}>{w}</p>
+            <p key={w} className={`pb-1 text-center font-mono text-[0.6rem] uppercase tracking-[0.25em] ${i === 0 || i === 6 ? "text-violet" : "text-muted-foreground"}`}>{w}</p>
           ))}
         </div>
         {/* luz que segue o mouse por cima da grade */}
@@ -120,7 +121,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
           onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`); e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`); }}>
           <div className="pointer-events-none absolute -inset-2 z-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover/grid:opacity-100"
             style={{ background: "radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--cyan) 14%, transparent), transparent 70%)" }} />
-          <div key={`${cursor.y}-${cursor.m}`} className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-2">
+          <div key={`${cursor.y}-${cursor.m}`} className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-1.5">
             {grid.map((d, i) => {
               const iso = isoDay(d);
               const inMonth = d.getMonth() === cursor.m;
@@ -132,7 +133,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                 <div key={iso} role="button" tabIndex={0} onClick={() => setSel(iso)} onDoubleClick={() => setEdit({ date: iso })}
                   onKeyDown={(e) => { if (e.key === "Enter") setSel(iso); }} data-testid={`dia-${iso}`} aria-label={longDay(iso)}
                   style={{ animationDelay: `${(i % 7) * 25 + Math.floor(i / 7) * 35}ms` }}
-                  className={`group/day relative flex min-h-[68px] cursor-pointer flex-col rounded-2xl border p-1.5 text-left outline-none transition duration-300 animate-in fade-in zoom-in-95 fill-mode-both focus-visible:ring-2 focus-visible:ring-cyan/50 sm:min-h-[132px] sm:p-2
+                  className={`group/day relative flex min-h-[68px] cursor-pointer flex-col rounded-2xl border p-1.5 text-left outline-none transition duration-300 animate-in fade-in zoom-in-95 fill-mode-both focus-visible:ring-2 focus-visible:ring-cyan/50 sm:min-h-[80px] sm:p-1.5
                     ${isSel ? "border-cyan/70 bg-cyan/[0.08] shadow-[0_0_34px_-10px_var(--cyan),inset_0_0_24px_-14px_var(--cyan)]" : `border-border/70 ${weekend ? "bg-violet/[0.07]" : "bg-secondary/30"} hover:-translate-y-1 hover:border-cyan/35 hover:bg-secondary/40 hover:shadow-[0_14px_30px_-18px_var(--cyan)]`}
                     ${inMonth ? "" : "opacity-40"}`}>
                   <span className="flex items-center justify-between">
@@ -154,12 +155,12 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                     {list.slice(0, 4).map((a) => <span key={a.id} className="h-1.5 w-1.5 rounded-full" style={{ background: `var(--${a.color})`, boxShadow: `0 0 6px var(--${a.color})` }} />)}
                   </span>
                   {/* computador: cartõezinhos legíveis */}
-                  <span className="mt-1.5 hidden min-w-0 flex-col gap-1 sm:flex">
-                    {list.slice(0, 3).map((a, k) => (
+                  <span className="mt-1 hidden min-w-0 flex-col gap-0.5 sm:flex">
+                    {list.slice(0, 2).map((a, k) => (
                       <ApptChip key={a.id} a={a} dossier={dossierName(a.dossierId)} delay={k * 60} onOpen={() => { setSel(iso); if (a.kind === "compromisso") setEdit(a); else onToggle(a); }} />
                     ))}
-                    {list.length > 3 && (
-                      <span className="px-1 text-[0.65rem] font-medium text-muted-foreground transition group-hover/day:text-cyan">+{list.length - 3} mais</span>
+                    {list.length > 2 && (
+                      <span className="px-1 text-[0.62rem] font-medium leading-none text-muted-foreground transition group-hover/day:text-cyan">+{list.length - 2} mais</span>
                     )}
                   </span>
                 </div>
@@ -200,10 +201,11 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
             <p className="mono-caps mb-3">Próximos</p>
             <div className="space-y-1">
               {upcoming.map((a) => {
-                const d = fromIso(a.date);
+                const d = fromIso(a.date), rel = relDay(a.date, todayIso), hot = rel.tone === "hoje" || rel.tone === "amanha";
+                const pill = { hoje: "bg-rose-400/20 text-rose-300 shadow-[0_0_14px_-4px_oklch(0.7_0.2_20)]", amanha: "bg-cyan/20 text-cyan shadow-[0_0_14px_-4px_var(--cyan)]", semana: "bg-violet/15 text-violet", depois: "text-muted-foreground" }[rel.tone];
                 return (
                   <button key={a.id} onClick={() => { setSel(a.date); setCursor({ y: d.getFullYear(), m: d.getMonth() }); }} style={tint(a.color)}
-                    className="group flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-secondary/50">
+                    className={`group flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-secondary/50 ${hot ? "border border-[color-mix(in_oklab,var(--glow)_30%,transparent)] bg-[color-mix(in_oklab,var(--glow)_7%,transparent)]" : "border border-transparent"}`}>
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[color-mix(in_oklab,var(--glow)_40%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] leading-none">
                       <span className="font-display text-sm font-bold text-[var(--glow)]">{d.getDate()}</span>
                       <span className="font-mono text-[0.5rem] uppercase text-muted-foreground">{MONTHS[d.getMonth()]!.slice(0, 3)}</span>
@@ -212,7 +214,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                       <span className="block truncate text-sm">{a.title}</span>
                       <span className="block truncate text-[0.65rem] text-muted-foreground">{timeLabel(a)}{dossierName(a.dossierId) ? ` · ${dossierName(a.dossierId)}` : ""}</span>
                     </span>
-                    <ChevronRight size={14} className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="proximo-quando">{rel.label}</span>
                   </button>
                 );
               })}
@@ -240,20 +242,19 @@ function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string |
       <HoverCardTrigger asChild>
         <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} onDoubleClick={(e) => e.stopPropagation()}
           style={{ ...tint(a.color), animationDelay: `${delay + 120}ms` }} data-testid={task ? "chip-tarefa" : "chip-compromisso"}
-          className={`group/chip relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border py-1 pl-2.5 pr-1.5 text-left transition duration-200 animate-in fade-in slide-in-from-left-1 fill-mode-both hover:translate-x-0.5 hover:border-[color-mix(in_oklab,var(--glow)_65%,transparent)] hover:shadow-[0_0_18px_-6px_var(--glow)]
+          className={`group/chip relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-0.5 pl-2.5 pr-1.5 text-left transition duration-200 animate-in fade-in slide-in-from-left-1 fill-mode-both hover:translate-x-0.5 hover:border-[color-mix(in_oklab,var(--glow)_65%,transparent)] hover:shadow-[0_0_18px_-6px_var(--glow)]
             ${task ? "border-dashed border-[color-mix(in_oklab,var(--glow)_35%,transparent)] bg-secondary/30 hover:bg-secondary/60" : "border-[color-mix(in_oklab,var(--glow)_30%,transparent)] bg-[color-mix(in_oklab,var(--glow)_13%,transparent)] hover:bg-[color-mix(in_oklab,var(--glow)_22%,transparent)]"}
             ${a.done ? "opacity-55" : ""}`}>
           {!task && <span className="absolute inset-y-1 left-0.5 w-[3px] rounded-full bg-[var(--glow)] shadow-[0_0_8px_var(--glow)]" />}
-          <span className="flex items-center gap-1 font-mono text-[0.6rem] leading-none text-[var(--glow)]">
+          <span className="flex shrink-0 items-center gap-1 font-mono text-[0.58rem] leading-none text-[var(--glow)]">
             {task && (
               <span className={`-ml-1 grid h-3 w-3 shrink-0 place-items-center rounded-[4px] border transition ${a.done ? "border-[var(--glow)] bg-[var(--glow)] text-background" : "border-[var(--glow)]/70 group-hover/chip:bg-[color-mix(in_oklab,var(--glow)_25%,transparent)]"}`}>
                 {a.done && <Check size={9} strokeWidth={3.5} />}
               </span>
             )}
             {a.time ?? (task ? "Tarefa" : "Dia todo")}
-            {dossier && <span className="truncate font-sans text-muted-foreground">· {dossier}</span>}
           </span>
-          <span className={`mt-0.5 line-clamp-3 break-words text-[0.72rem] font-medium leading-snug text-foreground ${a.done ? "line-through decoration-[var(--glow)]" : ""}`}>{a.title}</span>
+          <span className={`min-w-0 flex-1 truncate text-[0.68rem] font-medium leading-snug text-foreground ${a.done ? "line-through decoration-[var(--glow)]" : ""}`}>{a.title}</span>
         </button>
       </HoverCardTrigger>
       <HoverCardContent side="top" style={tint(a.color)}
