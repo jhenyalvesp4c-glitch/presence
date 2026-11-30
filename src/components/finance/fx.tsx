@@ -15,7 +15,7 @@ export function FinBackdrop() {
       <span className="absolute bottom-0 left-1/3 h-[26rem] w-[26rem] rounded-full bg-[var(--emerald)] opacity-[0.06] blur-3xl max-md:hidden" style={{ animation: "fin-aurora 26s ease-in-out infinite" }} />
       {STARS.map((s, i) => <span key={i} className="absolute rounded-full bg-foreground" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animation: `fin-twinkle ${s.t}s ease-in-out ${s.d}s infinite` }} />)}
       <span className="absolute -top-1/4 left-0 h-[150%] w-40 bg-gradient-to-r from-transparent via-[color-mix(in_oklab,var(--cyan)_10%,transparent)] to-transparent blur-2xl" style={{ animation: "fin-beam 14s ease-in-out infinite" }} />
-      <div className="absolute inset-x-[-20%] bottom-[-10%] h-[45%] opacity-40 max-md:h-[28%] max-md:opacity-20"><div className="fin-floor h-full w-full" /></div>
+      <div className="absolute inset-x-[-20%] bottom-[-10%] h-[45%] opacity-40"><div className="fin-floor h-full w-full" /></div>
     </div>
   );
 }
