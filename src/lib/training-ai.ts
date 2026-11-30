@@ -31,7 +31,7 @@ const block = z.object({
   situacao: z.object({ situacao: z.string().max(300), antes: z.string().max(400), depois: z.string().max(400), rotuloAntes: z.string().max(30).optional(), rotuloDepois: z.string().max(30).optional() }).optional(),
   perguntas: z.array(z.object({ pergunta: z.string().max(200), resposta: z.string().max(500) })).max(4).optional(),
   imagens: z.array(visual).max(3).optional(),
-  exemplos: z.array(example).max(3).optional(),
+  exemplos: z.array(example).max(6).optional(),
   tabelas: z.array(z.object({ titulo: z.string().max(100).optional(), colunas: z.array(z.string().max(80)).min(1).max(6), linhas: z.array(z.array(z.string().max(300)).min(1).max(6)).min(1).max(40) })).max(3).optional()
     .describe("Tabelas que a usuária colocou neste bloco (copie as linhas todas)."),
   quadros: z.array(z.object({ titulo: z.string().min(1).max(80), tipo: z.enum(["config", "result", "variation", "attention"]).optional().describe("config = configuração do exemplo; result = resultado esperado; variation = variação do exemplo; attention = aviso importante."), linhas: z.array(z.string().min(1).max(400)).min(1).max(12) })).max(8).optional()
@@ -64,6 +64,11 @@ Regras:
 - Use "imagens" só com as imagens enviadas (campo imagem = número). Pontos: coordenadas em % do canto superior esquerdo, no centro do elemento, e apenas para o que você vê com clareza.
 - "exemplos": modelos prontos que ela citou (texto de mensagem, nome de etiqueta). Não crie exemplos soltos.
 - "situacao" (antes/depois), "porque" e "perguntas": só se houver base no que ela contou. Melhor menos e correto.
+- VOZ DELA (isto é FALA ao vivo, não texto de manual): o roteiro é para ela FALAR com a turma. Mantenha a linguagem dela, natural e falada, com o jeito de conversar ("então", "vamos lá", "tá?", perguntas, exemplos do dia a dia). NÃO formalize, NÃO troque por termos técnicos que ela não usou, NÃO resuma e NÃO mude a alma do texto. Você pode ORGANIZAR: separar em parágrafos curtos, pôr na ordem lógica, tirar repetição e tropeço de fala. As palavras e o tom continuam dela.
+- ABERTURA e ENCERRAMENTO: se o material começa com o que ela diz ao abrir a reunião (cumprimentar, esperar todo mundo entrar, combinar como vai ser, avisar dos tutoriais), isso é o PRIMEIRO bloco ("Abertura"), com a fala inteira dela e os lembretes em "dica". Se ela fala de como encerrar, é o último bloco de conteúdo.
+- PEDIDOS A VOCÊ DENTRO DO TEXTO: às vezes ela fala diretamente com você no material ("aqui você pode me dar exemplos", "depois você me dá umas dicas", "me dá um exemplo e o porquê"). FAÇA o que ela pede, no bloco certo: crie 2 a 4 exemplos práticos em "exemplos" (modelos que o atendente pode copiar ou imitar), a lista "porque" (no que isso ajuda no dia a dia) e/ou "dica". É a única exceção à regra de não inventar: sugestões pedidas por ela são bem-vindas. Avise em "dica" que são sugestões suas para ela ajustar. Não copie a frase dirigida a você para a fala.
+- CONTEXTO DE CRM: se o assunto for CRM ou atendimento (chat de conversa, funil/Kanban, leads, etiquetas/tags, templates, respostas rápidas, disparo em massa, anotações), o público costuma ser atendentes de polos de faculdades e universidades. Nos exemplos que você criar, use esse mundo: curso, matrícula, documentação, valores, bolsa, turma, retorno ao aluno. Nomes de telas, abas, botões e filtros: use SOMENTE os que ela citou.
+- NADA PODE FICAR DE FORA: leia o material frase por frase. Toda função, aba, botão, filtro, aviso ou exemplo que ela citar tem que aparecer em um passo de "mostrar" e/ou na "falar" do bloco certo. Depois de montar, confira item por item. Se ela não incluiu um checklist, termine com um último bloco "Checklist da aula": um item por tópico que ela precisa cobrir, na ordem da aula, para ela conferir que não esqueceu nada.
 - Português do Brasil. Se ela deu o nome ou o público, use exatamente.`;
 
 export type BriefFile = { name: string; mime: string; data: string };
