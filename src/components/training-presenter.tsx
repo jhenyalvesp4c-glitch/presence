@@ -6,6 +6,7 @@ import {
 
 import { createPortal } from "react-dom";
 import { groupExamples, mediaOf, type ExampleGroup, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
+import { BracketText } from "./BracketText";
 import { MediaViewer } from "./media-viewer";
 import { BlockEditInline } from "./training-block-edit";
 import { mediaUrl, primePaths, visualSrc } from "./training-images";
@@ -90,7 +91,7 @@ function ExamplePanel({ e, i }: { e: Example; i: number }) {
         <div>
           <p className="rounded-2xl border border-border bg-secondary/25 p-3 text-[clamp(.9rem,1.35vw,1.2rem)] leading-snug"><b className="mono-caps mr-2 !text-[0.7em]">Situação</b>{e.situation}</p>
           <blockquote className={`relative mt-3 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_8%,transparent)] p-4 ${big}`}>
-            {e.text}
+            <BracketText text={e.text} />
             <button onClick={() => { navigator.clipboard?.writeText(e.text).catch(() => undefined); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
               className="mt-3 flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-[var(--glow)] hover:text-[var(--glow)]">{copied ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar exemplo</>}</button>
           </blockquote>
@@ -207,8 +208,8 @@ function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start
               {e.situation && <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[clamp(.95rem,1.35vw,1.15rem)] leading-snug text-muted-foreground"><b className="mono-caps mr-2 !text-[0.68em] text-[var(--glow)]">Situação</b>{e.situation}</p>}
               <blockquote className="relative mt-3 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] p-5 text-[clamp(1.1rem,1.9vw,1.6rem)] leading-snug shadow-[0_0_48px_-22px_var(--glow)]">
                 <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
-                {e.text}
-                <CopyPill text={e.text} />
+                <BracketText text={e.text} />
+                <div><CopyPill text={e.text} /></div>
               </blockquote>
             </article>))}
         </div>
