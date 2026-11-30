@@ -1,3 +1,4 @@
+import { Linkified } from "@/components/Linkified";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { backdropProps } from "@/lib/backdrop";
 import {
@@ -264,8 +265,8 @@ function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string |
             <p className="mt-0.5 text-[0.65rem] text-muted-foreground first-letter:uppercase">{longDay(a.date)}</p>
           </div>
           <p className={`font-display text-base font-bold leading-snug ${a.done ? "line-through" : ""}`}>{a.title}</p>
-          {a.place && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin size={12} className="mt-0.5 shrink-0" /> {a.place}</p>}
-          {a.notes && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{a.notes}</p>}
+          {a.place && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin size={12} className="mt-0.5 shrink-0" /> <Linkified text={a.place} className="min-w-0 break-words" /></p>}
+          {a.notes && <p className="whitespace-pre-wrap text-xs text-muted-foreground"><Linkified text={a.notes} /></p>}
           <div className="flex items-center justify-between pt-1">
             <span className="tag !text-[0.6rem] !tracking-normal" style={tint(task ? "cyan" : dossier ? "violet" : "cyan")}>{task ? (a.done ? "Feita" : "Pendente") : (dossier ?? "Geral")}</span>
             <span className="text-[0.6rem] text-muted-foreground">{task ? (a.done ? "Clique para reabrir" : "Clique para marcar como feita") : "Clique para editar"}</span>

@@ -34,6 +34,7 @@ import { SetupSummary } from "@/components/SetupGuide";
 import { MAX_PENDING, readPending, sizeLabel, toPending, type Pending } from "@/lib/brain-files";
 import { signedUrls } from "@/lib/data/brain";
 import { useAllClients, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
+import { Linkified } from "@/components/Linkified";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
 import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
@@ -432,30 +433,34 @@ function MeetingViewer({ id, onClose }: { id: string; onClose: () => void }) {
 function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meets: { id: string; title: string; happenedOn: string; summary: string }[]; tasks: Task[]; acts: Acts; err: (e: unknown) => void }) {
   const free = useFreeMeetings().data ?? [], [pick, setPick] = useState(""), [view, setView] = useState<string | null>(null);
   const qc = useQueryClient(), cats = useCategories().data ?? [], compId = cats.find((x) => x.slug === "comp")?.id, toggle = useToggleTask();
-  const [agendando, setAgendando] = useState(false), [titulo, setTitulo] = useState(""), [data, setData] = useState(todayBR()), [hora, setHora] = useState(""), [local, setLocal] = useState(""), [lembrar, setLembrar] = useState<number[]>([]), [busy, setBusy] = useState(false);
+  const [agendando, setAgendando] = useState(false), [titulo, setTitulo] = useState(""), [data, setData] = useState(todayBR()), [hora, setHora] = useState(""), [local, setLocal] = useState(""), [notas, setNotas] = useState(""), [editId, setEditId] = useState<string | null>(null), [lembrar, setLembrar] = useState<number[]>([]), [busy, setBusy] = useState(false), delTask = useDeleteTask();
   const agendadas = tasks.filter((t) => !!compId && t.category_id === compId && !t.done).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""));
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-base outline-none focus:border-cyan/60 [color-scheme:dark] md:text-sm";
+  const limpar = () => { setTitulo(""); setHora(""); setLocal(""); setNotas(""); setLembrar([]); setEditId(null); setData(todayBR()); setAgendando(false); };
+  const editar = (t: Task) => { setEditId(t.id); setTitulo(t.title); setData(t.due_date ?? todayBR()); setHora(t.due_time?.slice(0, 5) ?? ""); setLocal(t.place ?? ""); setNotas(t.description ?? ""); setLembrar(t.remind_before ?? []); setAgendando(true); };
   const agendar = async () => {
     if (busy || !data) return; setBusy(true);
     try {
-      await scheduleClientMeeting({ clientId: client.id, projectId: client.projectId, dossierId: client.dossierId, compId, title: titulo.trim() || `Reunião — ${client.name}`, date: data, time: hora, place: local, remind: lembrar });
+      await scheduleClientMeeting({ clientId: client.id, projectId: client.projectId, dossierId: client.dossierId, compId, title: titulo.trim() || `Reunião — ${client.name}`, date: data, time: hora, place: local, notes: notas, remind: lembrar, ...(editId ? { id: editId } : {}) });
       void qc.invalidateQueries({ queryKey: ["tasks"] }); void qc.invalidateQueries({ queryKey: ["schedule"] });
-      toast.success("Reunião agendada", { description: "Aparece nas Tarefas e no Calendário." }); setTitulo(""); setHora(""); setLocal(""); setLembrar([]); setAgendando(false);
+      toast.success(editId ? "Reunião atualizada" : "Reunião agendada", { description: "Aparece nas Tarefas e no Calendário." }); limpar();
     } catch (e) { err(e); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-3" data-testid="cliente-reunioes">
       <div className="grid grid-cols-2 gap-2">
         <Link to="/reunioes" search={{ gravar: "1", cliente: client.id }} data-testid="reuniao-iniciar-agora" className="flex items-center justify-center gap-2 rounded-2xl border border-violet/60 bg-violet/15 px-3 py-3 text-sm font-medium text-violet shadow-[0_0_28px_-8px_var(--violet)] transition hover:bg-violet/25 active:scale-[0.98]"><Mic size={16} /> Iniciar agora</Link>
-        <button type="button" onClick={() => setAgendando((v) => !v)} aria-expanded={agendando} data-testid="reuniao-agendar-abrir" className="flex items-center justify-center gap-2 rounded-2xl border border-cyan/50 px-3 py-3 text-sm font-medium text-cyan transition hover:bg-cyan/10 active:scale-[0.98]"><CalendarClock size={16} /> Agendar</button>
+        <button type="button" onClick={() => { if (agendando) limpar(); else setAgendando(true); }} aria-expanded={agendando} data-testid="reuniao-agendar-abrir" className="flex items-center justify-center gap-2 rounded-2xl border border-cyan/50 px-3 py-3 text-sm font-medium text-cyan transition hover:bg-cyan/10 active:scale-[0.98]"><CalendarClock size={16} /> Agendar</button>
       </div>
       {agendando && (
         <form onSubmit={(e) => { e.preventDefault(); void agendar(); }} className="space-y-2 rounded-2xl border border-cyan/30 bg-black/25 p-3 backdrop-blur" data-testid="reuniao-agendar-form">
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={`Reunião — ${client.name}`} aria-label="Título da reunião" maxLength={200} autoFocus className={`${field} w-full`} />
           <div className="flex gap-2"><input type="date" value={data} onChange={(e) => setData(e.target.value)} aria-label="Data da reunião" required className={field} /><input type="time" value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Hora da reunião" data-testid="reuniao-hora" className={field} /></div>
-          <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Local ou link (opcional)" aria-label="Local ou link" maxLength={200} className={`${field} w-full`} />
+          <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Local ou link da videochamada (opcional)" aria-label="Local ou link" maxLength={500} data-testid="reuniao-local" className={`${field} w-full`} />
+          <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Detalhes (opcional)" aria-label="Detalhes da reunião" maxLength={2000} className={`${field} w-full resize-none`} />
           <div><p className="mb-1 text-[0.7rem] text-muted-foreground">Lembrar antes {!hora && "(precisa de hora)"}</p><RemindPicker value={lembrar} onChange={setLembrar} disabled={!hora} /></div>
-          <div className="flex gap-2"><button type="button" onClick={() => setAgendando(false)} className="rounded-full border border-white/10 px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground">Cancelar</button><button type="submit" disabled={busy || !data} data-testid="reuniao-agendar-ok" className="flex-1 rounded-full border border-cyan/60 py-1.5 text-sm text-cyan transition hover:bg-cyan/10 disabled:opacity-40">{busy ? "Agendando…" : "Agendar reunião"}</button></div>
+          <div className="flex gap-2"><button type="button" onClick={limpar} className="rounded-full border border-white/10 px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground">Cancelar</button><button type="submit" disabled={busy || !data} data-testid="reuniao-agendar-ok" className="flex-1 rounded-full border border-cyan/60 py-1.5 text-sm text-cyan transition hover:bg-cyan/10 disabled:opacity-40">{busy ? "Salvando…" : editId ? "Salvar alterações" : "Agendar reunião"}</button></div>
+        {editId && <button type="button" onClick={() => { if (window.confirm("Excluir esta reunião agendada?")) delTask.mutate(editId, { onSuccess: () => { toast.success("Reunião excluída"); limpar(); }, onError: (e) => toast.error((e as Error).message) }); }} data-testid="reuniao-excluir" className="flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-destructive"><Trash2 size={12} /> Excluir esta reunião</button>}
         </form>)}
       {agendadas.length > 0 && (
         <div className="space-y-1.5" data-testid="reunioes-agendadas">
@@ -463,7 +468,10 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
           {agendadas.map((t) => (
             <div key={t.id} className="ex-card ex-glass flex items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--cyan)" } as CSSProperties}>
               <button type="button" onClick={() => toggle.mutate({ id: t.id, done: true }, { onError: (e) => toast.error(e.message) })} aria-label={`Concluir ${t.title}`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/30 transition hover:border-cyan active:scale-90" />
-              <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug">{t.title}</p><p className="text-[0.7rem] text-muted-foreground">{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5), t.place].filter(Boolean).join(" · ")}</p></div>
+              <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug">{t.title}</p><p className="text-[0.7rem] text-muted-foreground">{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}</p>
+                {t.place && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground" data-testid="reuniao-local-texto"><Linkified text={t.place} /></p>}
+                {t.description && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground/90"><Linkified text={t.description} /></p>}</div>
+              <button type="button" onClick={() => editar(t)} aria-label={`Editar ${t.title}`} data-testid="reuniao-agendada-editar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Pencil size={14} /></button>
               <Link to="/reunioes" search={{ gravar: "1", cliente: client.id, agendada: t.id }} aria-label={`Iniciar: ${t.title}`} data-testid="reuniao-agendada-iniciar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15"><Mic size={15} /></Link>
             </div>))}
         </div>)}
