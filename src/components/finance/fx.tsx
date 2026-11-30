@@ -31,7 +31,7 @@ export function Tilt({ children, className = "", max = 10, style }: { children: 
   };
   const leave = () => { if (ref.current) ref.current.style.transform = ""; if (glare.current) glare.current.style.opacity = "0"; };
   return (
-    <div ref={ref} onPointerMove={move} onPointerLeave={leave} className={`relative transition-transform duration-300 ease-out [transform-style:preserve-3d] ${className}`} style={style}>
+    <div ref={ref} onPointerMove={move} onPointerLeave={leave} className={`relative transition-transform duration-300 ease-out [@media(hover:hover)]:[transform-style:preserve-3d] ${className}`} style={style}>
       {children}
       <span ref={glare} aria-hidden className="pointer-events-none absolute inset-0 z-10 rounded-[1.4rem] opacity-0 mix-blend-overlay transition-opacity duration-300" />
     </div>
