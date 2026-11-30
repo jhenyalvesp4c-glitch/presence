@@ -64,8 +64,10 @@ export function Ring({ pct, color = "var(--cyan)", size = 72, thickness = 7, chi
       <svg viewBox={`0 0 ${size} ${size}`} className="-rotate-90" style={{ width: size, height: size, overflow: "visible" }}>
         <defs><linearGradient id={uid} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={color} /><stop offset="100%" stopColor="var(--violet)" /></linearGradient></defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="color-mix(in oklab, white 8%, transparent)" strokeWidth={thickness} />
+        {/* brilho sem filtro: dois traços mais largos e quase transparentes (o drop-shadow em SVG vira um quadrado no iPhone) */}
+        {[thickness + 9, thickness + 4].map((w, i) => <circle key={w} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeOpacity={i ? 0.16 : 0.08} strokeWidth={w} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} style={{ transition: "stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)" }} />)}
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${uid})`} strokeWidth={thickness} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)}
-          style={{ transition: "stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)", filter: `drop-shadow(0 0 6px color-mix(in oklab, ${color} 70%, transparent))` }} />
+          style={{ transition: "stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)" }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">{children ?? <span className="text-[0.78rem] font-semibold tabular-nums">{Math.round(p)}%</span>}</div>
     </div>

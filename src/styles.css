@@ -716,3 +716,10 @@ html[data-lock="1"] { height: 100%; overflow-x: hidden; }
 @media (pointer: coarse) {
   .backdrop-blur-sm, .backdrop-blur-md, .max-xl\:backdrop-blur-md { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
+
+/* iPhone/iPad: sombra (drop-shadow) em figuras de SVG aparece como um quadrado recortado; no toque ela é desligada (os anéis têm brilho próprio, sem filtro). */
+@media (pointer: coarse) {
+  svg :is(circle, path, polygon, rect, line, ellipse, g) { filter: none !important; }
+}
+/* cantos arredondados que cortam o que se mexe por dentro (brilho, rastro): camada própria, para o iPhone não deixar a ponta escapar */
+.ex-card, .accent-card, .card-sheen { isolation: isolate; }
