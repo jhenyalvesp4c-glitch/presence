@@ -135,7 +135,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
           </div>
         </HeroPanel>
       ) : (<>
-        <HeroPanel glow="var(--cyan)" data-testid="clientes-hero">
+        <HeroPanel glow="var(--cyan)" className="max-md:hidden" data-testid="clientes-hero">
           <div className="mb-3 flex justify-end"><div className="flex rounded-full border border-white/10 p-0.5 text-[0.68rem]" role="radiogroup" aria-label="Painel do topo">{([["saude", "Prioridades"], ["receita", "Esta semana"]] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={painel === k} onClick={() => trocar(k)} data-testid={`painel-${k}`} className={`rounded-full px-3 py-1 transition ${painel === k ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div></div>
           {painel === "saude" && <PriorityPanel p={painelDados} onPick={(id) => { setSelId(id); setTab("tar"); }} />}
           {painel === "receita" && <WeekPanel days={semana} onPick={(id) => { setSelId(id); setTab("tar"); }} />}
