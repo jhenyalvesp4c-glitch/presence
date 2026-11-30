@@ -119,3 +119,8 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 ## Roteiros de treinamento: página de exemplos em cartões
 - Na apresentação, um bloco com exemplos de **2 ou mais assuntos** (categorias: Tags, Anotações, Respostas rápidas…) mostra **um cartão grande por assunto**; tocar abre tudo daquele assunto (para que serve + todos os exemplos). As linhas de "porque" que começam com "Assunto:" vão para o cartão certo. O Orion (`training-ai.ts`) foi instruído a gerar assim no formato enxuto (Abertura → Checklist → Exemplos).
 - Dentro da tela de um assunto (Tags, Anotações…) dá para **editar direto**: lápis em cada exemplo (abre o editor, com excluir) e "Editar" no "Para que serve" (um motivo por linha). Só aparece quando a apresentação foi aberta com permissão de salvar.
+
+## Pergunte (texto ou voz) e filtro por etapa
+- Barra "Pergunte" em Clientes: **microfone** (grava, transcreve e já pergunta). Respostas prontas (contratos, vencimentos…) saem na hora; o resto vai para a IA (`clients-ai.ts` / `clients-ai.functions.ts`, OpenAI), que recebe um **resumo** de cada polo (etapa atual, tarefas abertas, avisos, pessoas, próxima reunião — **sem** senhas, e-mails, telefones ou valores).
+- A IA responde, indica os polos que combinam (botão **"Mostrar só esses"** filtra a lista, com chip para tirar o filtro) e, **só se pedido**, propõe ações (criar tarefa, escrever aviso geral) que você **confirma**.
+- **Filtrar por etapa** (sem IA): agrupa etapas escritas de jeitos diferentes ("Aguardando horário de funcionamento" / "Solicitei o horário… aguardando") em um só caso (`etapa-groups.ts`).

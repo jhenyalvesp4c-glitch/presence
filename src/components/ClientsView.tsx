@@ -10,14 +10,14 @@ import { toast } from "sonner";
 import { ClipboardCopy, Gavel, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Donut, Meter, Money, Ring, Sparkline } from "@/components/finance/charts";
 import { accessFields, parseAccessPaste, type PastedAccess } from "@/lib/access-paste";
 import { portfolioHealth } from "@/lib/portfolio";
 import { useQueryClient } from "@tanstack/react-query";
-import { ensureClientCategory, nextClientOrder, saveClientOrder, useCategories, useCreateTask, useDeleteTask, useTasks, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
+import { createTaskRow, ensureClientCategory, nextClientOrder, saveClientOrder, useCategories, useCreateTask, useDeleteTask, useTasks, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
 import { TaskEditDialog } from "@/components/TaskEditDialog";
 import { ApplyDefaultDialog, DefaultTasksDialog } from "@/components/DefaultTasksDialog";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
@@ -33,8 +33,12 @@ import { ClientsPreview } from "@/components/ClientsPreview";
 import { SetupSummary } from "@/components/SetupGuide";
 import { MAX_PENDING, readPending, sizeLabel, toPending, type Pending } from "@/lib/brain-files";
 import { signedUrls } from "@/lib/data/brain";
-import { useAllClients, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
+import { useAllClients, useSetClientNote, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
 import { Linkified } from "@/components/Linkified";
+import { askClientsAI } from "@/lib/clients-ai.functions";
+import { buildClientsSnapshot, type ClientsAnswer } from "@/lib/clients-ai";
+import { groupEtapas } from "@/lib/etapa-groups";
+import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
 import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
@@ -69,9 +73,10 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
   const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
+  const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), dict = useDictation();
 
   const docs = ex?.docs ?? [], demands = ex?.demands ?? [];
-  const peopleQ = useAllPeople();
+  const peopleQ = useAllPeople(), setClientNote = useSetClientNote();
   const setupsQ = useSetupSummaries();
   const qc = useQueryClient(), [aplicando, setAplicando] = useState(false);
   const aplicarRoteiro = async () => {
@@ -101,7 +106,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
   const atencaoCount = (a: Attention) => baseList(filtro).filter((c) => matchesAttention(stats.get(c.id)!, a)).length;
-  const shown = useMemo(() => { const n = norm(q.trim()); const list = clients.filter((c) => matchesAttention(stats.get(c.id)!, atencao) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n))); return atencao === "todos" ? list : [...list].sort((a, b) => byAttention(stats.get(a.id)!, stats.get(b.id)!) || a.name.localeCompare(b.name, "pt-BR")); }, [clients, filtro, q, docs, atencao, stats]);
+  const shown = useMemo(() => { const n = norm(q.trim()); const only = idsFilter ? new Set(idsFilter.ids) : null; const list = clients.filter((c) => (only ? only.has(c.id) : matchesAttention(stats.get(c.id)!, atencao)) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n))); return atencao === "todos" || only ? list : [...list].sort((a, b) => byAttention(stats.get(a.id)!, stats.get(b.id)!) || a.name.localeCompare(b.name, "pt-BR")); }, [clients, filtro, q, docs, atencao, stats, idsFilter]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -117,7 +122,30 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const taskProg = (id: string) => clientTaskProgress(allTasks, id);
   const perClient = (id: string) => { const dm = [...demands.filter((d) => d.clientId === id), ...(links[id]?.demands ?? []).filter((d) => !demands.some((x) => x.clientId === id && x.code === d.code))]; return { total: dm.length, done: dm.filter((d) => d.status === "done").length, pct: dm.length ? Math.round((dm.filter((d) => d.status === "done").length / dm.length) * 100) : 0 }; };
 
-  const perguntar = (t: string) => { setAsk(t); const a = quickAnswer(t, { clients, docs, demands }); setAnswer(a ?? { title: "Ainda não sei responder isso por aqui", lines: ["Tente: vencimentos, demandas abertas, receita ou “contrato do <cliente>”. Para perguntas livres, use o assistente do Orion."] }); };
+  const perguntar = (t: string) => {
+    const text = t.trim(); if (!text) return; setAsk(text);
+    const a = quickAnswer(text, { clients, docs, demands });
+    if (a) { setAnswer(a); setAi(null); return; } // resposta pronta (contratos, vencimentos…): na hora
+    setThinking(true); setAnswer(null); setAi(null);
+    const snapshot = buildClientsSnapshot(clients.map((c) => ({ id: c.id, name: c.name, status: c.status, notes: c.notes })), allTasks, (peopleQ.data ?? []).map((x) => ({ client_id: x.client_id, name: x.name, role: x.role })), hoje, compCat);
+    void askClientsAI({ data: { pergunta: text, hoje, resumo: JSON.stringify(snapshot) } }).then((r) => { if (r.ok) setAi(r.answer); else setAnswer({ title: "Não consegui responder", lines: [r.error] }); }).catch((e: Error) => setAnswer({ title: "Não consegui responder", lines: [e.message] })).finally(() => setThinking(false));
+  };
+  const nameOf = (id: string) => clients.find((c) => c.id === id)?.name ?? id;
+  const mostrarSo = (label: string, ids: string[]) => { setIdsFilter({ label, ids }); setEtapaOpen(false); setTimeout(() => document.querySelector('[data-testid="clientes-lista"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); };
+  const etapaGroups = useMemo(() => groupEtapas(clients.flatMap((c) => { const t = clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next?.title; return t ? [{ clientId: c.id, title: t }] : []; })), [clients, allTasks]);
+  const [doing, setDoing] = useState(false);
+  const fazerAcoes = async (acoes: NonNullable<ClientsAnswer["acoes"]>) => {
+    setDoing(true); let n = 0;
+    try {
+      for (const a of acoes) {
+        if (!clients.some((c) => c.id === a.clienteId)) continue;
+        if (a.tipo === "criar_tarefa") { const category_id = await ensureClientCategory().catch(() => null), client_order = await nextClientOrder(a.clienteId).catch(() => null); await createTaskRow({ title: a.titulo, category_id, due_date: a.data ?? null, due_time: null }, { client_id: a.clienteId, ...(client_order !== null ? { client_order } : {}) }); n++; }
+        else { await setClientNote.mutateAsync({ id: a.clienteId, note: a.titulo }); n++; }
+      }
+      void qc.invalidateQueries({ queryKey: ["tasks"] }); void qc.invalidateQueries({ queryKey: ["clients"] });
+      toast.success(`${n} ação${n === 1 ? "" : "ões"} feita${n === 1 ? "" : "s"}`); setAi((cur) => (cur ? { ...cur, acoes: [] } : cur));
+    } catch (e) { toast.error((e as Error).message); } finally { setDoing(false); }
+  };
   const err = (e: unknown) => toast.error(`Não consegui salvar: ${(e as Error).message}`);
 
   if (clientsQ.isPending) return <div className="glass grid place-items-center gap-3 rounded-3xl p-16 text-sm text-muted-foreground"><Loader2 size={22} className="animate-spin text-cyan" /> Carregando seus clientes…</div>;
@@ -141,11 +169,29 @@ export function ClientsView({ projectId }: { projectId: string }) {
           </div>
         </HeroPanel>
       ) : (<>
-        <form onSubmit={(e) => { e.preventDefault(); if (ask.trim()) perguntar(ask); }} className="glass flex items-center gap-2 rounded-full py-1 pl-4 pr-1 animate-rise">
-          <Sparkles size={15} className="shrink-0 text-cyan" />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Pergunte: “contratos que vencem em 30 dias”, “contrato da Alvorada”…" aria-label="Pergunte sobre seus clientes" data-testid="cliente-pergunta" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-          <button type="submit" aria-label="Perguntar" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-r from-cyan to-violet text-background"><Send size={15} /></button>
+        <form onSubmit={(e) => { e.preventDefault(); if (ask.trim() && !thinking) perguntar(ask); }} className="glass flex items-center gap-2 rounded-full py-1 pl-4 pr-1 animate-rise" data-testid="cliente-pergunta-form">
+          {thinking ? <Loader2 size={15} className="shrink-0 animate-spin text-cyan" /> : <Sparkles size={15} className="shrink-0 text-cyan" />}
+          <input value={dict.state === "gravando" ? `Ouvindo… ${dict.seconds}s` : dict.state === "transcrevendo" ? "Entendendo o que você falou…" : ask} onChange={(e) => setAsk(e.target.value)} readOnly={dict.state !== "parado"} placeholder="Pergunte ou fale: “quais estão aguardando horário de funcionamento?”" aria-label="Pergunte sobre seus clientes" data-testid="cliente-pergunta" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm" />
+          {dict.supported && <button type="button" onClick={() => { if (dict.state === "gravando") dict.stop(); else if (dict.state === "parado") void dict.start((t) => { if (t) { setAsk(t); perguntar(t); } }); }} disabled={dict.state === "transcrevendo" || thinking} aria-label={dict.state === "gravando" ? "Parar e enviar" : "Falar a pergunta"} data-testid="cliente-pergunta-microfone" className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full border transition active:scale-90 disabled:opacity-50 ${dict.state === "gravando" ? "border-rose-400/70 bg-rose-400/20 text-rose-200" : "border-white/15 text-muted-foreground hover:border-cyan/50 hover:text-cyan"}`}>{dict.state === "gravando" && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-rose-400/30" />}<Mic size={15} className="relative" /></button>}
+          <button type="submit" disabled={thinking || !ask.trim()} aria-label="Perguntar" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-r from-cyan to-violet text-background disabled:opacity-50"><Send size={15} /></button>
         </form>
+        {dict.error && <p className="-mt-3 px-4 text-xs text-rose-300" role="alert">{dict.error}</p>}
+        {ai && (
+          <div className="fin-frame glass relative rounded-2xl p-4 text-sm" data-testid="cliente-resposta-ia" style={{ animation: "fin-rise .35s both" }}>
+            <div className="flex items-start gap-2"><span className="mono-caps flex flex-1 items-center gap-1.5 text-cyan"><Sparkles size={11} /> Orion</span><button onClick={() => setAi(null)} aria-label="Fechar resposta" className="text-muted-foreground hover:text-foreground"><X size={14} /></button></div>
+            <p className="mt-2 whitespace-pre-wrap text-[0.95rem] leading-snug">{ai.resposta}</p>
+            {ai.clientes.length > 0 && (
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-1.5">{ai.clientes.slice(0, 14).map((id) => <button key={id} onClick={() => { setSelId(id); setTab("tar"); }} className="rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[0.7rem] transition hover:border-cyan/50 hover:text-cyan">{nameOf(id)}</button>)}{ai.clientes.length > 14 && <span className="px-1 py-1 text-[0.7rem] text-muted-foreground">+{ai.clientes.length - 14}</span>}</div>
+                <button onClick={() => mostrarSo(ai.tituloFiltro?.trim() || "Resultado da pergunta", ai.clientes)} data-testid="mostrar-so-esses" className="rounded-full border border-cyan/60 bg-cyan/10 px-4 py-1.5 text-xs font-medium text-cyan shadow-[0_0_22px_-8px_var(--cyan)] transition hover:bg-cyan/20">Mostrar só esses ({ai.clientes.length}) na lista</button>
+              </div>)}
+            {(ai.acoes?.length ?? 0) > 0 && (
+              <div className="mt-3 space-y-2 rounded-xl border border-amber/30 bg-amber/[0.06] p-3" data-testid="cliente-acoes-ia">
+                <p className="mono-caps !text-amber">O Orion vai fazer, se você confirmar</p>
+                <ul className="space-y-1 text-xs">{ai.acoes!.map((a, i) => <li key={i}><b>{nameOf(a.clienteId)}</b> · {a.tipo === "criar_tarefa" ? `criar tarefa “${a.titulo}”${a.data ? ` (até ${a.data.slice(8, 10)}/${a.data.slice(5, 7)})` : ""}` : `aviso geral: “${a.titulo}”`}</li>)}</ul>
+                <div className="flex gap-2"><button onClick={() => void fazerAcoes(ai.acoes!)} disabled={doing} data-testid="confirmar-acoes-ia" className="rounded-full border border-amber/60 px-4 py-1.5 text-xs font-medium text-amber transition hover:bg-amber/10 disabled:opacity-50">{doing ? "Fazendo…" : "Confirmar"}</button><button onClick={() => setAi((c) => (c ? { ...c, acoes: [] } : c))} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">Descartar</button></div>
+              </div>)}
+          </div>)}
         {answer && (
           <div className="rounded-2xl border border-violet/30 bg-violet/10 p-4 text-sm" data-testid="cliente-resposta" style={{ animation: "fin-rise .35s both" }}>
             <div className="flex items-start gap-2"><b className="flex-1 font-display">{answer.title}</b><button onClick={() => setAnswer(null)} aria-label="Fechar resposta" className="text-muted-foreground hover:text-foreground"><X size={13} /></button></div>
@@ -174,6 +220,24 @@ export function ClientsView({ projectId }: { projectId: string }) {
               <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
                 className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
           </div>
+        </div>
+
+        {idsFilter && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="filtro-ativo">
+            <span className="flex items-center gap-2 rounded-full border border-cyan/50 bg-cyan/10 py-1 pl-3.5 pr-1.5 text-xs text-cyan shadow-[0_0_22px_-10px_var(--cyan)]"><Sparkles size={12} /> Mostrando: <b className="font-medium">{idsFilter.label}</b> · {shown.length}<button onClick={() => setIdsFilter(null)} aria-label="Tirar o filtro" data-testid="tirar-filtro" className="grid h-6 w-6 place-items-center rounded-full transition hover:bg-cyan/20"><X size={12} /></button></span>
+          </div>)}
+        <div className="-mt-2">
+          <button onClick={() => setEtapaOpen((v) => !v)} aria-expanded={etapaOpen} data-testid="filtro-etapa" className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs transition ${etapaOpen ? "border-violet/60 bg-violet/10 text-violet" : "border-white/10 text-muted-foreground hover:text-foreground"}`}><Rows3 size={13} /> Filtrar por etapa <ChevronDown size={12} className={`transition ${etapaOpen ? "rotate-180" : ""}`} /></button>
+          {etapaOpen && (
+            <div className="ex-card ex-glass mt-2 space-y-1 p-2" style={{ "--rail": "var(--violet)" } as CSSProperties} data-testid="etapas-grupos">
+              <p className="px-2 pt-1 text-[0.65rem] text-muted-foreground">Etapas parecidas ficam juntas, mesmo escritas de jeitos diferentes.</p>
+              {etapaGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">Nenhum polo com etapa em andamento.</p>}
+              {etapaGroups.map((g) => (
+                <button key={g.label} onClick={() => mostrarSo(g.label, g.clientIds)} data-testid="etapa-grupo" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/[0.06]">
+                  <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{g.label}</span>{g.titles.length > 1 && <span className="block text-[0.65rem] text-muted-foreground">+{g.titles.length - 1} jeito{g.titles.length - 1 === 1 ? "" : "s"} de escrever</span>}</span>
+                  <span className="shrink-0 rounded-full bg-violet/15 px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-violet">{g.count}</span>
+                </button>))}
+            </div>)}
         </div>
 
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} onClose={() => setPadrao(false)} />}
