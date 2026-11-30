@@ -1,101 +1,86 @@
 /** Painel do topo de Clientes (suporte): "Prioridades" (o que está atrasado/hoje e quem precisa de você) e "Esta semana". */
-import { AlarmClock, CalendarCheck2, ChevronDown, Flag, Hourglass } from "lucide-react";
-import { useState } from "react";
+import { AlarmClock, CalendarCheck2, Flag, Hourglass } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Ring } from "@/components/finance/charts";
 import { LiveDot, OrbitArt } from "@/components/finance/fx";
-import type { Panel, Stage, WeekDay } from "@/lib/work-panel";
+import { attention, waitingStages, type Panel, type WeekDay } from "@/lib/work-panel";
 
 const COR = { late: "var(--destructive)", warn: "var(--amber)", ok: "var(--cyan)", idle: "var(--violet)" } as const;
 const dm = (iso: string) => { const d = new Date(`${iso}T12:00:00`); return `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
 
-export function PriorityPanel({ p, onPick }: { p: Panel; onPick: (id: string) => void }) {
+const REASON = { late: { c: "var(--destructive)", chip: "bg-rose-400/15 text-rose-300" }, warn: { c: "var(--amber)", chip: "bg-amber/15 text-amber" }, wait: { c: "var(--violet)", chip: "bg-violet/20 text-violet" } } as const;
+
+/** Painel compacto: andamento, os três números, onde estou esperando resposta e os polos que precisam de atenção (clicar abre o polo). */
+export function PriorityPanel({ p, onPick, toggle }: { p: Panel; onPick: (id: string) => void; toggle?: ReactNode }) {
   const tone = p.pct >= 70 ? "var(--emerald)" : p.pct >= 35 ? "var(--cyan)" : "var(--amber)";
   const kpis = [
-    { l: "Atrasadas", v: p.overdue, c: "var(--destructive)", hint: "tarefas com data vencida", I: AlarmClock },
-    { l: "Para hoje", v: p.today, c: "var(--amber)", hint: "tarefas com a data de hoje", I: CalendarCheck2 },
-    { l: "Sem próxima etapa", v: p.noNext, c: "var(--violet)", hint: "polos sem tarefa aberta", I: Flag },
+    { l: "Atrasadas", v: p.overdue, c: "var(--destructive)", I: AlarmClock },
+    { l: "Para hoje", v: p.today, c: "var(--amber)", I: CalendarCheck2 },
+    { l: "Sem etapa", v: p.noNext, c: "var(--violet)", I: Flag },
   ];
+  const wait = waitingStages(p.stages), waitTotal = wait.reduce((n, x) => n + x.rows.length, 0), maxW = Math.max(1, ...wait.map((x) => x.rows.length));
+  const attn = attention(p.rows), shown = attn.slice(0, 8);
   return (
-    <div className="grid items-center gap-6 lg:grid-cols-[1.15fr_1fr]" data-testid="clientes-prioridades">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2.5"><p className="mono-caps">Seu trabalho</p><LiveDot label={`${p.active} polo${p.active === 1 ? "" : "s"} ativo${p.active === 1 ? "" : "s"}`} /></div>
-        <div className="mt-3 flex items-center gap-5">
-          <Ring pct={p.pct} color={tone} size={108} thickness={9}><span className="font-display text-2xl font-semibold tabular-nums" data-testid="prioridades-pct">{p.pct}%</span></Ring>
+    <div className="space-y-4" data-testid="clientes-prioridades">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5"><p className="mono-caps">Seu trabalho</p><LiveDot label={`${p.active} polos`} /></div>
+        {toggle}
+      </div>
+      <div className="grid items-center gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+          <Ring pct={p.pct} color={tone} size={92} thickness={8}><span className="font-display text-xl font-semibold tabular-nums" data-testid="prioridades-pct">{p.pct}%</span></Ring>
           <div className="min-w-0">
-            <p className="font-display text-2xl font-semibold leading-tight"><span className="text-gradient">tarefas concluídas</span></p>
-            <p className="mt-1 text-sm text-muted-foreground">{p.done} de {p.total} tarefas dos polos ativos</p>
-            <p className="mt-1 text-[0.7rem] text-muted-foreground">{p.clientsDone} de {p.active} polos com tudo feito</p>
+            <p className="font-display text-lg font-semibold leading-tight"><span className="text-gradient">tarefas concluídas</span></p>
+            <p className="text-xs text-muted-foreground">{p.done} de {p.total} · {p.clientsDone} de {p.active} polos 100%</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {kpis.map((k, i) => (
+                <div key={k.l} className="flex items-center gap-2 rounded-xl border bg-white/[0.03] py-1.5 pl-2.5 pr-3 backdrop-blur" style={{ borderColor: `color-mix(in oklab, ${k.c} 30%, transparent)`, animation: `fin-rise .6s ${0.1 + i * 0.07}s both` }}>
+                  <k.I size={13} style={{ color: k.c }} aria-hidden />
+                  <span className="font-display text-base font-semibold tabular-nums" data-testid={`prioridades-${i}`}>{k.v}</span>
+                  <span className="text-[0.62rem] font-semibold uppercase tracking-[0.1em]" style={{ color: k.c }}>{k.l}</span>
+                </div>))}
+            </div>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-3 gap-2.5">
-          {kpis.map((k, i) => (
-            <div key={k.l} className="group relative overflow-hidden rounded-2xl border bg-white/[0.03] px-3 py-2.5 backdrop-blur" style={{ borderColor: `color-mix(in oklab, ${k.c} 28%, transparent)`, animation: `fin-rise .6s ${0.15 + i * 0.07}s both` }}>
-              <k.I aria-hidden size={34} className="absolute -right-2 -top-2 opacity-[0.08] transition group-hover:scale-110" style={{ color: k.c }} />
-              <p className="text-[0.6rem] font-semibold uppercase leading-tight tracking-[0.1em]" style={{ color: k.c }}>{k.l}</p>
-              <p className="mt-0.5 font-display text-xl font-semibold tabular-nums" data-testid={`prioridades-${i}`}>{k.v}</p><p className="text-[0.65rem] text-muted-foreground">{k.hint}</p>
-            </div>))}
+        <div className="min-w-0" data-testid="prioridades-espera">
+          <div className="mb-2 flex items-center justify-between"><p className="mono-caps flex items-center gap-1.5"><Hourglass size={11} className="text-amber" /> Esperando resposta</p><span className="font-display text-sm font-semibold tabular-nums text-amber">{waitTotal}</span></div>
+          {wait.length === 0 ? <p className="text-xs text-muted-foreground">Ninguém esperando resposta. 🎉</p> : (
+            <ul className="space-y-1.5">
+              {wait.slice(0, 3).map((x) => (
+                <li key={x.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1" data-testid="espera-etapa">
+                  <span className="truncate text-xs text-foreground/90" title={x.name}>{x.name.replace(/^aguardando\s+/i, "")}</span>
+                  <b className="font-display text-sm tabular-nums text-amber">{x.rows.length}</b>
+                  <span className="col-span-2 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(8, (x.rows.length / maxW) * 100)}%`, background: "linear-gradient(90deg, var(--cyan), var(--amber))", boxShadow: "0 0 10px color-mix(in oklab, var(--amber) 50%, transparent)" }} /></span>
+                </li>))}
+              {wait.length > 3 && <li className="text-[0.66rem] text-muted-foreground">+{wait.length - 3} outra{wait.length - 3 === 1 ? "" : "s"} etapa{wait.length - 3 === 1 ? "" : "s"} de espera</li>}
+            </ul>)}
         </div>
       </div>
-      <Funnel p={p} onPick={onPick} />
-    </div>
-  );
-}
-
-const daysTxt = (d: number | null) => (d === null ? "" : d === 0 ? "desde hoje" : `há ${d} d`);
-
-/** Funil por etapa: cada etapa do roteiro com quantos polos estão nela; clicar mostra quais (e há quantos dias estão parados). */
-function Funnel({ p, onPick }: { p: Panel; onPick: (id: string) => void }) {
-  const [only, setOnly] = useState<"todas" | "espera">("todas"), [openName, setOpen] = useState<string | null>(null);
-  const waitingStages = p.stages.filter((x) => x.waiting), waitN = waitingStages.reduce((n, x) => n + x.rows.length, 0);
-  const stages: Stage[] = only === "espera" ? waitingStages : p.stages, max = Math.max(1, ...stages.map((x) => x.rows.length));
-  return (
-    <div className="min-w-0" data-testid="prioridades-funil">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="mono-caps">Funil · onde cada polo está</p>
-        <div className="flex rounded-full border border-white/10 p-0.5 text-[0.66rem]" role="radiogroup" aria-label="Filtrar etapas">
-          <button role="radio" aria-checked={only === "todas"} onClick={() => setOnly("todas")} data-testid="funil-todas" className={`rounded-full px-2.5 py-1 ${only === "todas" ? "bg-white/10 text-foreground" : "text-muted-foreground"}`}>Todas</button>
-          <button role="radio" aria-checked={only === "espera"} onClick={() => setOnly("espera")} data-testid="funil-espera" className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${only === "espera" ? "bg-amber/20 text-amber" : "text-muted-foreground"}`}><Hourglass size={10} /> Esperando resposta <b className="tabular-nums">{waitN}</b></button>
-        </div>
-      </div>
-      {stages.length === 0 ? <div className="grid place-items-center py-6"><OrbitArt size={120}><Flag size={22} className="text-cyan" /></OrbitArt><p className="mt-2 text-xs text-muted-foreground">{only === "espera" ? "Ninguém está esperando resposta. 🎉" : "Nenhum cliente ativo ainda."}</p></div> : (
-        <ul className="max-h-[19rem] space-y-1.5 overflow-y-auto pr-1">
-          {stages.map((st, i) => {
-            const on = openName === st.name, c = st.waiting ? "var(--amber)" : st.name === "Tudo feito" ? "var(--emerald)" : st.name === "Sem tarefas" ? "var(--violet)" : "var(--cyan)";
-            return (
-              <li key={st.name} style={{ animation: `fin-rise .45s ${Math.min(i, 8) * 0.04}s both` }} data-testid="funil-etapa">
-                <button onClick={() => setOpen(on ? null : st.name)} aria-expanded={on} className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left backdrop-blur transition hover:border-white/25">
-                  <span className="flex items-start gap-2 text-xs">
-                    {st.waiting && <Hourglass size={12} className="mt-0.5 shrink-0 text-amber" />}
-                    <span className="min-w-0 flex-1 whitespace-pre-wrap break-words font-medium leading-snug">{st.name}</span>
-                    <span className="shrink-0 rounded-full px-2 py-0.5 font-display text-sm font-semibold tabular-nums" style={{ background: `color-mix(in oklab, ${c} 18%, transparent)`, color: c }}>{st.rows.length}</span>
-                    <ChevronDown size={13} className={`mt-0.5 shrink-0 text-muted-foreground transition ${on ? "rotate-180" : ""}`} />
-                  </span>
-                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(6, (st.rows.length / max) * 100)}%`, background: `linear-gradient(90deg, var(--cyan), ${c})` }} /></span>
+      <div data-testid="prioridades-atencao">
+        <div className="mb-2 flex items-center justify-between"><p className="mono-caps">Precisam de atenção</p><span className="text-[0.68rem] tabular-nums text-muted-foreground">{attn.length === 0 ? "" : `${attn.length} polo${attn.length === 1 ? "" : "s"}`}</span></div>
+        {shown.length === 0 ? <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-emerald">✓ Nenhum polo precisa de você agora.</p> : (
+          <ul className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
+            {shown.map((a, i) => { const r = REASON[a.tone]; return (
+              <li key={a.id} className="w-[13.5rem] shrink-0 snap-start" style={{ animation: `fin-rise .5s ${Math.min(i, 8) * 0.05}s both` }}>
+                <button onClick={() => onPick(a.id)} data-testid={`prioridade-${a.id}`} className="ex-card ex-glass card-sheen block w-full px-3.5 py-3 text-left transition active:scale-[0.98]" style={{ "--rail": r.c } as CSSProperties}>
+                  <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-sm font-semibold">{a.name}</span><span className="shrink-0 text-[0.62rem] tabular-nums text-muted-foreground">{a.pct}%</span></span>
+                  <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.64rem] font-semibold ${r.chip}`}>{a.tone === "wait" ? <Hourglass size={10} /> : <AlarmClock size={10} />}{a.reason}</span>
+                  <span className="mt-1.5 line-clamp-2 block break-words text-[0.7rem] leading-snug text-muted-foreground">{a.next ?? "Sem próxima etapa"}</span>
                 </button>
-                {on && (
-                  <ul className="mt-1 space-y-0.5 pl-2" data-testid="funil-polos">
-                    {st.rows.map((r) => (
-                      <li key={r.id}><button onClick={() => onPick(r.id)} data-testid={`prioridade-${r.id}`} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-white/[0.06]">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: COR[r.level] }} />
-                        <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
-                        {r.overdue > 0 && <span className="shrink-0 rounded-full bg-rose-400/20 px-1.5 py-0.5 text-[0.6rem] text-rose-300">{r.overdue} atrasada{r.overdue === 1 ? "" : "s"}</span>}
-                        {r.today > 0 && <span className="shrink-0 rounded-full bg-amber/20 px-1.5 py-0.5 text-[0.6rem] text-amber">hoje</span>}
-                        {st.waiting && r.days !== null && <span className={`shrink-0 text-[0.62rem] tabular-nums ${r.days >= 7 ? "text-rose-300" : "text-muted-foreground"}`} data-testid="funil-dias">{daysTxt(r.days)}</span>}
-                      </button></li>))}
-                  </ul>)}
-              </li>);
-          })}
-        </ul>)}
+              </li>); })}
+            {attn.length > shown.length && <li className="grid w-24 shrink-0 place-items-center text-[0.7rem] text-muted-foreground">+{attn.length - shown.length}</li>}
+          </ul>)}
+      </div>
     </div>
   );
 }
 
-export function WeekPanel({ days, onPick }: { days: WeekDay[]; onPick: (id: string) => void }) {
+export function WeekPanel({ days, onPick, toggle }: { days: WeekDay[]; onPick: (id: string) => void; toggle?: ReactNode }) {
   const total = days.reduce((n, d) => n + d.items.length, 0);
   return (
     <div data-testid="clientes-semana">
-      <div className="flex flex-wrap items-center gap-2.5"><p className="mono-caps">Atrasadas e próximos 7 dias</p><LiveDot label={`${total} tarefa${total === 1 ? "" : "s"}`} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2.5"><p className="mono-caps">Atrasadas e próximos 7 dias</p><LiveDot label={`${total} tarefa${total === 1 ? "" : "s"}`} /></div>{toggle}</div>
       {days.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nada com data nesta semana. 🎉</p> : (
         <div className="mt-3 grid max-h-[18rem] gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
           {days.map((d) => (

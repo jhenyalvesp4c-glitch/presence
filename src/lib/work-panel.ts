@@ -69,3 +69,18 @@ export function stagesOf(rows: PanelRow[]): Stage[] {
   const rank = (n: string) => (n === "Tudo feito" ? 1001 : n === "Sem tarefas" ? 1000 : n === "Só frentes em andamento" ? 500 : 0);
   return [...by.values()].map((st) => ({ ...st, rows: [...st.rows].sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.name.localeCompare(b.name, "pt-BR")) })).sort((a, b) => rank(a.name) - rank(b.name) || a.step - b.step || b.rows.length - a.rows.length || a.name.localeCompare(b.name, "pt-BR"));
 }
+
+export type Attn = { id: string; name: string; reason: string; tone: "late" | "warn" | "wait"; next: string | null; pct: number; days: number | null };
+/** Polos que precisam de você agora: atrasados, com tarefa para hoje ou parados esperando resposta há `stuckDays` dias ou mais. Mais grave primeiro. */
+export function attention(rows: PanelRow[], stuckDays = 3): Attn[] {
+  const out: (Attn & { score: number })[] = [];
+  for (const r of rows) {
+    if (r.overdue > 0) out.push({ id: r.id, name: r.name, reason: `${r.overdue} atrasada${r.overdue === 1 ? "" : "s"}`, tone: "late", next: r.next, pct: r.pct, days: r.days, score: 1000 + r.overdue * 10 + (r.days ?? 0) });
+    else if (r.today > 0) out.push({ id: r.id, name: r.name, reason: `${r.today} para hoje`, tone: "warn", next: r.next, pct: r.pct, days: r.days, score: 800 + r.today });
+    else if (isWaiting(r.next) && r.days !== null && r.days >= stuckDays) out.push({ id: r.id, name: r.name, reason: `parado há ${r.days} d`, tone: "wait", next: r.next, pct: r.pct, days: r.days, score: 500 + r.days });
+  }
+  return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "pt-BR")).map(({ score: _s, ...a }) => a);
+}
+
+/** Etapas de espera (as que começam com "Aguardando"), da mais cheia para a mais vazia. */
+export const waitingStages = (stages: Stage[]): Stage[] => stages.filter((s) => s.waiting).sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name, "pt-BR"));

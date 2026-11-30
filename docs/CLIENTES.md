@@ -89,8 +89,8 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 ## Card do cliente
 - Sem "Mensal"/"Fim do contrato" (o contrato continua na ficha). O card mostra: etapa atual com botão ✓ (conclui e avança), chips de urgência (atrasadas/hoje/em dia/abertas), próxima tarefa com data, pessoas e "+ tarefa" rápida. Sem tarefas: botão "Criar as tarefas padrão". Componentes em `ClientCardParts.tsx`.
 
-## Funil por etapa (painel Prioridades)
-- A lista da direita virou um **funil**: cada etapa (pelo nome) com quantos polos estão nela; clicar abre os polos. Etapas "Aguardando…" são de espera e mostram **há quantos dias** o polo está parado (desde a última tarefa concluída). Filtro "Esperando resposta". Lógica em `work-panel.ts` (`stagesOf`, `daysInStage`).
+## Painel Prioridades (compacto)
+- Andamento (anel + atrasadas/hoje/sem etapa), **Esperando resposta** (as 3 etapas "Aguardando…" mais cheias, com barras) e **Precisam de atenção**: mini-cards dos polos atrasados, com tarefa para hoje ou parados há 3+ dias esperando resposta. Clicar abre a ficha do polo (tarefas) e rola até ela. Lógica em `work-panel.ts` (`attention`, `waitingStages`); o funil completo saiu da tela.
 
 ## Colar acessos (aba Acessos)
 - Botão "Colar e organizar acessos": cola a lista (nome, tipo de acesso, e-mail, senha), o app separa cada pessoa e mostra uma prévia antes de salvar. Campos: Onde = (sistema ·) tipo, usuário = e-mail, observação = nome, senha só no navegador.

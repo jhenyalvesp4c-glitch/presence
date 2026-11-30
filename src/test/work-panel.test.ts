@@ -43,3 +43,16 @@ describe("funil por etapa", () => {
     expect(daysInStage(tasks, "a", "2026-12-10")).toBe(9); expect(daysInStage(tasks, "b", "2026-12-10")).toBeNull();
   });
 });
+
+import { attention, waitingStages } from "@/lib/work-panel";
+describe("polos que precisam de atenção", () => {
+  const row = (o: Partial<import("@/lib/work-panel").PanelRow>) => ({ id: "x", name: "X", overdue: 0, today: 0, pending: 1, pct: 10, next: "Criar usuários", step: 1, days: null, level: "ok" as const, ...o });
+  it("ordena: atrasados, hoje, parados esperando; ignora o resto", () => {
+    const rows = [row({ id: "a", name: "A" }), row({ id: "b", name: "B", today: 2 }), row({ id: "c", name: "C", overdue: 1 }), row({ id: "d", name: "D", next: "Aguardando nomes", days: 6 }), row({ id: "e", name: "E", next: "Aguardando nomes", days: 1 })];
+    expect(attention(rows).map((a) => [a.id, a.reason])).toEqual([["c", "1 atrasada"], ["b", "2 para hoje"], ["d", "parado há 6 d"]]);
+  });
+  it("lista as etapas de espera por quantidade", () => {
+    const p = workPanel(cl, [mk("1", "a", false, null, "Aguardando nomes"), mk("2", "b", false, null, "Aguardando nomes"), mk("3", "c", false, null, "Criar usuários")], T);
+    expect(waitingStages(p.stages).map((s) => [s.name, s.rows.length])).toEqual([["Aguardando nomes", 2]]);
+  });
+});
