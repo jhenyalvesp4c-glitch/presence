@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { Ring } from "@/components/finance/charts";
 import { LiveDot, OrbitArt } from "@/components/finance/fx";
-import { attention, waitingStages, type Panel, type WeekDay } from "@/lib/work-panel";
+import { attention, type Panel, type WeekDay } from "@/lib/work-panel";
 
 const COR = { late: "var(--destructive)", warn: "var(--amber)", ok: "var(--cyan)", idle: "var(--violet)" } as const;
 const dm = (iso: string) => { const d = new Date(`${iso}T12:00:00`); return `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
@@ -19,8 +19,7 @@ export function PriorityPanel({ p, onPick, toggle }: { p: Panel; onPick: (id: st
     { l: "Para hoje", v: p.today, c: "var(--amber)", I: CalendarCheck2 },
     { l: "Sem etapa", v: p.noNext, c: "var(--violet)", I: Flag },
   ];
-  const wait = waitingStages(p.stages), waitTotal = wait.reduce((n, x) => n + x.rows.length, 0), maxW = Math.max(1, ...wait.map((x) => x.rows.length));
-  const attn = attention(p.rows), shown = attn.slice(0, 8);
+  const attn = attention(p.rows);
   return (
     <div className="space-y-4" data-testid="clientes-prioridades">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,34 +42,19 @@ export function PriorityPanel({ p, onPick, toggle }: { p: Panel; onPick: (id: st
             </div>
           </div>
         </div>
-        <div className="min-w-0" data-testid="prioridades-espera">
-          <div className="mb-2 flex items-center justify-between"><p className="mono-caps flex items-center gap-1.5"><Hourglass size={11} className="text-amber" /> Esperando resposta</p><span className="font-display text-sm font-semibold tabular-nums text-amber">{waitTotal}</span></div>
-          {wait.length === 0 ? <p className="text-xs text-muted-foreground">Ninguém esperando resposta. 🎉</p> : (
-            <ul className="space-y-1.5">
-              {wait.slice(0, 3).map((x) => (
-                <li key={x.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1" data-testid="espera-etapa">
-                  <span className="truncate text-xs text-foreground/90" title={x.name}>{x.name.replace(/^aguardando\s+/i, "")}</span>
-                  <b className="font-display text-sm tabular-nums text-amber">{x.rows.length}</b>
-                  <span className="col-span-2 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(8, (x.rows.length / maxW) * 100)}%`, background: "linear-gradient(90deg, var(--cyan), var(--amber))", boxShadow: "0 0 10px color-mix(in oklab, var(--amber) 50%, transparent)" }} /></span>
-                </li>))}
-              {wait.length > 3 && <li className="text-[0.66rem] text-muted-foreground">+{wait.length - 3} outra{wait.length - 3 === 1 ? "" : "s"} etapa{wait.length - 3 === 1 ? "" : "s"} de espera</li>}
+        <div className="min-w-0" data-testid="prioridades-atencao">
+          <div className="mb-2 flex items-center justify-between"><p className="mono-caps">Precisam de atenção</p><span className="text-[0.68rem] tabular-nums text-muted-foreground">{attn.length === 0 ? "" : `${attn.length} polo${attn.length === 1 ? "" : "s"}`}</span></div>
+          {attn.length === 0 ? <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-emerald">✓ Nenhum polo precisa de você agora.</p> : (
+            <ul className="scroll-thin max-h-[14.7rem] space-y-2 overflow-y-auto pr-1.5" data-testid="atencao-lista">
+              {attn.map((a, i) => { const r = REASON[a.tone]; return (
+                <li key={a.id} style={{ animation: `fin-rise .5s ${Math.min(i, 6) * 0.05}s both` }}>
+                  <button onClick={() => onPick(a.id)} data-testid={`prioridade-${a.id}`} className="ex-card ex-glass card-sheen block w-full px-3.5 py-1.5 text-left transition active:scale-[0.99]" style={{ "--rail": r.c } as CSSProperties}>
+                    <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-[0.82rem] font-semibold">{a.name}</span><span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.6rem] font-semibold ${r.chip}`}>{a.tone === "wait" ? <Hourglass size={9} /> : <AlarmClock size={9} />}{a.reason}</span></span>
+                    <span className="mt-0.5 block truncate text-[0.68rem] text-muted-foreground" title={a.next ?? ""}>{a.next ?? "Sem próxima etapa"}</span>
+                  </button>
+                </li>); })}
             </ul>)}
         </div>
-      </div>
-      <div data-testid="prioridades-atencao">
-        <div className="mb-2 flex items-center justify-between"><p className="mono-caps">Precisam de atenção</p><span className="text-[0.68rem] tabular-nums text-muted-foreground">{attn.length === 0 ? "" : `${attn.length} polo${attn.length === 1 ? "" : "s"}`}</span></div>
-        {shown.length === 0 ? <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-emerald">✓ Nenhum polo precisa de você agora.</p> : (
-          <ul className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
-            {shown.map((a, i) => { const r = REASON[a.tone]; return (
-              <li key={a.id} className="w-[13.5rem] shrink-0 snap-start" style={{ animation: `fin-rise .5s ${Math.min(i, 8) * 0.05}s both` }}>
-                <button onClick={() => onPick(a.id)} data-testid={`prioridade-${a.id}`} className="ex-card ex-glass card-sheen block w-full px-3.5 py-3 text-left transition active:scale-[0.98]" style={{ "--rail": r.c } as CSSProperties}>
-                  <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-sm font-semibold">{a.name}</span><span className="shrink-0 text-[0.62rem] tabular-nums text-muted-foreground">{a.pct}%</span></span>
-                  <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.64rem] font-semibold ${r.chip}`}>{a.tone === "wait" ? <Hourglass size={10} /> : <AlarmClock size={10} />}{a.reason}</span>
-                  <span className="mt-1.5 line-clamp-2 block break-words text-[0.7rem] leading-snug text-muted-foreground">{a.next ?? "Sem próxima etapa"}</span>
-                </button>
-              </li>); })}
-            {attn.length > shown.length && <li className="grid w-24 shrink-0 place-items-center text-[0.7rem] text-muted-foreground">+{attn.length - shown.length}</li>}
-          </ul>)}
       </div>
     </div>
   );
