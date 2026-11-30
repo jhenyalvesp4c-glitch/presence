@@ -11,6 +11,7 @@ describe("dia relativo", () => {
   });
   it("mais para frente", () => {
     expect(relDay("2026-12-22", T)).toMatchObject({ label: "Em 22 dias", tone: "depois" });
-    expect(relDay("2027-01-27", T).label).toBe("1 mês");
+    expect(relDay("2027-01-04", T).label).toBe("1 mês");
+    expect(relDay("2027-01-27", T).label).toBe("2 meses");
   });
 });
