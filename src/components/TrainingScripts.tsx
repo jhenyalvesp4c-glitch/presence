@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { backdropProps } from "@/lib/backdrop";
 import { toast } from "sonner";
+import { HeroPanel } from "@/components/finance/fx";
 import { useCategories, useToggleTask } from "@/lib/data/tasks";
 import { useDeleteTraining, useSaveTraining, useTrainings } from "@/lib/data/trainings";
 import { sortTrainings, trainingStatus, type Training, type TrainingDraft } from "@/lib/trainings";
@@ -194,23 +195,43 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <p className="mono-caps flex items-center gap-2 !text-[0.6rem]"><Sparkles size={10} /> {ready ? "Tudo aqui pode ser editado e excluído · salva sozinho" : "Carregando…"}</p>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s, i) => (
-          <div key={s.l} className="accent-card flex items-center gap-3 !rounded-2xl p-4 animate-rise" style={{ ...tint(s.c), animationDelay: `${i * 0.05}s` }}>
-            <span className="icon-tile h-11 w-11 shrink-0"><s.I size={18} /></span>
-            <div><p className="font-display text-2xl font-bold tabular-nums">{s.v}</p><p className="text-[0.7rem] text-muted-foreground">{s.l}</p></div>
+      <HeroPanel glow="var(--cyan)" className="!p-5 sm:!p-6" data-testid="treinamentos-topo">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="mono-caps flex items-center gap-2"><Sparkles size={11} className="text-cyan" /> Documentação · Treinamentos</p>
+            <h2 className="mt-1 font-display text-[clamp(1.9rem,3.4vw,2.8rem)] font-bold leading-tight tracking-tight"><span className="text-gradient">Treinamentos</span></h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Monte o roteiro da aula, apresente em tela cheia marcando o que já mostrou e agende as turmas. Tudo se edita e se salva sozinho.</p>
           </div>
-        ))}
-      </div>
+          <span className="flex items-center gap-1.5 rounded-full border border-emerald/40 bg-emerald/10 px-3 py-1 text-[0.68rem] font-medium text-emerald">{ready ? <><Check size={12} /> Salvo automaticamente</> : "Carregando…"}</span>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="acoes-treinamento">
+          {([
+            { k: "ia", l: "Criar com o Orion", d: "Conte o treinamento falando ou escrevendo; ele monta o roteiro.", I: Wand2, c: "violet", on: () => setGenerating(true), off: false },
+            { k: "novo", l: "Novo roteiro", d: "Monte do zero, bloco a bloco.", I: Plus, c: "cyan", on: () => setEditScript("new"), off: false },
+            { k: "apresentar", l: "Apresentar", d: sel ? "Abra em tela cheia e marque o que já mostrou." : "Escolha um roteiro para apresentar.", I: Play, c: "emerald", on: () => setPresenting(true), off: !sel },
+            { k: "turma", l: "Agendar turma", d: "Entra no Calendário e no seu dia sozinha.", I: CalendarPlus, c: "amber", on: () => setEditing("new"), off: false },
+          ] as const).map((a, i) => (
+            <button key={a.k} onClick={a.on} disabled={a.off} data-testid={`acao-${a.k}`} style={{ ...tint(a.c), "--rail": `var(--${a.c})`, animationDelay: `${i * 0.06}s` } as CSSProperties}
+              className="ex-card ex-glass card-sheen group flex items-start gap-3 px-4 py-3.5 text-left transition active:scale-[0.99] disabled:opacity-50 animate-rise">
+              <span className="icon-tile h-11 w-11 shrink-0 !rounded-xl shadow-[0_0_22px_-6px_var(--glow)] transition group-hover:scale-110"><a.I size={19} /></span>
+              <span className="min-w-0"><span className="block font-display text-[0.95rem] font-semibold leading-tight">{a.l}</span><span className="mt-0.5 block text-[0.7rem] leading-snug text-muted-foreground">{a.d}</span></span>
+            </button>))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2" data-testid="numeros-treinamento">
+          {stats.map((st) => (
+            <span key={st.l} className="flex items-center gap-2 rounded-full border bg-white/[0.03] py-1 pl-1.5 pr-3.5 text-xs" style={{ borderColor: `color-mix(in oklab, var(--${st.c}) 35%, transparent)` }}>
+              <span className="grid h-6 w-6 place-items-center rounded-full" style={{ background: `color-mix(in oklab, var(--${st.c}) 16%, transparent)`, color: `var(--${st.c})` }}><st.I size={12} /></span>
+              <b className="font-display text-sm tabular-nums">{st.v}</b><span className="text-muted-foreground">{st.l}</span>
+            </span>))}
+        </div>
+      </HeroPanel>
 
       <div className="grid gap-4 xl:grid-cols-[280px_1fr_360px]">
         {/* roteiros + turmas */}
         <aside className="space-y-4">
-          <div className="glass rounded-3xl p-4 animate-rise">
+          <div className="ex-card ex-glass rounded-3xl p-4 animate-rise" style={{ "--rail": "var(--cyan)" } as CSSProperties}>
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">Roteiros</h2>
+              <div><h2 className="font-display text-lg font-semibold">Roteiros</h2><p className="text-[0.65rem] text-muted-foreground">Escolha um para ver os blocos.</p></div>
               <button onClick={() => setEditScript("new")} className="flex items-center gap-1 rounded-full border border-cyan/60 px-3 py-1 text-xs text-cyan transition hover:bg-cyan/10"><Plus size={12} /> Novo</button>
             </div>
             <button onClick={() => setGenerating(true)} data-testid="criar-com-ia"
@@ -259,7 +280,7 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
             </div>
           </div>
 
-          <div className="glass rounded-3xl p-4 animate-rise" style={{ animationDelay: ".05s" }}>
+          <div className="ex-card ex-glass rounded-3xl p-4 animate-rise" style={{ animationDelay: ".05s", "--rail": "var(--amber)" } as CSSProperties}>
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 font-semibold"><CalendarDays size={15} className="text-amber" /> Turmas</h3>
               <button onClick={() => setEditing("new")} className="flex items-center gap-1 rounded-full border border-amber/60 px-3 py-1 text-xs text-amber transition hover:bg-amber/10"><CalendarPlus size={12} /> Agendar</button>
@@ -307,7 +328,7 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
             </div>
           </section>
         ) : (
-        <section className="glass rounded-3xl p-5 animate-rise" style={{ ...tint(sel.color), animationDelay: ".05s" }}>
+        <section className="fin-frame glass relative rounded-3xl p-5 animate-rise" style={{ ...tint(sel.color), animationDelay: ".05s" }}>
           <div className="flex flex-wrap items-start gap-3">
             <span className="icon-tile h-12 w-12 shrink-0 !rounded-2xl shadow-[0_0_24px_-6px_var(--glow)]"><GraduationCap size={22} /></span>
             <div className="mr-auto min-w-0">
@@ -354,7 +375,7 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
                   <span className={`absolute -left-[31px] top-3 grid h-5 w-5 place-items-center rounded-full border text-[0.6rem] ${complete ? "border-emerald bg-emerald/20 text-emerald" : "border-[var(--glow)] bg-background text-[var(--glow)]"}`}>
                     {complete ? <Check size={10} /> : bi + 1}
                   </span>
-                  <div className="rounded-2xl border border-border bg-card/40">
+                  <div className="ex-card ex-glass" style={{ "--rail": complete ? "var(--emerald)" : "var(--glow)" } as CSSProperties}>
                     <div className="group/b flex items-center gap-1 pr-2">
                       <button onClick={() => setOpenB((o) => ({ ...o, [b.id]: !o[b.id] }))} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left">
                         <span className="min-w-0 flex-1">
@@ -501,7 +522,7 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
         )}
 
         {/* banco de exemplos */}
-        <aside className="glass flex flex-col rounded-3xl p-4 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start" style={{ animationDelay: ".1s" }}>
+        <aside className="ex-card ex-glass flex flex-col rounded-3xl p-4 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start" style={{ animationDelay: ".1s", "--rail": "var(--violet)" } as CSSProperties}>
           <div className="flex items-start gap-3">
             <span className="icon-tile h-10 w-10 shrink-0 !rounded-2xl" style={tint("violet")}><Sparkles size={18} /></span>
             <div className="mr-auto">
