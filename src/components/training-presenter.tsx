@@ -135,8 +135,9 @@ function ExampleGroups({ groups, onOpen }: { groups: ExampleGroup[]; onOpen: (g:
     <div className="grid gap-5 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-3" data-testid="grupos-exemplos">
       {groups.map((g, i) => { const Icon = groupIcon(g.cat); return (
         <button key={g.cat} onClick={() => onOpen(g)} data-testid="grupo-exemplo" style={{ ...tint(g.color), ...delay(i) }}
-          className={`${rise} group relative flex min-h-[clamp(9rem,22vh,15rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[linear-gradient(150deg,color-mix(in_oklab,var(--glow)_14%,transparent),transparent_70%)] p-6 text-left shadow-[0_30px_80px_-40px_var(--glow)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_80px_-24px_var(--glow)] active:scale-[0.99]`}>
+          className={`${rise} card-sheen group relative flex min-h-[clamp(9rem,22vh,15rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[linear-gradient(150deg,color-mix(in_oklab,var(--glow)_14%,transparent),transparent_70%)] p-6 text-left shadow-[0_30px_80px_-40px_var(--glow)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_80px_-24px_var(--glow)] active:scale-[0.99]`}>
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
+          <Icon aria-hidden size={150} strokeWidth={1} className="pointer-events-none absolute -bottom-6 -right-4 text-[var(--glow)] opacity-[0.09] transition duration-500 group-hover:scale-110 group-hover:opacity-[0.16]" />
           <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)] shadow-[0_0_30px_-8px_var(--glow)]"><Icon size={26} /></span>
           <span>
             <span className="block font-display text-[clamp(1.8rem,3.4vw,3rem)] font-semibold leading-none tracking-tight">{g.cat}</span>
@@ -147,29 +148,70 @@ function ExampleGroups({ groups, onOpen }: { groups: ExampleGroup[]; onOpen: (g:
   );
 }
 
-/** Tudo de um assunto: para que serve e todos os exemplos. Esc fecha. */
-function GroupViewer({ g, onClose }: { g: ExampleGroup; onClose: () => void }) {
+function CopyPill({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button onClick={() => { navigator.clipboard?.writeText(text).catch(() => undefined); setCopied(true); setTimeout(() => setCopied(false), 1400); }} data-testid="copiar-exemplo"
+    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_12%,transparent)] px-4 py-1.5 text-xs font-medium text-[var(--glow)] transition hover:scale-105 hover:bg-[color-mix(in_oklab,var(--glow)_22%,transparent)] active:scale-95">{copied ? <><Check size={13} /> Copiado</> : <><Copy size={13} /> Copiar exemplo</>}</button>;
+}
+
+/** Tudo de um assunto: para que serve e todos os exemplos. Esc fecha; ← → trocam de assunto. */
+function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start: number; onClose: () => void }) {
+  const [idx, setIdx] = useState(start), n = groups.length, g = groups[idx] ?? groups[0]!;
   useEffect(() => {
     // as teclas ficam com esta janela (a apresentação usa as mesmas setas)
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } else if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " "].includes(e.key) && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.stopPropagation(); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); setIdx((i) => (i + (e.key === "ArrowRight" ? 1 : n - 1)) % n); }
+      else if (["PageDown", "PageUp", " "].includes(e.key) && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.stopPropagation();
+    };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [onClose]);
+  }, [onClose, n]);
   const Icon = groupIcon(g.cat);
   return createPortal(
-    <div className="fixed inset-0 z-[90] overflow-y-auto bg-background/95 p-3 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-label={g.cat} data-testid="grupo-exemplo-aberto" style={tint(g.color)}>
-      <div className="mx-auto max-w-6xl space-y-5 pb-10">
-        <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)]"><Icon size={26} /></span>
-          <h2 className="min-w-0 flex-1 font-display text-[clamp(2rem,4vw,3.6rem)] font-semibold leading-none tracking-tight">{g.cat}</h2>
-          <button onClick={onClose} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><X size={20} /></button>
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-[oklch(0.09_0.03_265)]" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-label={g.cat} data-testid="grupo-exemplo-aberto" style={tint(g.color)}>
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <span className="absolute -left-40 -top-32 h-[36rem] w-[36rem] rounded-full bg-[var(--glow)] opacity-[0.2] blur-3xl" style={{ animation: "fin-aurora 18s ease-in-out infinite" }} />
+        <span className="absolute -right-40 top-1/3 h-[30rem] w-[30rem] rounded-full bg-[var(--violet)] opacity-[0.16] blur-3xl" style={{ animation: "fin-aurora 22s ease-in-out infinite reverse" }} />
+        <div className="fin-dots absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_top,#000,transparent_70%)]" />
+        <div className="absolute inset-x-[-20%] bottom-[-12%] h-[42%] opacity-30"><div className="fin-floor h-full w-full" /></div>
+      </div>
+      <div key={g.cat} className="relative mx-auto max-w-6xl space-y-7 px-4 pb-20 pt-6 sm:px-8 sm:pt-8" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className={`${rise} flex items-center gap-5`}>
+          <span className="relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center rounded-3xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)] shadow-[0_0_44px_-8px_var(--glow)]">
+            <span aria-hidden className="absolute inset-0 animate-pulse-ring rounded-3xl border border-[var(--glow)] opacity-40" /><Icon size={32} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="mono-caps flex items-center gap-2 text-[var(--glow)]"><span className="h-px w-8 bg-[var(--glow)]" />Exemplos · {idx + 1} de {n}</p>
+            <h2 className="font-display text-[clamp(2.6rem,6vw,5rem)] font-bold leading-[0.95] tracking-tight"><span className="text-gradient">{g.cat}</span></h2>
+          </div>
+          <button onClick={onClose} aria-label="Fechar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.03] text-muted-foreground transition hover:scale-105 hover:text-foreground"><X size={22} /></button>
         </div>
+        {n > 1 && <div className={`${rise} flex flex-wrap gap-2`} style={delay(1)} role="tablist" aria-label="Assuntos">{groups.map((x, i) => <button key={x.cat} role="tab" aria-selected={i === idx} onClick={() => setIdx(i)} style={tint(x.color)} className={`rounded-full border px-4 py-1.5 text-sm transition ${i === idx ? "border-[var(--glow)] bg-[color-mix(in_oklab,var(--glow)_16%,transparent)] text-[var(--glow)] shadow-[0_0_24px_-8px_var(--glow)]" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{x.cat}</button>)}</div>}
         {g.why.length > 0 && (
-          <Section icon={ThumbsUp} title="Para que serve" color="emerald" i={0}>
-            <ul className="space-y-2.5">{g.why.map((w, i) => <li key={i} className="flex items-start gap-3 rounded-2xl border border-emerald/30 bg-emerald/5 p-3"><CheckCircle2 size={22} className="mt-0.5 shrink-0 text-emerald" /><span className={big}>{w}</span></li>)}</ul>
-          </Section>
+          <section className={`${rise} fin-frame glass relative rounded-[2rem] p-6 sm:p-8`} style={delay(2)}>
+            <p className="mono-caps mb-5 flex items-center gap-2 text-[var(--glow)]"><ThumbsUp size={14} /> Para que serve</p>
+            <ul className={`grid gap-4 ${g.why.length > 1 ? "md:grid-cols-2" : ""}`}>
+              {g.why.map((w, i) => <li key={i} className="flex items-start gap-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald/60 bg-emerald/15 text-emerald shadow-[0_0_22px_-4px_var(--emerald)]"><Check size={18} strokeWidth={3} /></span><span className="pt-1 text-[clamp(1.1rem,1.9vw,1.65rem)] font-medium leading-snug">{w}</span></li>)}
+            </ul>
+          </section>
         )}
-        <div className="grid gap-5 lg:grid-cols-2">{g.examples.map((e, i) => <ExamplePanel key={e.id} e={e} i={i + 1} />)}</div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          {g.examples.map((e, i) => e.visual ? <ExamplePanel key={e.id} e={e} i={i + 3} /> : (
+            <article key={e.id} className={`${rise} ex-card ex-glass card-sheen p-5 sm:p-6`} style={{ ...delay(i + 3), "--rail": "var(--glow)" } as CSSProperties}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="font-display text-[3.4rem] font-bold leading-none text-transparent [-webkit-text-stroke:1.5px_color-mix(in_oklab,var(--glow)_45%,transparent)]">{String(i + 1).padStart(2, "0")}</span>
+                <span className="mono-caps mt-2 flex items-center gap-1.5 text-[var(--glow)]"><Sparkles size={13} /> Exemplo</span>
+              </div>
+              <h3 className="mt-1 font-display text-[clamp(1.4rem,2.4vw,2.1rem)] font-semibold leading-tight">{e.title}</h3>
+              {e.situation && <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[clamp(.95rem,1.35vw,1.15rem)] leading-snug text-muted-foreground"><b className="mono-caps mr-2 !text-[0.68em] text-[var(--glow)]">Situação</b>{e.situation}</p>}
+              <blockquote className="relative mt-3 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] p-5 text-[clamp(1.1rem,1.9vw,1.6rem)] leading-snug shadow-[0_0_48px_-22px_var(--glow)]">
+                <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
+                {e.text}
+                <CopyPill text={e.text} />
+              </blockquote>
+            </article>))}
+        </div>
       </div>
     </div>, document.body);
 }
@@ -181,7 +223,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
   useEffect(() => { primePaths(Object.values(b.media ?? {}).flat().map((f) => f.path)).then((any) => { if (any) setTick((t) => t + 1); }).catch(() => undefined); }, [b.media]);
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
   const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2, whyList = grouped ? grp.restWhy : b.why ?? [];
-  const [openGroup, setOpenGroup] = useState<ExampleGroup | null>(null);
+  const [openGroup, setOpenGroup] = useState<number | null>(null);
   let n = 1;
   const next = () => n++;
   return (
@@ -256,7 +298,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
           </Section>
         )}
 
-        {grouped ? <ExampleGroups groups={grp.groups} onOpen={setOpenGroup} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
+        {grouped ? <ExampleGroups groups={grp.groups} onOpen={(g) => setOpenGroup(grp.groups.indexOf(g))} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
 
         {(b.faq ?? []).length > 0 && (
           <Section icon={MessageCircleQuestion} title="Perguntas que podem aparecer" color="cyan" i={next()} className="lg:col-span-2">
@@ -272,7 +314,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
       </div>
       {viewer && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
-      {openGroup && <GroupViewer g={openGroup} onClose={() => setOpenGroup(null)} />}
+      {openGroup !== null && <GroupViewer groups={grp.groups} start={openGroup} onClose={() => setOpenGroup(null)} />}
     </div>
   );
 }
