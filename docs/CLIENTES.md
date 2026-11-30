@@ -81,16 +81,8 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 - Aba **Pessoas** na ficha (nome + função; tabela `client_people`). Cada tarefa pode ter "Para quem?" (`tasks.person_id`), com "+ nova pessoa…" na criação.
 - Botão **Novo usuário** cria os passos: Criar usuário, Enviar acessos, Confirmar acesso (ligados à pessoa).
 
-## Painel do topo (suporte)
-- **Prioridades**: atrasadas, para hoje, polos sem próxima etapa, % de tarefas concluídas e a lista "Quem precisa de você" (mais urgente primeiro, com a etapa atual). Lógica em `src/lib/work-panel.ts`.
-- **Esta semana**: atrasadas e os próximos 7 dias, por dia, com o polo de cada tarefa.
-- Receita/vencimentos e "sem contato" saíram do painel (o código de saúde da carteira continua em `portfolio.ts`).
-
 ## Card do cliente
 - Sem "Mensal"/"Fim do contrato" (o contrato continua na ficha). O card mostra: etapa atual com botão ✓ (conclui e avança), chips de urgência (atrasadas/hoje/em dia/abertas), próxima tarefa com data, pessoas e "+ tarefa" rápida. Sem tarefas: botão "Criar as tarefas padrão". Componentes em `ClientCardParts.tsx`.
-
-## Painel Prioridades (compacto)
-- Andamento (anel + atrasadas/hoje/sem etapa) à esquerda e **Precisam de atenção** à direita: lista de mini-cards (4 visíveis, o resto numa rolagem vertical fina) dos polos atrasados, com tarefa para hoje ou parados há 3+ dias esperando resposta. Clicar abre a ficha do polo (tarefas) e rola até ela. Lógica em `work-panel.ts` (`attention`, `waitingStages`); o funil completo saiu da tela.
 
 ## Colar acessos (aba Acessos)
 - Botão "Colar e organizar acessos": cola a lista (nome, tipo de acesso, e-mail, senha), o app separa cada pessoa e mostra uma prévia antes de salvar. Campos: Onde = (sistema ·) tipo, usuário = e-mail, observação = nome, senha só no navegador.
@@ -114,3 +106,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Barra de Clientes (minimalista)
 - Uma linha só: busca, filtros de tarefas (atrasadas/hoje/pendentes/sem tarefas/em dia), **Novo cliente** e o menu **⋯** (Importar dos dossiês, Tarefas padrão, Aplicar roteiro padrão em todos). Sumiram os filtros de situação (Ativos/Em negociação/Pausados/Encerrados) e o seletor Cards/Tabela/Pastas — o código das visões de tabela/pastas continua, mas sem botão. No celular, o painel do topo fica escondido.
+
+## Topo da página de Clientes
+- O card grande "Seu trabalho" (prioridades/esta semana) foi removido: a página abre direto na busca, nos filtros de tarefas e nos cards dos clientes. No celular, o cabeçalho do projeto mostra só Pendentes e Concluídas.

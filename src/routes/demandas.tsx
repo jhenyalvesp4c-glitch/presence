@@ -381,7 +381,7 @@ function Demandas() {
       <BgFx />
       <div className={`relative mx-auto max-w-[1500px] px-4 py-4 transition-[padding] duration-500 max-md:flex max-md:flex-col max-md:pb-40 md:px-8 md:py-6 ${sel ? "xl:pr-[500px]" : ""}`}>
         {/* topo */}
-        <header className="fin-frame glass relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[2rem] p-4 animate-rise md:gap-6 md:p-6" style={{ boxShadow: "inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -56px var(--cyan)" }} data-testid="topo-projeto">
+        <header className="fin-frame glass relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[1.75rem] p-3 animate-rise md:gap-6 md:rounded-[2rem] md:p-6" style={{ boxShadow: "inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -56px var(--cyan)" }} data-testid="topo-projeto">
           <div aria-hidden className="fin-dots pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
           <span aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[var(--cyan)] opacity-20 blur-3xl" /><span aria-hidden className="pointer-events-none absolute -bottom-28 right-10 h-64 w-64 rounded-full bg-[var(--violet)] opacity-20 blur-3xl" />
           <div className="flex items-center gap-3 md:gap-5">
@@ -402,11 +402,11 @@ function Demandas() {
               className="disabled:opacity-50 max-md:hidden flex items-center gap-2 rounded-2xl border border-cyan/60 bg-cyan/10 px-4 py-3 text-sm font-medium text-cyan shadow-[0_0_30px_-8px_var(--cyan)] transition hover:bg-cyan/20">
               <Plus size={16} /> Nova demanda
             </button>
-            <div className="relative grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4 md:w-auto" data-testid="kpis">
+            <div className="relative grid w-full grid-cols-2 gap-2 sm:grid-cols-4 md:w-auto md:gap-2.5 max-md:[&>*:nth-child(n+3)]:hidden" data-testid="kpis">
               {[{ v: pend, l: "pendentes", c: "amber", p: items.length ? (pend / items.length) * 100 : 0 }, { v: done, l: "concluídas", c: "emerald", p: items.length ? (done / items.length) * 100 : 0 }, { v: notes.length, l: "anotações", c: "violet", p: Math.min(100, notes.length * 10) }, { v: ds.dossiers.length, l: L.plural.toLowerCase(), c: "cyan", p: Math.min(100, ds.dossiers.length * 4) }].map((s2, i) => <Kpi key={s2.l} {...s2} i={i} />)}
             </div>
           </div>
-          <div className="relative flex w-full items-center gap-3 border-t border-white/10 pt-3 text-xs text-muted-foreground" data-testid="execucao-geral">
+          <div className="relative flex w-full items-center gap-3 border-t border-white/10 pt-3 text-xs text-muted-foreground max-md:hidden" data-testid="execucao-geral">
             <span className="mono-caps !text-[0.62rem]">Execução geral</span>
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-1000" style={{ width: `${items.length ? (done / items.length) * 100 : 0}%`, background: "linear-gradient(90deg, var(--emerald), var(--cyan), var(--violet))", boxShadow: "0 0 14px var(--cyan)" }} /></span>
             <span className="font-mono tabular-nums text-foreground">{items.length ? Math.round((done / items.length) * 100) : 0}%</span>
@@ -850,7 +850,7 @@ function Matrix({ items, names, selId, onOpen, onCell }: { items: Demand[]; name
 function Kpi({ v, l, c, p, i }: { v: number; l: string; c: string; p: number; i: number }) {
   const n = Math.round(useCountUp(v));
   return (
-    <Tilt max={7} className="rounded-2xl"><div className="glass flex items-center gap-3 rounded-2xl px-3.5 py-2.5" style={{ ...tint(c), animation: "fin-rise .6s both", animationDelay: `${i * 80}ms` }} data-testid={`kpi-${l}`}>
+    <Tilt max={7} className="rounded-2xl"><div className="glass flex items-center gap-3 rounded-2xl px-3.5 py-2.5 max-md:gap-2.5 max-md:px-3 max-md:py-1.5" style={{ ...tint(c), animation: "fin-rise .6s both", animationDelay: `${i * 80}ms` }} data-testid={`kpi-${l}`}>
       <Ring pct={p} color={`var(--${c})`} size={46} thickness={5}><span className="font-display text-sm font-bold tabular-nums" style={{ color: `var(--${c})` }}>{n}</span></Ring>
       <p className="text-[0.62rem] uppercase leading-tight tracking-wider text-muted-foreground">{l}</p>
     </div></Tilt>

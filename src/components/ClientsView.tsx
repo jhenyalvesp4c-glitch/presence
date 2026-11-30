@@ -15,8 +15,6 @@ import { GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, Clipbo
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Donut, Meter, Money, Ring, Sparkline } from "@/components/finance/charts";
 import { accessFields, parseAccessPaste, type PastedAccess } from "@/lib/access-paste";
-import { PriorityPanel, WeekPanel } from "@/components/WorkPanel";
-import { weekPlan, workPanel } from "@/lib/work-panel";
 import { portfolioHealth } from "@/lib/portfolio";
 import { useQueryClient } from "@tanstack/react-query";
 import { ensureClientCategory, nextClientOrder, saveClientOrder, useCategories, useCreateTask, useDeleteTask, useTasks, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
@@ -71,7 +69,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
   const docs = ex?.docs ?? [], demands = ex?.demands ?? [];
   const peopleQ = useAllPeople();
-  const setupsQ = useSetupSummaries(), [painel, setPainel] = useState<"saude" | "receita">(() => { try { return localStorage.getItem("presence.clientes.painel") === "receita" ? "receita" : "saude"; } catch { return "saude"; } });
+  const setupsQ = useSetupSummaries();
   const qc = useQueryClient(), [aplicando, setAplicando] = useState(false);
   const aplicarRoteiro = async () => {
     if (!clients.length) { toast.message("Cadastre clientes primeiro."); return; }
@@ -83,7 +81,6 @@ export function ClientsView({ projectId }: { projectId: string }) {
       if (r.failed) toast.error(`${r.created + r.updated} cliente(s) atualizados; ${r.failed} falharam. Tente de novo.`); else toast.success(`Roteiro novo aplicado: ${r.created} criado(s), ${r.updated} atualizado(s).`);
     } finally { setAplicando(false); }
   };
-  const trocar = (v: "saude" | "receita") => { setPainel(v); try { localStorage.setItem("presence.clientes.painel", v); } catch { /* sem armazenamento */ } };
   const sel = clients.find((c) => c.id === selId) ?? null;
   // tarefas de cada cliente: filtro "quem precisa de mim" (atrasadas, hoje, pendentes, sem tarefas, em dia)
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
@@ -104,7 +101,6 @@ export function ClientsView({ projectId }: { projectId: string }) {
     clients.forEach((c) => { const dm = [...demands.filter((d) => d.clientId === c.id), ...(links[c.id]?.demands ?? []).filter((d) => !demands.some((x) => x.clientId === c.id && x.code === d.code))]; od[c.id] = dm.filter((d) => d.status !== "done").length; });
     return portfolioHealth({ clients, setups: setupsQ.data ?? [], lastContact: last, openDemands: od });
   }, [clients, ex, links, demands, setupsQ.data]);
-  const painelDados = useMemo(() => workPanel(clients, allTasks, hoje), [clients, allTasks, hoje]), semana = useMemo(() => weekPlan(clients, allTasks, hoje), [clients, allTasks, hoje]);
   const dossierName = (id: string | null) => dossiers.find((d) => d.id === id)?.name;
   const slices = clients.filter((c) => c.status === "ativo" && c.monthlyValue > 0).map((c) => ({ id: c.id, name: c.name, color: cssColor(colorOf(c.id)), value: c.monthlyValue }));
   // o anel de cada cliente mostra quanto das tarefas criadas para ele já foi feito
@@ -135,11 +131,6 @@ export function ClientsView({ projectId }: { projectId: string }) {
           </div>
         </HeroPanel>
       ) : (<>
-        <HeroPanel glow="var(--cyan)" className="max-md:hidden !p-4 md:!p-5" data-testid="clientes-hero">
-          {painel === "saude" && <PriorityPanel p={painelDados} toggle={<div className="flex rounded-full border border-white/10 p-0.5 text-[0.68rem]" role="radiogroup" aria-label="Painel do topo">{([["saude", "Prioridades"], ["receita", "Esta semana"]] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={painel === k} onClick={() => trocar(k)} data-testid={`painel-${k}`} className={`rounded-full px-3 py-1 transition ${painel === k ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>} onPick={(id) => { setSelId(id); setTab("tar"); setTimeout(() => document.querySelector('[data-testid="cliente-ficha"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />}
-          {painel === "receita" && <WeekPanel days={semana} toggle={<div className="flex rounded-full border border-white/10 p-0.5 text-[0.68rem]" role="radiogroup" aria-label="Painel do topo">{([["saude", "Prioridades"], ["receita", "Esta semana"]] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={painel === k} onClick={() => trocar(k)} data-testid={`painel-${k}`} className={`rounded-full px-3 py-1 transition ${painel === k ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>} onPick={(id) => { setSelId(id); setTab("tar"); setTimeout(() => document.querySelector('[data-testid="cliente-ficha"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />}
-        </HeroPanel>
-
         <form onSubmit={(e) => { e.preventDefault(); if (ask.trim()) perguntar(ask); }} className="glass flex items-center gap-2 rounded-full py-1 pl-4 pr-1 animate-rise">
           <Sparkles size={15} className="shrink-0 text-cyan" />
           <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Pergunte: “contratos que vencem em 30 dias”, “contrato da Alvorada”…" aria-label="Pergunte sobre seus clientes" data-testid="cliente-pergunta" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
