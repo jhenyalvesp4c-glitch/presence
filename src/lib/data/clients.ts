@@ -61,6 +61,15 @@ export function useClientExtras(projectId: string, clients: Client[]) {
 /** Reuniões ainda sem cliente (para vincular). */
 export const useFreeMeetings = () => useQuery({ queryKey: [...KEY, "free-meetings"], queryFn: async () => (must(await supabase.from("meetings").select("id, title, happened_on").is("client_id", null).order("happened_on", { ascending: false }).limit(30)) as { id: string; title: string; happened_on: string }[]) });
 
+/** Aviso geral do polo (o campo Observações do cliente), editado direto no card. */
+export function useSetClientNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, note }: { id: string; note: string }) => { must(await supabase.from("clients").update({ notes: note.slice(0, 6000), updated_at: new Date().toISOString() }).eq("id", id).select("id")); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export function useClientActions(projectId: string) {
   const qc = useQueryClient(), refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const m = <V, R = unknown>(fn: (v: V) => Promise<R>) => useMutation({ mutationFn: fn, onSuccess: refresh });

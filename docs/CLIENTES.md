@@ -101,8 +101,8 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 - Ficha → Tarefas: as frentes ficam no topo (mais urgente primeiro, borda de luz se atrasada/perto do prazo); as tarefas comuns continuam na linha do tempo "Etapas em ordem". Criar: botão + → "Frente (com subtarefas)" (uma subtarefa por linha).
 - Card do cliente: a etapa atual (ordem) + até 3 frentes abertas, cada uma com a próxima ação e ✓. As frentes contam nos chips de atrasadas/hoje e no painel de Prioridades. Lógica pura em `src/lib/fronts.ts`; telas em `FrontCard.tsx`.
 
-## Aviso da etapa
-- No card do cliente, abaixo do título da **etapa atual**: "+ aviso" abre um campo para anotar (ex.: "Pedi de novo hoje"). O botão "+ data de hoje" insere "30/11 · " numa nova linha, para registrar cada cobrança. O texto fica nos **Detalhes** da tarefa (também aparece na linha do tempo da ficha e no editor da tarefa) e some do card quando a etapa é concluída.
+## Avisos no card
+- "+ aviso" no card pergunta: **Desta etapa** (guardado nos Detalhes da tarefa; some quando a etapa é concluída) ou **Geral** (o campo Observações do cliente; fica até você apagar, aparece também na ficha). Cada aviso tem a sua faixa colorida (âmbar = etapa, roxo = geral) e se edita tocando nela. "+ data de hoje" insere "30/11 · " numa nova linha. Código: `CardNotes` em `ClientCardParts.tsx`.
 
 ## Barra de Clientes (minimalista)
 - Uma linha só: busca, filtros de tarefas (atrasadas/hoje/pendentes/sem tarefas/em dia), **Novo cliente** e o menu **⋯** (Importar dos dossiês, Tarefas padrão, Aplicar roteiro padrão em todos). Sumiram os filtros de situação (Ativos/Em negociação/Pausados/Encerrados) e o seletor Cards/Tabela/Pastas — o código das visões de tabela/pastas continua, mas sem botão. No celular, o painel do topo fica escondido.

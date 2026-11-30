@@ -1,9 +1,10 @@
 /** Ações rápidas dentro do card do cliente (sem abrir a ficha): concluir a etapa, criar tarefa e criar as tarefas padrão. */
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Pencil, Plus } from "lucide-react";
+import { Check, Pencil, Plus, X } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 
+import { useSetClientNote } from "@/lib/data/clients";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
 import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
 
@@ -35,28 +36,56 @@ export function QuickTask({ clientId }: { clientId: string }) {
   );
 }
 
-/** Aviso/observação da etapa atual (guardado nos detalhes da tarefa): "pedi de novo hoje", "aguardando o João"… Edita ali mesmo, sem abrir a ficha. */
-export function StepNote({ task }: { task: { id: string; description?: string | null | undefined } }) {
-  const update = useUpdateTask(), note = (task.description ?? "").trim();
-  const [edit, setEdit] = useState(false), [txt, setTxt] = useState("");
-  const start = (e: MouseEvent) => { stop(e); setTxt(task.description ?? ""); setEdit(true); };
-  const save = (value: string) => update.mutate({ id: task.id, patch: { description: value.trim() || null } }, { onSuccess: () => setEdit(false), onError: (er) => toast.error(er.message) });
+/**
+ * Avisos no card do cliente, editáveis ali mesmo: um da ETAPA atual (guardado nos detalhes da tarefa e some quando a etapa é concluída)
+ * e um GERAL do polo (o campo Observações do cliente, que fica até você apagar). "+ aviso" pergunta qual dos dois.
+ */
+export function CardNotes({ task, clientId, clientNote }: { task?: { id: string; description?: string | null | undefined } | undefined; clientId: string; clientNote: string }) {
+  const updateTask = useUpdateTask(), setNote = useSetClientNote();
+  const stepNote = (task?.description ?? "").trim(), generalNote = clientNote.trim();
+  const [choose, setChoose] = useState(false), [edit, setEdit] = useState<"etapa" | "geral" | null>(null), [txt, setTxt] = useState("");
+  const pending = updateTask.isPending || setNote.isPending;
+  const open = (which: "etapa" | "geral") => (e: MouseEvent) => { stop(e); setTxt(which === "etapa" ? (task?.description ?? "") : clientNote); setEdit(which); setChoose(false); };
+  const save = (value: string) => {
+    const done = { onSuccess: () => setEdit(null), onError: (er: Error) => toast.error(er.message) };
+    if (edit === "etapa" && task) updateTask.mutate({ id: task.id, patch: { description: value.trim() || null } }, done);
+    else setNote.mutate({ id: clientId, note: value.trim() }, done);
+  };
   const stamp = () => { const d = new Date(), tag = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} · `; setTxt((v) => (v.trim() ? `${v.replace(/\s+$/, "")}\n${tag}` : tag)); };
+  const has = edit === "etapa" ? !!stepNote : !!generalNote;
+  const strip = (which: "etapa" | "geral", text: string) => (
+    <button type="button" key={which} onClick={open(which)} title={which === "etapa" ? "Aviso desta etapa (some quando ela for concluída)" : "Aviso geral do polo"} data-testid={which === "etapa" ? "etapa-aviso" : "aviso-geral"}
+      className={`mt-2 flex w-full items-start gap-2 rounded-lg border-l-2 px-2.5 py-1.5 text-left transition ${which === "etapa" ? "border-amber/70 bg-amber/[0.08] hover:bg-amber/[0.14]" : "border-violet/70 bg-violet/[0.10] hover:bg-violet/[0.17]"}`}>
+      <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? "Aviso da etapa" : "Aviso geral"}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
+      <Pencil size={11} className="mt-0.5 shrink-0 text-muted-foreground/60" />
+    </button>);
   if (edit) return (
-    <div className="mt-2 space-y-1.5" onClick={stop} data-testid="etapa-aviso-editor">
-      <textarea autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setEdit(false); }} rows={3} maxLength={1000} placeholder="Ex.: Pedi de novo hoje, eles ficaram de enviar" aria-label="Aviso da etapa" data-testid="etapa-aviso-texto" className="w-full resize-none rounded-lg border border-amber/30 bg-black/25 px-2.5 py-1.5 text-base leading-snug outline-none focus:border-amber/60 md:text-xs" />
+    <div className="mt-2 space-y-1.5" onClick={stop} data-testid="aviso-editor">
+      <p className={`text-[0.58rem] font-semibold uppercase tracking-[0.16em] ${edit === "etapa" ? "text-amber/80" : "text-violet/80"}`}>{edit === "etapa" ? "Aviso desta etapa" : "Aviso geral do polo"}</p>
+      <textarea autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setEdit(null); }} rows={3} maxLength={1000} placeholder={edit === "etapa" ? "Ex.: Pedi de novo hoje, eles ficaram de enviar" : "Ex.: Só atende de manhã · falar com a Ana"} aria-label="Aviso" data-testid="aviso-texto" className={`w-full resize-none rounded-lg border bg-black/25 px-2.5 py-1.5 text-base leading-snug outline-none md:text-xs ${edit === "etapa" ? "border-amber/30 focus:border-amber/60" : "border-violet/30 focus:border-violet/60"}`} />
       <div className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
         <button type="button" onClick={(e) => { stop(e); stamp(); }} className="rounded-full border border-white/15 px-2.5 py-1 text-muted-foreground transition hover:text-amber">+ data de hoje</button>
         <span className="grow" />
-        {note && <button type="button" onClick={(e) => { stop(e); save(""); }} className="rounded-full px-2.5 py-1 text-muted-foreground transition hover:text-destructive">Limpar</button>}
-        <button type="button" onClick={(e) => { stop(e); setEdit(false); }} className="rounded-full px-2.5 py-1 text-muted-foreground transition hover:text-foreground">Cancelar</button>
-        <button type="button" onClick={(e) => { stop(e); save(txt); }} disabled={update.isPending} data-testid="etapa-aviso-salvar" className="rounded-full border border-amber/50 px-3 py-1 text-amber transition hover:bg-amber/10 disabled:opacity-50">Salvar</button>
+        {has && <button type="button" onClick={(e) => { stop(e); save(""); }} className="rounded-full px-2.5 py-1 text-muted-foreground transition hover:text-destructive">Limpar</button>}
+        <button type="button" onClick={(e) => { stop(e); setEdit(null); }} className="rounded-full px-2.5 py-1 text-muted-foreground transition hover:text-foreground">Cancelar</button>
+        <button type="button" onClick={(e) => { stop(e); save(txt); }} disabled={pending} data-testid="aviso-salvar" className="rounded-full border border-cyan/50 px-3 py-1 text-cyan transition hover:bg-cyan/10 disabled:opacity-50">Salvar</button>
       </div>
     </div>);
-  if (!note) return <button type="button" onClick={start} data-testid="etapa-aviso-abrir" className="mt-1.5 flex items-center gap-1 text-[0.68rem] text-muted-foreground transition hover:text-amber"><Plus size={11} /> aviso</button>;
+  // o que ainda dá para adicionar: aviso da etapa (se há etapa e ainda não tem) e aviso geral (se ainda não tem)
+  const addable = [...(task && !stepNote ? (["etapa"] as const) : []), ...(!generalNote ? (["geral"] as const) : [])];
   return (
-    <button type="button" onClick={start} title="Editar o aviso" data-testid="etapa-aviso" className="mt-2 flex w-full items-start gap-2 rounded-lg border-l-2 border-amber/70 bg-amber/[0.08] px-2.5 py-1.5 text-left transition hover:bg-amber/[0.14]">
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[0.72rem] leading-snug text-amber/95">{note}</span>
-      <Pencil size={11} className="mt-0.5 shrink-0 text-amber/60" />
-    </button>);
+    <div data-testid="cartao-avisos">
+      {stepNote && strip("etapa", stepNote)}
+      {generalNote && strip("geral", generalNote)}
+      {choose ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={stop} data-testid="aviso-escolha">
+          <span className="text-[0.66rem] text-muted-foreground">Aviso:</span>
+          {addable.map((w) => <button key={w} type="button" onClick={open(w)} data-testid={`aviso-${w}`} className={`rounded-full border px-3 py-1 text-[0.68rem] transition ${w === "etapa" ? "border-amber/50 text-amber hover:bg-amber/10" : "border-violet/50 text-violet hover:bg-violet/10"}`}>{w === "etapa" ? "Desta etapa" : "Geral"}</button>)}
+          <button type="button" onClick={(e) => { stop(e); setChoose(false); }} aria-label="Cancelar" className="px-1 text-muted-foreground hover:text-foreground"><X size={12} /></button>
+        </div>
+      ) : addable.length > 0 && (
+        <button type="button" onClick={(e) => { stop(e); if (addable.length === 1) open(addable[0]!)(e); else setChoose(true); }} data-testid="etapa-aviso-abrir" className="mt-1.5 flex items-center gap-1 text-[0.68rem] text-muted-foreground transition hover:text-amber"><Plus size={11} /> aviso</button>
+      )}
+    </div>
+  );
 }
