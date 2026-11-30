@@ -10,7 +10,7 @@ import { nextCode, type DType, type Demand, type Hist, type Priority, type PoloE
 import { loadDemands, loadProjectState, loadProjects, saveDemands, saveDossiers, saveNotesDb, type ProjectState } from "@/lib/data/project-data";
 import { useDbState } from "@/lib/data/use-db-state";
 import {
-  DEFAULT_LABEL, LABEL_PRESETS, defaultProjectId, dossierColor, gender,
+  DEFAULT_LABEL, LABEL_PRESETS, P4C_ID, defaultProjectId, dossierColor, gender,
   type Dossier, type DossierLabel, type DossierState,
 } from "@/lib/dossiers";
 import {
@@ -48,9 +48,9 @@ export const Route = createFileRoute("/demandas")({
   }),
   head: () => ({
     meta: [
-      { title: "Demandas · P4C" },
-      { name: "description", content: "Kanban do projeto P4C com demandas gerais, por polo e multipolo, e painel de detalhes de cada demanda." },
-      { property: "og:title", content: "Demandas · P4C" },
+      { title: "Demandas · Orion" },
+      { name: "description", content: "Kanban do projeto com demandas gerais, por polo e multipolo, e painel de detalhes de cada demanda." },
+      { property: "og:title", content: "Demandas · Orion" },
       { property: "og:description", content: "Demandas gerais, por polo e multipolo com acompanhamento individual de cada polo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -131,7 +131,7 @@ function Demandas() {
     loadProjects().then((l) => alive && setKnown(l)).catch(() => alive && setKnown([]));
     return () => { alive = false; };
   }, []);
-  const pid: string | null = known === null ? null : projeto && known.some((p) => p.id === projeto) ? projeto : defaultProjectId();
+  const pid: string | null = known === null ? null : projeto && known.some((p) => p.id === projeto) ? projeto : known.length === 0 || known.some((p) => p.id === defaultProjectId()) ? defaultProjectId() : known[0]!.id;
   const project = known?.find((x) => x.id === pid);
   // Dossiês (polos no P4C) e notas do projeto: no banco.
   const [st, setSt, stReady] = useDbState<ProjectState>(
@@ -379,7 +379,7 @@ function Demandas() {
     <div className="rail-bleed relative min-h-screen overflow-x-clip">
       <FinBackdrop />
       <BgFx />
-      <div className={`relative mx-auto max-w-[1500px] px-4 py-4 transition-[padding] duration-500 max-md:pb-40 md:px-8 md:py-6 ${sel ? "xl:pr-[500px]" : ""}`}>
+      <div className={`relative mx-auto max-w-[1500px] px-4 py-4 transition-[padding] duration-500 max-md:flex max-md:flex-col max-md:pb-40 md:px-8 md:py-6 ${sel ? "xl:pr-[500px]" : ""}`}>
         {/* topo */}
         <header className="fin-frame glass relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[2rem] p-4 animate-rise md:gap-6 md:p-6" style={{ boxShadow: "inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -56px var(--cyan)" }} data-testid="topo-projeto">
           <div aria-hidden className="fin-dots pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
@@ -388,7 +388,7 @@ function Demandas() {
             <Link to="/projetos" className="icon-tile h-11 w-11 md:h-9 md:w-9 transition hover:scale-105" style={tint("cyan")} aria-label="Voltar aos projetos" title="Voltar aos projetos"><ArrowLeft size={15} /></Link>
             <div className="max-md:hidden"><HexLogo /></div>
             <div>
-              <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl"><span className="text-gradient">{project?.name ?? "P4C"}</span><span className="glow-text" style={tint(project?.color ?? "cyan")}>.</span></h1>
+              <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl"><span className="text-gradient">{project?.name ?? (pid === P4C_ID ? "P4C" : "Meu projeto")}</span><span className="glow-text" style={tint(project?.color ?? "cyan")}>.</span></h1>
               <p className="mono-caps !tracking-[0.4em] max-md:hidden">Projeto</p>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald"><span className="h-1.5 w-1.5 animate-pulse-ring rounded-full bg-emerald shadow-[0_0_8px_var(--emerald)]" /> Ativo</p>
             </div>
@@ -415,7 +415,7 @@ function Demandas() {
         </header>
 
         {/* abas de tipo */}
-        <nav className="mt-4 animate-rise max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-4 max-md:flex max-md:snap-x max-md:gap-2 max-md:overflow-x-auto max-md:border-b max-md:border-white/5 max-md:bg-background/95 max-md:px-4 max-md:py-2.5 max-md:backdrop-blur-xl max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:grid md:grid-cols-3 md:gap-3" style={{ animationDelay: ".05s" }} data-testid="abas-demandas">
+        <nav className="mt-4 animate-rise max-md:order-first max-md:mb-3 max-md:mt-0 max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-4 max-md:flex max-md:snap-x max-md:gap-2 max-md:overflow-x-auto max-md:bg-gradient-to-b max-md:from-background/75 max-md:via-background/35 max-md:to-transparent max-md:px-4 max-md:py-2.5 max-md:backdrop-blur-sm max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:grid md:grid-cols-3 md:gap-3" style={{ animationDelay: ".05s" }} data-testid="abas-demandas">
           {tabs.map((t) => {
             const on = tab === t.k;
             return (
@@ -1186,7 +1186,7 @@ function PolosPanel({ items, state, active, onPick, onChange, usage, onRename, o
       <div className="relative mt-4 hidden overflow-hidden rounded-2xl border border-border p-4 2xl:block">
         <Atom size={34} className="mb-2 animate-[spin_12s_linear_infinite] text-cyan drop-shadow-[0_0_10px_var(--cyan)]" />
         <p className="text-xs leading-relaxed text-muted-foreground">Grandes resultados são construídos com organização, foco e trabalho em equipe.</p>
-        <p className="mt-2 mono-caps">— P4C</p>
+        <p className="mt-2 mono-caps">— Orion</p>
       </div>
     </aside>
   );
