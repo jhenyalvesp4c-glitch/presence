@@ -112,3 +112,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Ficha como folha (celular e tablet)
 - Abaixo de 1280 px, ao tocar num cliente a **ficha abre por cima da lista** (folha de tela cheia, com a página de trás travada); fechar no X ou tocando fora. No desktop continua ao lado da lista.
+
+## Treinamento agendado = turma
+- Na aba Reuniões da ficha, o formulário de agendar tem **Reunião | Treinamento (turma)**. Treinamento cria também a turma (`training_sessions`), então aparece em Documentação → Treinamentos → Turmas, além do Calendário e das Tarefas. Dá para trocar o tipo depois, no lápis. O card mostra "Treinamento" (âmbar) em vez de "Reunião".

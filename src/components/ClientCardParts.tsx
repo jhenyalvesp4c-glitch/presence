@@ -93,7 +93,7 @@ export function CardNotes({ task, clientId, clientNote }: { task?: { id: string;
 }
 
 /** Reunião/treinamento agendado em destaque no card: quando é ("Amanhã · 09:00"), com o link da videochamada à mão. */
-export function MeetingBadge({ task, todayIso }: { task: { id: string; title: string; due_date?: string | null | undefined; due_time?: string | null | undefined; place?: string | null | undefined; description?: string | null | undefined }; todayIso: string }) {
+export function MeetingBadge({ task, todayIso, treino = false }: { task: { id: string; title: string; due_date?: string | null | undefined; due_time?: string | null | undefined; place?: string | null | undefined; description?: string | null | undefined }; todayIso: string; treino?: boolean }) {
   const rel = relDay(task.due_date ?? todayIso, todayIso), hot = rel.tone === "hoje" || rel.tone === "amanha";
   const url = splitLinks(`${task.place ?? ""} ${task.description ?? ""}`).find((p) => p.url)?.url;
   const pill = { hoje: "bg-rose-400/20 text-rose-300", amanha: "bg-cyan/20 text-cyan", semana: "bg-violet/20 text-violet", depois: "bg-white/10 text-muted-foreground" }[rel.tone];
@@ -103,7 +103,7 @@ export function MeetingBadge({ task, todayIso }: { task: { id: string; title: st
       <div className="ex-card ex-glass flex items-center gap-3 px-3 py-2.5" style={{ "--rail": "var(--violet)" } as CSSProperties}>
         <span className="icon-tile h-9 w-9 shrink-0 !rounded-xl shadow-[0_0_18px_-4px_var(--glow)]" style={{ "--glow": "var(--violet)" } as CSSProperties}><CalendarClock size={16} /></span>
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="text-[0.52rem] font-semibold uppercase tracking-[0.16em] text-violet/80">Reunião</span><span className={`rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="cartao-reuniao-quando">{rel.label}{hora ? ` · ${hora}` : ""}</span></p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className={`text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${treino ? "text-amber/90" : "text-violet/80"}`}>{treino ? "Treinamento" : "Reunião"}</span><span className={`rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="cartao-reuniao-quando">{rel.label}{hora ? ` · ${hora}` : ""}</span></p>
           <p className="break-words text-[0.8rem] font-semibold leading-snug">{task.title}</p>
         </div>
         {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={stop} data-testid="cartao-reuniao-entrar" className="shrink-0 rounded-full border border-violet/50 px-3 py-1 text-[0.68rem] font-medium text-violet transition hover:bg-violet/15">Entrar</a>}
