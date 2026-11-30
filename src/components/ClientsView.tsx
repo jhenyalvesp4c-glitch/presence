@@ -82,6 +82,12 @@ export function ClientsView({ projectId }: { projectId: string }) {
     } finally { setAplicando(false); }
   };
   const sel = clients.find((c) => c.id === selId) ?? null;
+  // celular e tablet: a ficha abre numa folha por cima da lista (em vez de ficar lá no fim, depois de 30 cards); a página de trás não rola
+  useEffect(() => {
+    if (!sel || typeof window === "undefined" || !window.matchMedia("(max-width: 1279px)").matches) return;
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // tarefas de cada cliente: filtro "quem precisa de mim" (atrasadas, hoje, pendentes, sem tarefas, em dia)
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -237,8 +243,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
             )}
           </section>
 
-          {sel && <Ficha key={sel.id} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} onClose={() => setSelId(null)} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
-            onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />}
+          {sel && (
+            <div className="max-xl:fixed max-xl:inset-0 max-xl:z-[60] max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:bg-background/85 max-xl:px-3 max-xl:pb-24 max-xl:backdrop-blur-md xl:contents" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
+              <Ficha key={sel.id} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} onClose={() => setSelId(null)} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
+            onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />
+            </div>)}
         </div>
       </>)}
 

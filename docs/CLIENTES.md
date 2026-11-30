@@ -109,3 +109,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Topo da página de Clientes
 - O card grande "Seu trabalho" (prioridades/esta semana) foi removido: a página abre direto na busca, nos filtros de tarefas e nos cards dos clientes. No celular, o cabeçalho do projeto mostra só Pendentes e Concluídas.
+
+## Ficha como folha (celular e tablet)
+- Abaixo de 1280 px, ao tocar num cliente a **ficha abre por cima da lista** (folha de tela cheia, com a página de trás travada); fechar no X ou tocando fora. No desktop continua ao lado da lista.
