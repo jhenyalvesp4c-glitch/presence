@@ -65,7 +65,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const clientsQ = useClients(projectId), clients = clientsQ.data ?? [];
   const extrasQ = useClientExtras(projectId, clients), ex = extrasQ.data, linksQ = useClientLinks(projectId, clients), links = linksQ.data ?? {};
   const dossiers = useProjectDossiers(projectId).data ?? [], acts = useClientActions(projectId);
-  const [filtro, setFiltro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista, setVista] = useState<"tab" | "cards" | "pas">("cards");
+  const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
   const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
 
@@ -153,24 +153,27 @@ export function ClientsView({ projectId }: { projectId: string }) {
             <div className="mt-2 flex flex-wrap gap-2">{answer.clientId && <button onClick={() => { setSelId(answer.clientId ?? null); setTab("tar"); }} className="rounded-full border border-cyan/50 px-3 py-1 text-xs text-cyan hover:bg-cyan/10">Abrir ficha</button>}<Link to="/assistente" className="rounded-full border border-white/15 px-3 py-1 text-xs text-muted-foreground hover:text-foreground">Perguntar ao assistente</Link></div>
           </div>)}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por situação">
-            {([["todos", "Todos"], ["ativo", "Ativos"], ["neg", "Em negociação"], ["pausa", "Pausados"], ["encerrado", "Encerrados"]] as const).map(([k, l]) => <button key={k} onClick={() => setFiltro(k)} aria-pressed={filtro === k} className={`rounded-full border px-3.5 py-1.5 text-xs transition ${filtro === k ? "border-cyan/60 bg-cyan/10 text-cyan" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 md:gap-x-3" data-testid="clientes-barra">
+          <label className="glass flex min-w-0 items-center gap-2 rounded-full px-3.5 py-2 max-md:order-1 max-md:flex-1 md:order-1 md:w-60"><Search size={14} className="shrink-0 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" aria-label="Buscar" className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-xs" />{q && <button onClick={() => setQ("")} aria-label="Limpar" className="shrink-0"><X size={12} /></button>}</label>
+          <div className="flex shrink-0 items-center gap-2 max-md:order-2 md:order-3 md:ml-auto">
+          <button onClick={() => setForm({ edit: null })} data-testid="cliente-novo" aria-label="Novo cliente" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-cyan/60 px-3.5 text-sm text-cyan shadow-[0_0_24px_-10px_var(--cyan)] transition hover:bg-cyan/10 md:px-4"><Plus size={16} /><span className="max-md:hidden">Novo cliente</span></button>
+          <span className="relative shrink-0">
+            <button onClick={() => setAcoes((v) => !v)} aria-label="Mais ações" aria-expanded={acoes} data-testid="clientes-mais" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:border-cyan/40 hover:text-foreground"><MoreHorizontal size={17} /></button>
+            {acoes && (<>
+              <button aria-hidden tabIndex={-1} onClick={() => setAcoes(false)} className="fixed inset-0 z-30 cursor-default" />
+              <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-popover p-1.5 shadow-xl">
+                <button onClick={() => { setAcoes(false); setImporting(true); }} data-testid="clientes-importar" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06]"><Link2 size={15} className="text-violet" /> Importar dos dossiês</button>
+                <button onClick={() => { setAcoes(false); setPadrao(true); }} data-testid="tarefas-padrao-abrir" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06]"><ListChecks size={15} className="text-cyan" /> Tarefas padrão</button>
+                <button onClick={() => { setAcoes(false); aplicarRoteiro(); }} disabled={aplicando} data-testid="clientes-aplicar-roteiro" title="Aplica o roteiro de implantação padrão atual em todos os clientes (mantém o andamento dos passos que continuam)" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06] disabled:opacity-60">{aplicando ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={15} className="text-cyan" />} Aplicar roteiro padrão em todos</button>
+              </div>
+            </>)}
+          </span>
           </div>
-          <span className="grow" />
-          <label className="glass flex min-w-[200px] items-center gap-2 rounded-xl px-3 py-2"><Search size={13} className="text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente, contato, documento…" aria-label="Buscar" className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground" />{q && <button onClick={() => setQ("")} aria-label="Limpar"><X size={11} /></button>}</label>
-          <div className="glass flex rounded-xl p-1">{([["cards", "Cards", LayoutGrid], ["tab", "Tabela", List], ["pas", "Pastas", FolderOpen]] as const).map(([k, l, I]) => <button key={k} onClick={() => setVista(k)} aria-pressed={vista === k} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${vista === k ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}><I size={13} /> {l}</button>)}</div>
-          <button onClick={() => setImporting(true)} data-testid="clientes-importar" className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground transition hover:border-violet/50 hover:text-foreground"><Link2 size={14} /> Importar dos dossiês</button>
-          <button onClick={() => setPadrao(true)} data-testid="tarefas-padrao-abrir" className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground transition hover:border-cyan/50 hover:text-foreground"><ListChecks size={14} /> Tarefas padrão</button>
-          <button onClick={aplicarRoteiro} disabled={aplicando} data-testid="clientes-aplicar-roteiro" title="Aplica o roteiro de implantação padrão atual em todos os clientes (mantém o andamento dos passos que continuam)" className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground transition hover:border-cyan/50 hover:text-foreground disabled:opacity-60">{aplicando ? <Loader2 size={14} className="animate-spin" /> : <Rocket size={14} />} Aplicar roteiro padrão em todos</button>
-          <button onClick={() => setForm({ edit: null })} data-testid="cliente-novo" className="flex items-center gap-1.5 rounded-full border border-cyan/60 px-4 py-2 text-sm text-cyan shadow-[0_0_24px_-10px_var(--cyan)] transition hover:bg-cyan/10"><Plus size={15} /> Novo cliente</button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar pelas tarefas" data-testid="clientes-atencao">
-          <span className="mr-1 text-xs text-muted-foreground">Quem precisa de você (tarefas):</span>
-          {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"]] as const).map(([k, l, cls]) => (
-            <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
-              className={`rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
+          <div className="flex min-w-0 items-center gap-1.5 max-md:order-3 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:order-2 md:flex-wrap" role="group" aria-label="Filtrar pelas tarefas" data-testid="clientes-atencao">
+            {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"]] as const).map(([k, l, cls]) => (
+              <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
+          </div>
         </div>
 
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} onClose={() => setPadrao(false)} />}

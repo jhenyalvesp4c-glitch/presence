@@ -111,3 +111,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Aviso da etapa
 - No card do cliente, abaixo do título da **etapa atual**: "+ aviso" abre um campo para anotar (ex.: "Pedi de novo hoje"). O botão "+ data de hoje" insere "30/11 · " numa nova linha, para registrar cada cobrança. O texto fica nos **Detalhes** da tarefa (também aparece na linha do tempo da ficha e no editor da tarefa) e some do card quando a etapa é concluída.
+
+## Barra de Clientes (minimalista)
+- Uma linha só: busca, filtros de tarefas (atrasadas/hoje/pendentes/sem tarefas/em dia), **Novo cliente** e o menu **⋯** (Importar dos dossiês, Tarefas padrão, Aplicar roteiro padrão em todos). Sumiram os filtros de situação (Ativos/Em negociação/Pausados/Encerrados) e o seletor Cards/Tabela/Pastas — o código das visões de tabela/pastas continua, mas sem botão. No celular, o painel do topo fica escondido.
