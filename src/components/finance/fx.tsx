@@ -81,11 +81,14 @@ export function SectionTitle({ kicker, title, accent, sub, right }: { kicker: st
 
 /** Bloco de destaque grande (topo das abas), com moldura de luz e grade de pontos. */
 export function HeroPanel({ children, className = "", glow = "var(--cyan)", ...rest }: { children: ReactNode; className?: string; glow?: string } & Record<string, unknown>) {
+  // o painel em si não corta nada (corte + desfoque de fundo + brilho animado deixam um quadrado nos cantos no iPhone); os enfeites ficam numa camada própria que corta
   return (
-    <section {...rest} className={`fin-frame glass relative overflow-hidden rounded-[2rem] p-5 sm:p-7 ${className}`} style={{ animation: "fin-rise .7s both", boxShadow: `inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -50px ${glow}` }}>
-      <div aria-hidden className="fin-dots pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
-      <span aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full opacity-25 blur-3xl" style={{ background: glow }} />
-      <span aria-hidden className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-[var(--violet)] opacity-20 blur-3xl" />
+    <section {...rest} className={`fin-frame glass relative rounded-[2rem] p-5 sm:p-7 ${className}`} style={{ animation: "fin-rise .7s both", boxShadow: `inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -50px ${glow}` }}>
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="fin-dots absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
+        <span className="absolute -left-24 -top-24 h-72 w-72 rounded-full opacity-25 blur-3xl" style={{ background: glow }} />
+        <span className="absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-[var(--violet)] opacity-20 blur-3xl" />
+      </div>
       <div className="relative">{children}</div>
     </section>
   );

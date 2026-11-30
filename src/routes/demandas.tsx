@@ -381,9 +381,11 @@ function Demandas() {
       <BgFx />
       <div className={`relative mx-auto max-w-[1500px] px-4 py-4 transition-[padding] duration-500 max-md:flex max-md:flex-col max-md:pb-40 md:px-8 md:py-6 ${sel ? "xl:pr-[500px]" : ""}`}>
         {/* topo */}
-        <header className="fin-frame glass relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[1.75rem] p-3 animate-rise md:gap-6 md:rounded-[2rem] md:p-6" style={{ boxShadow: "inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -56px var(--cyan)" }} data-testid="topo-projeto">
-          <div aria-hidden className="fin-dots pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
-          <span aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[var(--cyan)] opacity-20 blur-3xl" /><span aria-hidden className="pointer-events-none absolute -bottom-28 right-10 h-64 w-64 rounded-full bg-[var(--violet)] opacity-20 blur-3xl" />
+        <header className="fin-frame glass relative flex flex-wrap items-center justify-between gap-3 rounded-[1.75rem] p-3 animate-rise md:gap-6 md:rounded-[2rem] md:p-6" style={{ boxShadow: "inset 0 1px 0 oklch(1 0 0 / 7%), 0 40px 100px -56px var(--cyan)" }} data-testid="topo-projeto">
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+  <div aria-hidden className="fin-dots pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_70%)]" />
+  <span aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[var(--cyan)] opacity-20 blur-3xl" /><span aria-hidden className="pointer-events-none absolute -bottom-28 right-10 h-64 w-64 rounded-full bg-[var(--violet)] opacity-20 blur-3xl" />
+          </div>
           <div className="flex items-center gap-3 md:gap-5">
             <Link to="/projetos" className="icon-tile h-11 w-11 md:h-9 md:w-9 transition hover:scale-105" style={tint("cyan")} aria-label="Voltar aos projetos" title="Voltar aos projetos"><ArrowLeft size={15} /></Link>
             <div className="max-md:hidden"><HexLogo /></div>
