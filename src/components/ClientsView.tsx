@@ -94,7 +94,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id;
-  const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("todos"), [padrao, setPadrao] = useState(false);
+  const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false);
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);

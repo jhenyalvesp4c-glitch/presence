@@ -105,7 +105,7 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 - "+ aviso" no card pergunta: **Desta etapa** (guardado nos Detalhes da tarefa; some quando a etapa é concluída) ou **Geral** (o campo Observações do cliente; fica até você apagar, aparece também na ficha). Cada aviso tem a sua faixa colorida (âmbar = etapa, roxo = geral) e se edita tocando nela. "+ data de hoje" insere "30/11 · " numa nova linha. Código: `CardNotes` em `ClientCardParts.tsx`.
 
 ## Barra de Clientes (minimalista)
-- Uma linha só: busca, filtros de tarefas (atrasadas/hoje/pendentes/sem tarefas/em dia), **Novo cliente** e o menu **⋯** (Importar dos dossiês, Tarefas padrão, Aplicar roteiro padrão em todos). Sumiram os filtros de situação (Ativos/Em negociação/Pausados/Encerrados) e o seletor Cards/Tabela/Pastas — o código das visões de tabela/pastas continua, mas sem botão. No celular, o painel do topo fica escondido.
+- A página abre já no filtro **Com pendentes** (o "Todos" continua ao lado). Uma linha só: busca, filtros de tarefas (atrasadas/hoje/pendentes/sem tarefas/em dia), **Novo cliente** e o menu **⋯** (Importar dos dossiês, Tarefas padrão, Aplicar roteiro padrão em todos). Sumiram os filtros de situação (Ativos/Em negociação/Pausados/Encerrados) e o seletor Cards/Tabela/Pastas — o código das visões de tabela/pastas continua, mas sem botão. No celular, o painel do topo fica escondido.
 
 ## Topo da página de Clientes
 - O card grande "Seu trabalho" (prioridades/esta semana) foi removido: a página abre direto na busca, nos filtros de tarefas e nos cards dos clientes. No celular, o cabeçalho do projeto mostra só Pendentes e Concluídas.
