@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, Eye, GraduationCap, Grid3x3, Lightbulb, Maximize, MessageCircleQuestion,
   Minimize, MousePointerClick, Mic, Pencil, Sparkles, StickyNote, Tag, Target, ThumbsUp, Users, X, Zap, Image as ImageIcon,
 } from "lucide-react";
 
 import { createPortal } from "react-dom";
-import { groupExamples, mediaOf, type ExampleGroup, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
+import { groupExamples, mediaOf, setGroupWhy, type ExampleGroup, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
 import { BracketText } from "./BracketText";
+import { ExampleEditor } from "./training-editors";
 import { MediaViewer } from "./media-viewer";
 import { BlockEditInline } from "./training-block-edit";
 import { mediaUrl, primePaths, visualSrc } from "./training-images";
@@ -128,6 +129,10 @@ export function TableBox({ t }: { t: Table }) {
   );
 }
 
+/** Edição dentro da apresentação (exemplos e "para que serve"): só existe quando quem abriu a apresentação permite salvar. */
+type EditCtx = { saveExample?: ((e: Example) => void) | undefined; deleteExample?: ((e: Example) => void) | undefined; saveBlock?: ((b: Block) => void) | undefined; categories: string[] };
+const EditContext = createContext<EditCtx | null>(null);
+
 const groupIcon = (cat: string) => (/tag|etiqueta/i.test(cat) ? Tag : /anota/i.test(cat) ? StickyNote : /resposta|r[aá]pid/i.test(cat) ? Zap : Sparkles);
 
 /** Página de exemplos enxuta: um cartão grande por assunto (Tags, Anotações, Respostas rápidas…). Tocar abre tudo daquele assunto. */
@@ -156,9 +161,13 @@ function CopyPill({ text }: { text: string }) {
 }
 
 /** Tudo de um assunto: para que serve e todos os exemplos. Esc fecha; ← → trocam de assunto. */
-function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start: number; onClose: () => void }) {
-  const [idx, setIdx] = useState(start), n = groups.length, g = groups[idx] ?? groups[0]!;
+function GroupViewer({ groups, start, block, onClose }: { groups: ExampleGroup[]; start: number; block: Block; onClose: () => void }) {
+  const ctx = useContext(EditContext);
+  const [idx, setIdx] = useState(start), n = groups.length, g = groups[Math.min(idx, n - 1)] ?? groups[0]!;
+  const [editEx, setEditEx] = useState<Example | null>(null), [editWhy, setEditWhy] = useState<string | null>(null);
+  const editing = editEx !== null || editWhy !== null;
   useEffect(() => {
+    if (editing) return; // com um editor aberto, as teclas ficam com ele
     // as teclas ficam com esta janela (a apresentação usa as mesmas setas)
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
@@ -167,7 +176,7 @@ function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [onClose, n]);
+  }, [onClose, n, editing]);
   const Icon = groupIcon(g.cat);
   return createPortal(
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-[oklch(0.09_0.03_265)]" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-label={g.cat} data-testid="grupo-exemplo-aberto" style={tint(g.color)}>
@@ -189,12 +198,18 @@ function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start
           <button onClick={onClose} aria-label="Fechar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.03] text-muted-foreground transition hover:scale-105 hover:text-foreground"><X size={22} /></button>
         </div>
         {n > 1 && <div className={`${rise} flex flex-wrap gap-2`} style={delay(1)} role="tablist" aria-label="Assuntos">{groups.map((x, i) => <button key={x.cat} role="tab" aria-selected={i === idx} onClick={() => setIdx(i)} style={tint(x.color)} className={`rounded-full border px-4 py-1.5 text-sm transition ${i === idx ? "border-[var(--glow)] bg-[color-mix(in_oklab,var(--glow)_16%,transparent)] text-[var(--glow)] shadow-[0_0_24px_-8px_var(--glow)]" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{x.cat}</button>)}</div>}
-        {g.why.length > 0 && (
+        {(g.why.length > 0 || (ctx?.saveBlock && editWhy !== null)) && (
           <section className={`${rise} fin-frame glass relative rounded-[2rem] p-6 sm:p-8`} style={delay(2)}>
-            <p className="mono-caps mb-5 flex items-center gap-2 text-[var(--glow)]"><ThumbsUp size={14} /> Para que serve</p>
-            <ul className={`grid gap-4 ${g.why.length > 1 ? "md:grid-cols-2" : ""}`}>
+            <div className="mb-5 flex items-center justify-between gap-3"><p className="mono-caps flex items-center gap-2 text-[var(--glow)]"><ThumbsUp size={14} /> Para que serve</p>{ctx?.saveBlock && <button onClick={() => setEditWhy(g.why.join("\n"))} aria-label="Editar o para que serve" data-testid="editar-para-que-serve" className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-xs text-muted-foreground transition hover:border-[var(--glow)] hover:text-[var(--glow)]"><Pencil size={12} /> Editar</button>}</div>
+            {editWhy !== null ? (
+              <div className="space-y-3" data-testid="para-que-serve-editor">
+                <textarea autoFocus value={editWhy} onChange={(e) => setEditWhy(e.target.value)} rows={Math.max(3, g.why.length + 1)} placeholder="Um motivo por linha" aria-label="Para que serve, um por linha" className="w-full resize-y rounded-2xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-black/30 p-4 text-lg leading-snug outline-none focus:border-[var(--glow)]" />
+                <div className="flex gap-2"><button onClick={() => { ctx?.saveBlock?.({ ...block, why: setGroupWhy(block.why, g.cat, editWhy.split("\n")) }); setEditWhy(null); }} data-testid="para-que-serve-salvar" className="rounded-full bg-gradient-brand px-5 py-2 text-sm font-semibold text-primary-foreground">Salvar</button><button onClick={() => setEditWhy(null)} className="rounded-full border border-white/15 px-5 py-2 text-sm text-muted-foreground hover:text-foreground">Cancelar</button></div>
+              </div>
+            ) : null}
+            {editWhy === null && <ul className={`grid gap-4 ${g.why.length > 1 ? "md:grid-cols-2" : ""}`}>
               {g.why.map((w, i) => <li key={i} className="flex items-start gap-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald/60 bg-emerald/15 text-emerald shadow-[0_0_22px_-4px_var(--emerald)]"><Check size={18} strokeWidth={3} /></span><span className="pt-1 text-[clamp(1.1rem,1.9vw,1.65rem)] font-medium leading-snug">{w}</span></li>)}
-            </ul>
+            </ul>}
           </section>
         )}
         <div className="grid gap-5 lg:grid-cols-2">
@@ -202,7 +217,7 @@ function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start
             <article key={e.id} className={`${rise} ex-card ex-glass card-sheen p-5 sm:p-6`} style={{ ...delay(i + 3), "--rail": "var(--glow)" } as CSSProperties}>
               <div className="flex items-start justify-between gap-3">
                 <span className="font-display text-[3.4rem] font-bold leading-none text-transparent [-webkit-text-stroke:1.5px_color-mix(in_oklab,var(--glow)_45%,transparent)]">{String(i + 1).padStart(2, "0")}</span>
-                <span className="mono-caps mt-2 flex items-center gap-1.5 text-[var(--glow)]"><Sparkles size={13} /> Exemplo</span>
+                <span className="mt-2 flex items-center gap-2"><span className="mono-caps flex items-center gap-1.5 text-[var(--glow)]"><Sparkles size={13} /> Exemplo</span>{ctx?.saveExample && <button onClick={() => setEditEx(e)} aria-label={`Editar ${e.title}`} data-testid="editar-exemplo" className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:border-[var(--glow)] hover:text-[var(--glow)]"><Pencil size={13} /></button>}</span>
               </div>
               <h3 className="mt-1 font-display text-[clamp(1.4rem,2.4vw,2.1rem)] font-semibold leading-tight">{e.title}</h3>
               {e.situation && <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[clamp(.95rem,1.35vw,1.15rem)] leading-snug text-muted-foreground"><b className="mono-caps mr-2 !text-[0.68em] text-[var(--glow)]">Situação</b>{e.situation}</p>}
@@ -214,6 +229,7 @@ function GroupViewer({ groups, start, onClose }: { groups: ExampleGroup[]; start
             </article>))}
         </div>
       </div>
+      {editEx && ctx?.saveExample && <ExampleEditor initial={editEx} categories={ctx.categories} onClose={() => setEditEx(null)} onSave={(x) => { ctx.saveExample?.(x); setEditEx(null); }} onDelete={ctx.deleteExample ? () => { if (window.confirm(`Excluir o exemplo "${editEx.title}"?`)) { ctx.deleteExample?.(editEx); setEditEx(null); } } : undefined} />}
     </div>, document.body);
 }
 
@@ -315,7 +331,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
       </div>
       {viewer && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
-      {openGroup !== null && <GroupViewer groups={grp.groups} start={openGroup} onClose={() => setOpenGroup(null)} />}
+      {openGroup !== null && <GroupViewer groups={grp.groups} start={openGroup} block={b} onClose={() => setOpenGroup(null)} />}
     </div>
   );
 }
@@ -379,9 +395,10 @@ function SlideBody({ s, script, examples, shown, onToggle, pct, onRestart, onClo
 }
 
 /** Apresentação em tela cheia do roteiro: um slide por vez, passa com setas, espaço ou deslizando. */
-export function TrainingPresenter({ script, examples, shown, onToggle, onClose, onSaveBlock }: {
-  script: Script; examples: Example[]; shown: Record<string, boolean>; onToggle: (k: string) => void; onClose: () => void; onSaveBlock?: ((b: Block) => void) | undefined;
+export function TrainingPresenter({ script, examples, shown, onToggle, onClose, onSaveBlock, onSaveExample, onDeleteExample }: {
+  script: Script; examples: Example[]; shown: Record<string, boolean>; onToggle: (k: string) => void; onClose: () => void; onSaveBlock?: ((b: Block) => void) | undefined; onSaveExample?: ((e: Example) => void) | undefined; onDeleteExample?: ((e: Example) => void) | undefined;
 }) {
+  const editCtx = useMemo<EditCtx>(() => ({ saveExample: onSaveExample, deleteExample: onDeleteExample, saveBlock: onSaveBlock, categories: [...new Set(examples.map((x) => x.cat).filter(Boolean))] }), [onSaveExample, onDeleteExample, onSaveBlock, examples]);
   const slides = useMemo(() => buildSlides(script, examples), [script, examples]);
   const [i, setI] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -404,6 +421,7 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
   }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-testid="grupo-exemplo-aberto"]')) return; // a janela de exemplos cuida das próprias teclas
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (editing || t?.isContentEditable || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) { if (e.key === "Escape" && editing) setEditing(false); return; }
@@ -431,6 +449,7 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
   const slideKey = `${i}`;
 
   return (
+    <EditContext.Provider value={editCtx}>
     <div ref={root} role="dialog" aria-modal="true" aria-label={`Apresentação: ${script.title}`} data-testid="apresentacao" style={tint(script.color)}
       onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const x = e.changedTouches[0]?.clientX; if (touch.current != null && x != null) { const d = x - touch.current; if (Math.abs(d) > 60) (d < 0 ? next : prev)(); } touch.current = null; }}
@@ -507,5 +526,6 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
         </div>
       )}
     </div>
+    </EditContext.Provider>
   );
 }

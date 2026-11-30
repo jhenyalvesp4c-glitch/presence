@@ -118,3 +118,4 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Roteiros de treinamento: página de exemplos em cartões
 - Na apresentação, um bloco com exemplos de **2 ou mais assuntos** (categorias: Tags, Anotações, Respostas rápidas…) mostra **um cartão grande por assunto**; tocar abre tudo daquele assunto (para que serve + todos os exemplos). As linhas de "porque" que começam com "Assunto:" vão para o cartão certo. O Orion (`training-ai.ts`) foi instruído a gerar assim no formato enxuto (Abertura → Checklist → Exemplos).
+- Dentro da tela de um assunto (Tags, Anotações…) dá para **editar direto**: lápis em cada exemplo (abre o editor, com excluir) e "Editar" no "Para que serve" (um motivo por linha). Só aparece quando a apresentação foi aberta com permissão de salvar.

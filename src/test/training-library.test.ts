@@ -76,3 +76,14 @@ describe("exemplos em grupos", () => {
     expect(restWhy).toEqual(["Algo geral"]);
   });
 });
+
+import { setGroupWhy } from "@/lib/training-library";
+describe("para que serve por assunto", () => {
+  it("troca só as linhas do assunto, mantendo a posição", () => {
+    expect(setGroupWhy(["Tags: a", "Anotações: b", "Tags: c", "Geral"], "Tags", ["novo 1", "novo 2"])).toEqual(["Tags: novo 1", "Tags: novo 2", "Anotações: b", "Geral"]);
+  });
+  it("apaga todas se vier vazio e cria se não havia", () => {
+    expect(setGroupWhy(["Tags: a", "Outra"], "Tags", [])).toEqual(["Outra"]);
+    expect(setGroupWhy(["Outra"], "Tags", ["x"])).toEqual(["Outra", "Tags: x"]);
+  });
+});

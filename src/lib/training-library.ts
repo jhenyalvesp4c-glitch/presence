@@ -243,3 +243,14 @@ export function groupExamples(exs: Example[], why: string[] | undefined): { grou
   }
   return { groups, restWhy };
 }
+
+/** Troca as linhas de "para que serve" de UM assunto (as que começam com "Assunto:") pelas novas, na mesma posição; as dos outros assuntos ficam como estão. */
+export function setGroupWhy(why: string[] | undefined, cat: string, lines: string[]): string[] {
+  const mine = (w: string) => { const m = /^([^:]{1,40}):/.exec(w); return !!m && norm(m[1]!) === norm(cat); };
+  const list = why ?? [], first = list.findIndex(mine);
+  const fresh = lines.map((l) => l.trim()).filter(Boolean).map((l) => `${cat}: ${l}`);
+  const rest = list.filter((w) => !mine(w));
+  if (first < 0) return [...rest, ...fresh];
+  const before = list.slice(0, first).filter((w) => !mine(w));
+  return [...before, ...fresh, ...rest.slice(before.length)];
+}
