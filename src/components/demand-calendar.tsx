@@ -1,3 +1,4 @@
+import { HeroPanel, LiveDot, OrbitArt } from "@/components/finance/fx";
 import { relDay } from "@/lib/rel-day";
 import { Linkified } from "@/components/Linkified";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -174,51 +175,70 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
 
       {/* dia escolhido */}
       <aside className="grid content-start gap-4 lg:grid-cols-2 xl:grid-cols-1">
-        <section className="glass relative overflow-hidden rounded-3xl p-5 animate-rise" style={{ animationDelay: ".05s" }}>
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan/70 to-transparent" />
-          <p className="mono-caps">{sel === todayIso ? "Hoje" : "Dia escolhido"}</p>
-          <h3 key={sel} className="mt-1 font-display text-xl font-bold first-letter:uppercase animate-in fade-in slide-in-from-bottom-1" data-testid="cal-dia">{sel ? longDay(sel) : "—"}</h3>
-          <p className="text-xs text-muted-foreground">{dayList.length ? dayCountLabel(dayList) : "Nada marcado"}</p>
+        <HeroPanel glow={sel === todayIso ? "var(--cyan)" : "var(--violet)"} className="!rounded-3xl !p-5" data-testid="cal-hoje">
+          {(() => {
+            const parts = (sel ? longDay(sel) : "").split(","), weekday = parts[0]?.trim() ?? "", rest = parts.slice(1).join(",").trim();
+            const dayNum = sel ? fromIso(sel).getDate() : "";
+            return (
+              <>
+                <div className="flex items-center justify-between gap-2"><p className="mono-caps">{sel === todayIso ? "Hoje" : "Dia escolhido"}</p>{sel === todayIso && <LiveDot label="agora" color="var(--cyan)" />}</div>
+                <div key={sel} className="mt-2 flex items-end gap-4 animate-in fade-in slide-in-from-bottom-1" data-testid="cal-dia" aria-label={sel ? longDay(sel) : ""}>
+                  <span className="font-display text-7xl font-extrabold leading-[0.85] tracking-tighter"><span className="text-gradient">{dayNum}</span></span>
+                  <span className="min-w-0 pb-1 leading-tight"><span className="block font-display text-lg font-semibold first-letter:uppercase">{weekday}</span><span className="block text-xs text-muted-foreground">{rest}</span></span>
+                </div>
+                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[0.7rem] text-muted-foreground">{dayList.length ? dayCountLabel(dayList) : "Nada marcado"}</p>
+              </>
+            );
+          })()}
 
           <div key={`list-${sel}-${f}`} className="mt-4 space-y-2">
             {dayList.map((a, i) => (
               <AppointmentRow key={a.id} a={a} dossier={dossierName(a.dossierId)} delay={i * 50} onEdit={() => setEdit(a)} onDelete={() => onDelete(a)} onToggle={() => onToggle(a)} />
             ))}
             {!dayList.length && (
-              <div className="grid place-items-center gap-2 rounded-2xl border border-dashed border-border py-8 text-center">
-                <span className="icon-tile h-11 w-11 !rounded-full" style={tint("violet")}><Sparkles size={18} /></span>
-                <p className="text-sm text-muted-foreground">Dia livre</p>
+              <div className="grid place-items-center gap-1 py-2 text-center">
+                <OrbitArt size={116}><Sparkles size={20} className="text-violet drop-shadow-[0_0_10px_var(--violet)]" /></OrbitArt>
+                <p className="text-sm font-medium">Dia livre</p>
+                <p className="text-[0.7rem] text-muted-foreground">Nenhum compromisso por aqui.</p>
               </div>
             )}
             <button onClick={() => setEdit({ date: sel || todayIso })} data-testid="novo-compromisso-dia"
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-xs text-muted-foreground transition hover:border-cyan/50 hover:text-cyan">
+              className="shine flex w-full items-center justify-center gap-1.5 rounded-2xl border border-cyan/50 bg-cyan/[0.07] py-2.5 text-xs font-medium text-cyan shadow-[0_0_24px_-10px_var(--cyan)] transition hover:bg-cyan/15 active:scale-[0.99]">
               <Plus size={13} /> Marcar neste dia
             </button>
           </div>
-        </section>
+        </HeroPanel>
 
         {upcoming.length > 0 && (
-          <section className="glass rounded-3xl p-5 animate-rise" style={{ animationDelay: ".1s" }}>
-            <p className="mono-caps mb-3">Próximos</p>
-            <div className="space-y-1">
-              {upcoming.map((a) => {
-                const d = fromIso(a.date), rel = relDay(a.date, todayIso), hot = rel.tone === "hoje" || rel.tone === "amanha";
-                const pill = { hoje: "bg-rose-400/20 text-rose-300 shadow-[0_0_14px_-4px_oklch(0.7_0.2_20)]", amanha: "bg-cyan/20 text-cyan shadow-[0_0_14px_-4px_var(--cyan)]", semana: "bg-violet/15 text-violet", depois: "text-muted-foreground" }[rel.tone];
-                return (
-                  <button key={a.id} onClick={() => { setSel(a.date); setCursor({ y: d.getFullYear(), m: d.getMonth() }); }} style={tint(a.color)}
-                    className={`group flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-secondary/50 ${hot ? "border border-[color-mix(in_oklab,var(--glow)_30%,transparent)] bg-[color-mix(in_oklab,var(--glow)_7%,transparent)]" : "border border-transparent"}`}>
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[color-mix(in_oklab,var(--glow)_40%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] leading-none">
-                      <span className="font-display text-sm font-bold text-[var(--glow)]">{d.getDate()}</span>
-                      <span className="font-mono text-[0.5rem] uppercase text-muted-foreground">{MONTHS[d.getMonth()]!.slice(0, 3)}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{a.title}</span>
-                      <span className="block truncate text-[0.65rem] text-muted-foreground">{timeLabel(a)}{dossierName(a.dossierId) ? ` · ${dossierName(a.dossierId)}` : ""}</span>
-                    </span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="proximo-quando">{rel.label}</span>
-                  </button>
-                );
-              })}
+          <section className="glass relative rounded-3xl p-5 animate-rise" style={{ animationDelay: ".1s" }} data-testid="cal-proximos">
+            <div className="mb-4 flex items-center justify-between"><p className="mono-caps">Próximos</p><span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[0.6rem] tabular-nums text-muted-foreground">{upcoming.length}</span></div>
+            <div className="relative pl-6">
+              <span aria-hidden className="absolute bottom-3 left-[0.4rem] top-3 w-px bg-gradient-to-b from-cyan/70 via-violet/40 to-transparent" />
+              <div className="space-y-2.5">
+                {upcoming.map((a) => {
+                  const d = fromIso(a.date), rel = relDay(a.date, todayIso), hot = rel.tone === "hoje" || rel.tone === "amanha";
+                  const pill = { hoje: "bg-rose-400/20 text-rose-300 shadow-[0_0_14px_-4px_oklch(0.7_0.2_20)]", amanha: "bg-cyan/20 text-cyan shadow-[0_0_14px_-4px_var(--cyan)]", semana: "bg-violet/15 text-violet", depois: "text-muted-foreground" }[rel.tone];
+                  return (
+                    <div key={a.id} className="relative">
+                      <span aria-hidden className={`absolute left-[-1.4rem] top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full ${hot ? "h-3 w-3 border-2 border-[var(--glow)] bg-background shadow-[0_0_12px_var(--glow)]" : "h-2 w-2 border border-[var(--glow)]/60 bg-background"}`} style={tint(a.color)} />
+                      <div className={hot ? "ai-border" : ""}>
+                        <button onClick={() => { setSel(a.date); setCursor({ y: d.getFullYear(), m: d.getMonth() }); }} style={{ ...tint(a.color), "--rail": `var(--${a.color})` } as CSSProperties}
+                          className="ex-card ex-glass card-sheen group flex w-full items-center gap-3 px-3 py-2.5 text-left transition active:scale-[0.99]">
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[color-mix(in_oklab,var(--glow)_12%,transparent)] leading-none shadow-[0_0_16px_-6px_var(--glow)]">
+                            <span className="font-display text-base font-bold text-[var(--glow)]">{d.getDate()}</span>
+                            <span className="font-mono text-[0.5rem] uppercase tracking-wider text-muted-foreground">{MONTHS[d.getMonth()]!.slice(0, 3)}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{a.title}</span>
+                            <span className="block truncate text-[0.68rem] text-muted-foreground">{timeLabel(a)}{dossierName(a.dossierId) ? ` · ${dossierName(a.dossierId)}` : ""}</span>
+                          </span>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="proximo-quando">{rel.label}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
         )}
