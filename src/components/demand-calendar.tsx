@@ -50,6 +50,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
 
   const dossierName = (id?: string) => (id && dossiers.find((d) => d.id === id)?.name) || null;
   const shown = useMemo(() => items.filter((a) => {
+    if (a.kind === "tarefa" && a.done) return false; // tarefa feita some do calendário
     const linked = dossierName(a.dossierId) ? a.dossierId : undefined;
     if (f === "comp") return a.kind === "compromisso";
     if (f === "tarefas") return a.kind === "tarefa";

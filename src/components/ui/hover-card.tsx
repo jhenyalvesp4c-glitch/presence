@@ -11,6 +11,8 @@ const HoverCardContent = React.forwardRef<
   React.ElementRef<typeof HoverCardPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content>
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
+  // Portal: o cartão sai do dia do calendário e fica por cima de tudo (antes os dias vizinhos apareciam por cima dele, parecendo transparente)
+  <HoverCardPrimitive.Portal>
   <HoverCardPrimitive.Content
     ref={ref}
     align={align}
@@ -21,6 +23,7 @@ const HoverCardContent = React.forwardRef<
     )}
     {...props}
   />
+  </HoverCardPrimitive.Portal>
 ));
 HoverCardContent.displayName = HoverCardPrimitive.Content.displayName;
 
