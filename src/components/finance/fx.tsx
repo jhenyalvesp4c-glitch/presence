@@ -10,12 +10,12 @@ const STARS = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i) * 100, y: rnd(i 
 export function FinBackdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <span className="absolute -left-40 -top-20 h-[34rem] w-[34rem] rounded-full bg-[var(--violet)] opacity-[0.14] blur-3xl" style={{ animation: "fin-aurora 18s ease-in-out infinite" }} />
-      <span className="absolute -right-32 top-1/3 h-[30rem] w-[30rem] rounded-full bg-[var(--cyan)] opacity-[0.11] blur-3xl" style={{ animation: "fin-aurora 22s ease-in-out infinite reverse" }} />
-      <span className="absolute bottom-0 left-1/3 h-[26rem] w-[26rem] rounded-full bg-[var(--emerald)] opacity-[0.06] blur-3xl" style={{ animation: "fin-aurora 26s ease-in-out infinite" }} />
+      <span className="absolute -left-40 -top-20 h-[34rem] w-[34rem] rounded-full bg-[var(--violet)] opacity-[0.14] blur-3xl max-md:-left-24 max-md:h-72 max-md:w-72" style={{ animation: "fin-aurora 18s ease-in-out infinite" }} />
+      <span className="absolute -right-32 top-1/3 h-[30rem] w-[30rem] rounded-full bg-[var(--cyan)] opacity-[0.11] blur-3xl max-md:-right-20 max-md:h-60 max-md:w-60 max-md:opacity-[0.07]" style={{ animation: "fin-aurora 22s ease-in-out infinite reverse" }} />
+      <span className="absolute bottom-0 left-1/3 h-[26rem] w-[26rem] rounded-full bg-[var(--emerald)] opacity-[0.06] blur-3xl max-md:hidden" style={{ animation: "fin-aurora 26s ease-in-out infinite" }} />
       {STARS.map((s, i) => <span key={i} className="absolute rounded-full bg-foreground" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animation: `fin-twinkle ${s.t}s ease-in-out ${s.d}s infinite` }} />)}
       <span className="absolute -top-1/4 left-0 h-[150%] w-40 bg-gradient-to-r from-transparent via-[color-mix(in_oklab,var(--cyan)_10%,transparent)] to-transparent blur-2xl" style={{ animation: "fin-beam 14s ease-in-out infinite" }} />
-      <div className="absolute inset-x-[-20%] bottom-[-10%] h-[45%] opacity-40"><div className="fin-floor h-full w-full" /></div>
+      <div className="absolute inset-x-[-20%] bottom-[-10%] h-[45%] opacity-40 max-md:h-[28%] max-md:opacity-20"><div className="fin-floor h-full w-full" /></div>
     </div>
   );
 }
