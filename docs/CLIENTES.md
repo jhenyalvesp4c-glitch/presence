@@ -108,3 +108,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 - **Frente** = tarefa-mãe com **subtarefas** que andam em paralelo (`tasks.sub_mode` = `par`|`seq`, `tasks.subtasks` jsonb). Tem prazo (data/hora), progresso e conclui sozinha quando a última subtarefa é marcada. "Em ordem" libera uma subtarefa por vez.
 - Ficha → Tarefas: as frentes ficam no topo (mais urgente primeiro, borda de luz se atrasada/perto do prazo); as tarefas comuns continuam na linha do tempo "Etapas em ordem". Criar: botão + → "Frente (com subtarefas)" (uma subtarefa por linha).
 - Card do cliente: a etapa atual (ordem) + até 3 frentes abertas, cada uma com a próxima ação e ✓. As frentes contam nos chips de atrasadas/hoje e no painel de Prioridades. Lógica pura em `src/lib/fronts.ts`; telas em `FrontCard.tsx`.
+
+## Aviso da etapa
+- No card do cliente, abaixo do título da **etapa atual**: "+ aviso" abre um campo para anotar (ex.: "Pedi de novo hoje"). O botão "+ data de hoje" insere "30/11 · " numa nova linha, para registrar cada cobrança. O texto fica nos **Detalhes** da tarefa (também aparece na linha do tempo da ficha e no editor da tarefa) e some do card quando a etapa é concluída.

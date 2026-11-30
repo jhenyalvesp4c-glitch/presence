@@ -40,7 +40,7 @@ import { FrontCard, FrontLines } from "@/components/FrontCard";
 import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
-import { CreateDefaultButton, QuickTask, StepDoneButton } from "@/components/ClientCardParts";
+import { CreateDefaultButton, QuickTask, StepDoneButton, StepNote } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
@@ -199,6 +199,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                 <>
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>Etapa atual · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
                                   <div className="mt-0.5 flex items-start gap-2"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold leading-snug" title={sp.next!.title}>{sp.next!.title}</p><StepDoneButton taskId={sp.next!.id} title={sp.next!.title} /></div>
+                                  <StepNote task={allTasks.find((x) => x.id === sp.next!.id) ?? { id: sp.next!.id }} />
                                   <p className="mt-1 flex items-center gap-0.5" aria-hidden>{sp.steps.map((x, k) => <i key={x.id} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald" : k + 1 === sp.current ? "bg-cyan shadow-[0_0_8px_var(--cyan)]" : "bg-white/15"}`} />)}</p>
                                   {sp.missing.length > 1 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={sp.missing.slice(1).map((x) => x.title).join(" · ")}>Depois: {sp.missing.slice(1, 3).map((x) => x.title).join(" · ")}{sp.missing.length > 3 ? ` · +${sp.missing.length - 3}` : ""}</p>}
                                 </>
@@ -548,6 +549,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
                           <p className={`break-words text-[0.92rem] font-medium leading-snug tracking-tight ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</p>
                           <TaskThumbs files={t.attachments ?? []} title={t.title} />
                           {sub && <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{sub}</p>}
+                          {t.description?.trim() && !t.done && <p className="mt-1 whitespace-pre-wrap break-words border-l-2 border-amber/60 pl-2 text-[0.7rem] leading-snug text-amber/90" data-testid="tarefa-aviso">{t.description.trim()}</p>}
                         </div>
                         <button type="button" onClick={() => setEditing(t)} aria-label={`Editar ${t.title}`} data-testid="cliente-tarefa-editar" className={ghost}><Pencil size={14} /></button>
                         <button type="button" onClick={() => setMenuId(menuId === t.id ? null : t.id)} aria-label={`Mais opções de ${t.title}`} aria-expanded={menuId === t.id} className={ghost}><MoreHorizontal size={15} /></button>
