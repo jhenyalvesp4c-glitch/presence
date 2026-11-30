@@ -220,3 +220,26 @@ export const renameFolder = (lib: Library, from: string, to: string): Library =>
 export const removeFolder = (lib: Library, name: string): Library => ({
   ...lib, folders: (lib.folders ?? []).filter((f) => f !== name), scripts: lib.scripts.map((s) => (s.folder === name ? { ...s, folder: undefined } : s)),
 });
+
+export type ExampleGroup = { cat: string; color: string; examples: Example[]; /** "para que serve" deste grupo (linhas do bloco que começam com "Categoria:") */ why: string[] };
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/**
+ * Agrupa os exemplos de um bloco pela categoria (Tags, Anotações, Respostas rápidas…). As linhas de "porque" que começam com
+ * "Categoria:" vão para o grupo certo; as outras ficam em `restWhy`.
+ */
+export function groupExamples(exs: Example[], why: string[] | undefined): { groups: ExampleGroup[]; restWhy: string[] } {
+  const groups: ExampleGroup[] = [];
+  for (const e of exs) {
+    const cat = e.cat?.trim() || "Exemplos";
+    const g = groups.find((x) => norm(x.cat) === norm(cat));
+    if (g) g.examples.push(e); else groups.push({ cat, color: e.color || "violet", examples: [e], why: [] });
+  }
+  const restWhy: string[] = [];
+  for (const w of why ?? []) {
+    const m = /^([^:]{1,40}):\s*(.+)$/.exec(w);
+    const g = m ? groups.find((x) => norm(x.cat) === norm(m[1]!)) : undefined;
+    if (g && m) g.why.push(m[2]!); else restWhy.push(w);
+  }
+  return { groups, restWhy };
+}

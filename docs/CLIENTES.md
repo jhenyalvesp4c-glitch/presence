@@ -115,3 +115,6 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 
 ## Treinamento agendado = turma
 - Na aba Reuniões da ficha, o formulário de agendar tem **Reunião | Treinamento (turma)**. Treinamento cria também a turma (`training_sessions`), então aparece em Documentação → Treinamentos → Turmas, além do Calendário e das Tarefas. Dá para trocar o tipo depois, no lápis. O card mostra "Treinamento" (âmbar) em vez de "Reunião".
+
+## Roteiros de treinamento: página de exemplos em cartões
+- Na apresentação, um bloco com exemplos de **2 ou mais assuntos** (categorias: Tags, Anotações, Respostas rápidas…) mostra **um cartão grande por assunto**; tocar abre tudo daquele assunto (para que serve + todos os exemplos). As linhas de "porque" que começam com "Assunto:" vão para o cartão certo. O Orion (`training-ai.ts`) foi instruído a gerar assim no formato enxuto (Abertura → Checklist → Exemplos).

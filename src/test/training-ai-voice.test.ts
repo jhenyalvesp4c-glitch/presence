@@ -14,6 +14,7 @@ describe("instruções do Orion para criar roteiros", () => {
     expect(SYSTEM).toContain("FORMATO ENXUTO");
     expect(SYSTEM).toContain("Checklist da aula");
     expect(SYSTEM).toContain("Exemplos");
+    expect(SYSTEM).toContain("UM CARTÃO GRANDE POR ASSUNTO");
   });
   it("mantêm a fidelidade ao texto da usuária", () => { expect(SYSTEM).toContain("FIDELIDADE"); });
 });

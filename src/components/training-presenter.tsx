@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, Eye, GraduationCap, Grid3x3, Lightbulb, Maximize, MessageCircleQuestion,
-  Minimize, MousePointerClick, Mic, Pencil, Sparkles, StickyNote, Target, ThumbsUp, Users, X, Image as ImageIcon,
+  Minimize, MousePointerClick, Mic, Pencil, Sparkles, StickyNote, Tag, Target, ThumbsUp, Users, X, Zap, Image as ImageIcon,
 } from "lucide-react";
 
-import { mediaOf, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
+import { createPortal } from "react-dom";
+import { groupExamples, mediaOf, type ExampleGroup, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
 import { MediaViewer } from "./media-viewer";
 import { BlockEditInline } from "./training-block-edit";
 import { mediaUrl, primePaths, visualSrc } from "./training-images";
@@ -126,12 +127,61 @@ export function TableBox({ t }: { t: Table }) {
   );
 }
 
+const groupIcon = (cat: string) => (/tag|etiqueta/i.test(cat) ? Tag : /anota/i.test(cat) ? StickyNote : /resposta|r[aá]pid/i.test(cat) ? Zap : Sparkles);
+
+/** Página de exemplos enxuta: um cartão grande por assunto (Tags, Anotações, Respostas rápidas…). Tocar abre tudo daquele assunto. */
+function ExampleGroups({ groups, onOpen }: { groups: ExampleGroup[]; onOpen: (g: ExampleGroup) => void }) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-3" data-testid="grupos-exemplos">
+      {groups.map((g, i) => { const Icon = groupIcon(g.cat); return (
+        <button key={g.cat} onClick={() => onOpen(g)} data-testid="grupo-exemplo" style={{ ...tint(g.color), ...delay(i) }}
+          className={`${rise} group relative flex min-h-[clamp(9rem,22vh,15rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[linear-gradient(150deg,color-mix(in_oklab,var(--glow)_14%,transparent),transparent_70%)] p-6 text-left shadow-[0_30px_80px_-40px_var(--glow)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_80px_-24px_var(--glow)] active:scale-[0.99]`}>
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
+          <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)] shadow-[0_0_30px_-8px_var(--glow)]"><Icon size={26} /></span>
+          <span>
+            <span className="block font-display text-[clamp(1.8rem,3.4vw,3rem)] font-semibold leading-none tracking-tight">{g.cat}</span>
+            <span className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{g.examples.length} exemplo{g.examples.length === 1 ? "" : "s"}{g.why.length ? " · para que serve" : ""}</span><span className="flex items-center gap-1 text-[var(--glow)] transition group-hover:translate-x-1">Abrir <ChevronRight size={16} /></span></span>
+          </span>
+        </button>); })}
+    </div>
+  );
+}
+
+/** Tudo de um assunto: para que serve e todos os exemplos. Esc fecha. */
+function GroupViewer({ g, onClose }: { g: ExampleGroup; onClose: () => void }) {
+  useEffect(() => {
+    // as teclas ficam com esta janela (a apresentação usa as mesmas setas)
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } else if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " "].includes(e.key) && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.stopPropagation(); };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, [onClose]);
+  const Icon = groupIcon(g.cat);
+  return createPortal(
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-background/95 p-3 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-label={g.cat} data-testid="grupo-exemplo-aberto" style={tint(g.color)}>
+      <div className="mx-auto max-w-6xl space-y-5 pb-10">
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)]"><Icon size={26} /></span>
+          <h2 className="min-w-0 flex-1 font-display text-[clamp(2rem,4vw,3.6rem)] font-semibold leading-none tracking-tight">{g.cat}</h2>
+          <button onClick={onClose} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><X size={20} /></button>
+        </div>
+        {g.why.length > 0 && (
+          <Section icon={ThumbsUp} title="Para que serve" color="emerald" i={0}>
+            <ul className="space-y-2.5">{g.why.map((w, i) => <li key={i} className="flex items-start gap-3 rounded-2xl border border-emerald/30 bg-emerald/5 p-3"><CheckCircle2 size={22} className="mt-0.5 shrink-0 text-emerald" /><span className={big}>{w}</span></li>)}</ul>
+          </Section>
+        )}
+        <div className="grid gap-5 lg:grid-cols-2">{g.examples.map((e, i) => <ExamplePanel key={e.id} e={e} i={i + 1} />)}</div>
+      </div>
+    </div>, document.body);
+}
+
 function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide, { k: "block" }>; script: Script; examples: Example[]; shown: Record<string, boolean>; onToggle: (k: string) => void }) {
   const b = s.block;
   const [viewer, setViewer] = useState<{ title: string; files: MediaFile[] } | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => { primePaths(Object.values(b.media ?? {}).flat().map((f) => f.path)).then((any) => { if (any) setTick((t) => t + 1); }).catch(() => undefined); }, [b.media]);
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
+  const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2, whyList = grouped ? grp.restWhy : b.why ?? [];
+  const [openGroup, setOpenGroup] = useState<ExampleGroup | null>(null);
   let n = 1;
   const next = () => n++;
   return (
@@ -185,10 +235,10 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         {(b.panels ?? []).map((p, pi) => <PanelBox key={`p${pi}`} p={p} />)}
         {(b.tables ?? []).map((t, ti) => <TableBox key={`t${ti}`} t={t} />)}
 
-        {b.why?.length ? (
+        {whyList.length ? (
           <Section icon={ThumbsUp} title="Por que isso ajuda no dia a dia" color="emerald" i={next()} className={b.show.length ? "" : "lg:col-span-2"}>
             <ul className="space-y-2.5">
-              {b.why.map((w, i) => <li key={i} className="flex items-start gap-3 rounded-2xl border border-emerald/30 bg-emerald/5 p-3"><CheckCircle2 size={22} className="mt-0.5 shrink-0 text-emerald" /><span className={big}>{w}</span></li>)}
+              {whyList.map((w, i) => <li key={i} className="flex items-start gap-3 rounded-2xl border border-emerald/30 bg-emerald/5 p-3"><CheckCircle2 size={22} className="mt-0.5 shrink-0 text-emerald" /><span className={big}>{w}</span></li>)}
             </ul>
           </Section>
         ) : null}
@@ -206,7 +256,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
           </Section>
         )}
 
-        {exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
+        {grouped ? <ExampleGroups groups={grp.groups} onOpen={setOpenGroup} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
 
         {(b.faq ?? []).length > 0 && (
           <Section icon={MessageCircleQuestion} title="Perguntas que podem aparecer" color="cyan" i={next()} className="lg:col-span-2">
@@ -222,6 +272,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
       </div>
       {viewer && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
+      {openGroup && <GroupViewer g={openGroup} onClose={() => setOpenGroup(null)} />}
     </div>
   );
 }

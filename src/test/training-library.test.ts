@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { moveBlock, normalizeLibrary, removeBlock, removeExample, removeScript, seedLibrary, setShowItem, upsertExample, upsertScript } from "@/lib/training-library";
+import { groupExamples, moveBlock, normalizeLibrary, removeBlock, removeExample, removeScript, seedLibrary, setShowItem, upsertExample, upsertScript } from "@/lib/training-library";
 
 describe("roteiros e exemplos de treinamento", () => {
   it("excluir um exemplo tira ele de todos os blocos que o usavam", () => {
@@ -64,5 +64,15 @@ describe("roteiros antigos (tabela training_scripts)", () => {
     const s = scriptFromLegacy(old) as unknown as Record<string, unknown> & { blocks: { visuals: Record<string, unknown>[] }[] };
     expect(s["lastClass"]).toBeUndefined();
     expect(s.blocks[0]!.visuals[0]).toEqual({ img: "etiquetas-lead", title: "V", caption: "c", pins: [] });
+  });
+});
+
+describe("exemplos em grupos", () => {
+  const ex = (id: string, cat: string) => ({ id, title: id, situation: "", text: "", cat, color: "cyan" });
+  it("agrupa pela categoria e leva o porquê para o grupo certo", () => {
+    const { groups, restWhy } = groupExamples([ex("a", "Tags"), ex("b", "Anotações"), ex("c", "Tags")], ["Tags: achar em um clique", "anotacoes: fica só no lead", "Algo geral"]);
+    expect(groups.map((g) => [g.cat, g.examples.length])).toEqual([["Tags", 2], ["Anotações", 1]]);
+    expect(groups[0]!.why).toEqual(["achar em um clique"]); expect(groups[1]!.why).toEqual(["fica só no lead"]);
+    expect(restWhy).toEqual(["Algo geral"]);
   });
 });
