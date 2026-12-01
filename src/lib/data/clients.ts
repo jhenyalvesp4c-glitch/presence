@@ -1,16 +1,17 @@
 /** Clientes na nuvem (clients, client_docs, client_log, client_access) + vínculos com dossiês, demandas e reuniões. Só as linhas do dono. */
+import { normWhatsappUrl } from "../whatsapp-link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { Client, ClientAccess, ClientDemand, ClientDoc, ClientLog, ClientStatus } from "../clients";
 import { must, supabase } from "./db";
 import { uploadFiles, type Attachment, type NewFile } from "./brain";
 
-type CRow = { id: string; project_id: string; dossier_id: string | null; name: string; segment: string; contact_name: string; email: string; phone: string; doc_number: string; status: ClientStatus; plan: string; monthly_value: number | string; contract_end: string | null; notes: string; notes_at?: string | null };
-const CCOLS = "id, project_id, dossier_id, name, segment, contact_name, email, phone, doc_number, status, plan, monthly_value, contract_end, notes, notes_at";
-const toClient = (r: CRow): Client => ({ id: r.id, projectId: r.project_id, dossierId: r.dossier_id, name: r.name, segment: r.segment, contactName: r.contact_name, email: r.email, phone: r.phone, docNumber: r.doc_number, status: r.status, plan: r.plan, monthlyValue: Number(r.monthly_value), contractEnd: r.contract_end, notes: r.notes, notesAt: r.notes_at ?? null });
+type CRow = { id: string; project_id: string; dossier_id: string | null; name: string; segment: string; contact_name: string; email: string; phone: string; doc_number: string; status: ClientStatus; plan: string; monthly_value: number | string; contract_end: string | null; notes: string; notes_at?: string | null; whatsapp_url?: string | null };
+const CCOLS = "id, project_id, dossier_id, name, segment, contact_name, email, phone, doc_number, status, plan, monthly_value, contract_end, notes, notes_at, whatsapp_url";
+const toClient = (r: CRow): Client => ({ id: r.id, projectId: r.project_id, dossierId: r.dossier_id, name: r.name, segment: r.segment, contactName: r.contact_name, email: r.email, phone: r.phone, docNumber: r.doc_number, status: r.status, plan: r.plan, monthlyValue: Number(r.monthly_value), contractEnd: r.contract_end, notes: r.notes, notesAt: r.notes_at ?? null, whatsappUrl: r.whatsapp_url ?? null });
 const toRow = (c: Omit<Client, "id"> & { id?: string | undefined }) => ({
   ...(c.id ? { id: c.id } : {}), project_id: c.projectId, dossier_id: c.dossierId, name: c.name.trim().slice(0, 160), segment: c.segment.trim().slice(0, 80), contact_name: c.contactName.trim().slice(0, 120), email: c.email.trim().slice(0, 160),
-  phone: c.phone.trim().slice(0, 40), doc_number: c.docNumber.trim().slice(0, 30), status: c.status, plan: c.plan.trim().slice(0, 120), monthly_value: Math.max(0, Math.round(c.monthlyValue * 100) / 100), contract_end: c.contractEnd || null, notes: c.notes.slice(0, 6000), updated_at: new Date().toISOString(),
+  phone: c.phone.trim().slice(0, 40), doc_number: c.docNumber.trim().slice(0, 30), status: c.status, plan: c.plan.trim().slice(0, 120), monthly_value: Math.max(0, Math.round(c.monthlyValue * 100) / 100), contract_end: c.contractEnd || null, notes: c.notes.slice(0, 6000), ...(c.whatsappUrl !== undefined ? { whatsapp_url: normWhatsappUrl(c.whatsappUrl ?? "") || null } : {}), updated_at: new Date().toISOString(),
 });
 
 const KEY = ["clients"] as const;

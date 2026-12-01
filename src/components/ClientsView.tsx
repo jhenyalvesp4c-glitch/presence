@@ -40,6 +40,7 @@ import type { MeetingKind } from "@/lib/meetings";
 import { askClientsAI, groupTasksAI } from "@/lib/clients-ai.functions";
 import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type ClientsAnswer, type TaskGroup } from "@/lib/clients-ai";
 import { avisoWhen } from "@/lib/aviso-time";
+import { normWhatsappUrl } from "@/lib/whatsapp-link";
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
@@ -297,7 +298,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                       <div role="button" tabIndex={0} onClick={() => { setSelId(c.id); setTab("tar"); }} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelId(c.id); setTab("tar"); } }} data-testid={`cliente-${c.id}`} className={`ex-card block w-full cursor-pointer p-4 text-left ${selId === c.id ? "ring-1 ring-cyan/60" : ""}`} style={{ "--rail": cssColor(tone) } as CSSProperties}>
                         <div className="flex items-start gap-3">
                           <span className="icon-tile h-11 w-11 shrink-0 !rounded-2xl text-sm font-bold shadow-[0_0_20px_-6px_var(--glow)]" style={tint(tone)}>{ini(c.name)}</span>
-                          <div className="min-w-0 flex-1"><p className="truncate font-display text-base font-semibold">{c.name}</p><p className="truncate text-xs text-muted-foreground">{c.contactName || "sem contato"}{c.segment && ` · ${c.segment}`}</p><div className="mt-1.5 flex flex-wrap gap-1.5"><StatusTag s={c.status} />{dossierName(c.dossierId) && <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />{dossierName(c.dossierId)}</span>}</div></div>
+                          <div className="min-w-0 flex-1"><p className="truncate font-display text-base font-semibold">{c.name}</p><p className="truncate text-xs text-muted-foreground">{c.contactName || "sem contato"}{c.segment && ` · ${c.segment}`}</p><div className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} />{dossierName(c.dossierId) && <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />{dossierName(c.dossierId)}</span>}</div></div>
                           <span title={taskProg(c.id).total ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={taskProg(c.id).pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{taskProg(c.id).total ? `${taskProg(c.id).pct}%` : "—"}</span></Ring></span>
                         </div>
                         {(() => {
@@ -434,7 +435,7 @@ function Ficha({ client: c, links, projectId: _pid, tab, setTab, onClose, onEdit
     <aside className="glass scroll-thin space-y-4 rounded-3xl p-5 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain" data-testid="cliente-ficha">
       <div className="flex items-start gap-4">
         <span className="icon-tile h-16 w-16 shrink-0 !rounded-3xl shadow-[0_0_34px_-4px_var(--glow)]" style={tint(tone)}><Building2 size={26} /></span>
-        <div className="min-w-0 flex-1"><h3 className="break-words font-display text-xl font-semibold leading-tight">{c.name}</h3><div className="mt-2 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} />{dossierName ? <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />Dossiê {dossierName}</span> : <button onClick={onEdit} data-testid="cliente-vincular-dossie" className="rounded-full border border-dashed border-violet/50 px-2.5 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10">+ Vincular a um dossiê</button>}</div></div>
+        <div className="min-w-0 flex-1"><h3 className="break-words font-display text-xl font-semibold leading-tight">{c.name}</h3><div className="mt-2 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} onAdd={onEdit} />{dossierName ? <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />Dossiê {dossierName}</span> : <button onClick={onEdit} data-testid="cliente-vincular-dossie" className="rounded-full border border-dashed border-violet/50 px-2.5 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10">+ Vincular a um dossiê</button>}</div></div>
         <div className="flex shrink-0 gap-1.5">
           <button onClick={onEdit} aria-label="Editar cliente" data-testid="cliente-editar" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:border-cyan/40 hover:text-foreground"><Pencil size={14} /></button>
           <span className="relative">
@@ -876,7 +877,7 @@ function LogTab({ client, log, acts, err }: { client: Client; log: import("@/lib
 }
 
 function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Client | null; dossiers: { id: string; name: string }[]; busy: boolean; onClose: () => void; onSave: (c: Omit<Client, "id" | "projectId"> & { id?: string | undefined }) => void }) {
-  const [f, setF] = useState<Omit<Client, "id" | "projectId">>(initial ? { dossierId: initial.dossierId, name: initial.name, segment: initial.segment, contactName: initial.contactName, email: initial.email, phone: initial.phone, docNumber: initial.docNumber, status: initial.status, plan: initial.plan, monthlyValue: initial.monthlyValue, contractEnd: initial.contractEnd, notes: initial.notes } : BLANK);
+  const [f, setF] = useState<Omit<Client, "id" | "projectId">>(initial ? { dossierId: initial.dossierId, name: initial.name, segment: initial.segment, contactName: initial.contactName, email: initial.email, phone: initial.phone, docNumber: initial.docNumber, status: initial.status, plan: initial.plan, monthlyValue: initial.monthlyValue, contractEnd: initial.contractEnd, notes: initial.notes, whatsappUrl: initial.whatsappUrl ?? "" } : BLANK);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const inp = "w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none focus:border-cyan/60";
   const lab = (t: string, node: React.ReactNode) => <label className="block space-y-1"><span className="mono-caps">{t}</span>{node}</label>;
@@ -892,6 +893,7 @@ function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Cli
           {lab("Segmento", <input value={f.segment} onChange={(e) => set("segment", e.target.value)} className={inp} />)}
           {lab("E-mail", <input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} className={inp} />)}
           {lab("Telefone", <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inp} />)}
+          <div className="sm:col-span-2">{lab("Grupo do WhatsApp (link de convite)", <input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  (no grupo: Dados do grupo → Convidar via link)" data-testid="cliente-whatsapp" className={inp} />)}{(f.whatsappUrl ?? "").trim() && !normWhatsappUrl(f.whatsappUrl ?? "") && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com ou wa.me).</p>}</div>
           {lab("CNPJ / CPF", <input value={f.docNumber} onChange={(e) => set("docNumber", e.target.value)} className={inp} />)}
           {lab("Plano ou serviço", <input value={f.plan} onChange={(e) => set("plan", e.target.value)} className={inp} />)}
           {lab("Valor por mês (R$)", <input type="number" min={0} step="0.01" value={f.monthlyValue || ""} onChange={(e) => set("monthlyValue", Number(e.target.value) || 0)} className={inp} data-testid="cliente-valor" />)}
@@ -902,4 +904,14 @@ function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Cli
       </DialogContent>
     </Dialog>
   );
+}
+
+
+/** Ícone do grupo do WhatsApp do cliente: abre direto a conversa. Sem link, só a ficha mostra "+ WhatsApp" (onAdd). */
+function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name: string; onAdd?: (() => void) | undefined }) {
+  const href = normWhatsappUrl(url ?? "");
+  if (!href) return onAdd ? <button type="button" onClick={onAdd} data-testid="cliente-add-whatsapp" className="rounded-full border border-dashed border-emerald/50 px-2.5 py-0.5 text-[0.68rem] text-emerald transition hover:bg-emerald/10">+ Grupo do WhatsApp</button> : null;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={`Abrir o grupo de ${name} no WhatsApp`} aria-label={`Abrir o grupo de ${name} no WhatsApp`} data-testid="cliente-whatsapp-abrir"
+      className="grid h-6 w-6 place-items-center rounded-full border border-emerald/50 bg-emerald/10 text-emerald transition hover:scale-110 hover:bg-emerald/20"><MessagesSquare size={12} /></a>);
 }

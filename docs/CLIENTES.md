@@ -144,3 +144,7 @@ Todo aviso mostra quando foi escrito (ex.: "01/12 · 15:35", horário de Brasíl
 Ao parar a gravação, o texto também é guardado no navegador (`orion:gravacao-backup`) e só é apagado quando a ata é salva. Na página de Reuniões, uma gravação guardada que não virou ata aparece num aviso amarelo com **Montar a ata**, **Só ver o texto** e **Descartar**. A leitura da gravação pendente não depende mais do `?finalizar=1` na URL.
 
 **Causa de uma gravação que não virava ata:** o roteador grava `finalizar=1` na URL como `finalizar="1"` (com aspas); a página comparava com `1` puro e ignorava o texto gravado. Agora os parâmetros são lidos por `qparam` (`src/lib/url-param.ts`), que tira as aspas, e a gravação pendente não depende mais da URL.
+
+## WhatsApp do grupo no card
+
+Cada cliente tem o campo **Grupo do WhatsApp (link de convite)** (`clients.whatsapp_url`, migração `20261210000100`). Com o link, o card ganha o ícone verde que abre o grupo direto; na ficha aparece o mesmo ícone, ou "+ Grupo do WhatsApp" para cadastrar. Só aceita endereços do WhatsApp (`chat.whatsapp.com`, `wa.me`): `src/lib/whatsapp-link.ts`. O WhatsApp não tem endereço para abrir um grupo pelo nome, só por convite; a ponte local do Orion não é usada aqui.
