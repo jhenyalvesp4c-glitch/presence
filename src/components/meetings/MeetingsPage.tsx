@@ -14,7 +14,7 @@ import { WhatsAppPicker } from "@/components/meetings/WhatsAppPicker";
 import { useToggleTask } from "@/lib/data/tasks";
 import { useLinkTargets, useMeetingActions, useMeetings, type Meeting } from "@/lib/data/meetings";
 import { KIND_LABEL, actionsToInboxText, analysisToMarkdown, type Analysis, type MeetingKind, type Mode, type Source } from "@/lib/meetings";
-import { PENDING_KEY, type PendingRecording } from "@/lib/quick-recording";
+import { PENDING_KEY, clearBackup, loadBackup, type PendingRecording } from "@/lib/quick-recording";
 import { analyzeMeeting } from "@/lib/meetings.functions";
 import { Link2 } from "lucide-react";
 import { useLiveRecorder } from "@/lib/use-live-recorder";
@@ -63,7 +63,7 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
   }, [targets]);
   // gravação feita na ficha do cliente ("Iniciar agora"): o texto veio pronto; monta a ata já ligada ao cliente
   const pendingRec = useRef<PendingRecording | null>((() => {
-    if (typeof window === "undefined" || new URLSearchParams(location.search).get("finalizar") !== "1") return null;
+    if (typeof window === "undefined") return null;
     try { const raw = sessionStorage.getItem(PENDING_KEY); const p = raw ? (JSON.parse(raw) as PendingRecording) : null; return p && typeof p.text === "string" && Date.now() - p.at < 6 * 3600_000 ? p : null; } catch { return null; }
   })());
   useEffect(() => {
@@ -76,6 +76,9 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
     void analyze(p.text, "voz", { link: l, tipo: p.tipo });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets]);
+  const [backup, setBackup] = useState<PendingRecording | null>(null);
+  useEffect(() => { if (!pendingRec.current) setBackup(loadBackup()); }, []);
+  const montarBackup = () => { const p = backup; if (!p) return; setBackup(null); setTipo(p.tipo); setText(p.text); setSrc("voz"); void analyze(p.text, "voz", { link, tipo: p.tipo }); };
   useEffect(() => { ls.set("orion:reunioes:eu", me); }, [me]);
   // "Orion, grava a reunião": a voz abre a página com ?gravar=1 e a gravação começa assim que a conversa por voz acaba (para não gravar a fala do Orion)
   const voice = useVoice();
@@ -116,6 +119,7 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
       setA(analysis); setSelected(new Set(analysis.acoes.map((_, i) => i))); setSent(new Set()); setBurst((n) => n + 1);
       let id: string | null = null;
       try { id = await acts.save.mutateAsync({ title: analysis.titulo, source, mode, raw: body, analysis, happenedOn: today, link: opts?.link ?? link }); } catch (e) { toast.error(`A análise ficou pronta, mas não consegui salvar no histórico: ${(e as Error).message}`); }
+      if (id) clearBackup();
       // a reunião veio de um compromisso agendado: ao salvar a ata, ele fica concluído
       if (id && scheduled.current) { toggleTask.mutate({ id: scheduled.current, done: true }, { onSuccess: () => toast.success("Reunião agendada concluída"), onError: () => undefined }); scheduled.current = null; }
       setCur({ id, title: analysis.titulo, date: today, raw: body, source, mode });
@@ -179,6 +183,13 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
                 <span className="min-w-0"><span className="block text-sm font-medium">{l}</span><span className="block text-[0.65rem] leading-snug text-muted-foreground">{d}</span></span>
               </button>))}
           </div>)}
+
+        {backup && !busy && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber/50 bg-amber/10 p-3 text-sm" data-testid="gravacao-guardada">
+          <span className="min-w-0 flex-1 text-amber">Tem uma gravação guardada que ainda não virou ata ({new Date(backup.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {backup.text.length.toLocaleString("pt-BR")} caracteres).</span>
+          <button type="button" onClick={montarBackup} data-testid="montar-ata-guardada" className="rounded-full border border-amber/60 px-4 py-1.5 text-xs font-medium text-amber transition hover:bg-amber/15">Montar a ata</button>
+          <button type="button" onClick={() => { setText(backup.text); setBackup(null); }} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground transition hover:text-foreground">Só ver o texto</button>
+          <button type="button" onClick={() => { if (window.confirm("Descartar esta gravação guardada?")) { clearBackup(); setBackup(null); } }} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground transition hover:text-destructive">Descartar</button>
+        </div>}
 
         {src === "voz" && <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black/20 p-4" data-testid="gravador">
           {!rec.recording && !rec.finishing && <div className="flex flex-wrap items-center gap-4">

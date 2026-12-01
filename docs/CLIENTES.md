@@ -138,3 +138,7 @@ As **frentes** entram junto com as tarefas nos dois grupos (etapa atual e IA): c
 ## Data e hora dos avisos
 
 Todo aviso mostra quando foi escrito (ex.: "01/12 · 15:35", horário de Brasília): aviso da etapa, da frente (card e ficha) e aviso geral do polo. O banco grava sozinho (`tasks.description_at`, `clients.notes_at`, gatilhos da migração `20261209000100`) sempre que o texto muda, em qualquer tela, e limpa quando o aviso é apagado. Avisos antigos de tarefas ficam sem data; os gerais usam a última atualização do polo.
+
+## Gravação rápida: cópia de segurança
+
+Ao parar a gravação, o texto também é guardado no navegador (`orion:gravacao-backup`) e só é apagado quando a ata é salva. Na página de Reuniões, uma gravação guardada que não virou ata aparece num aviso amarelo com **Montar a ata**, **Só ver o texto** e **Descartar**. A leitura da gravação pendente não depende mais do `?finalizar=1` na URL.

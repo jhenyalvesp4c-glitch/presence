@@ -10,6 +10,11 @@ import { KIND_LABEL, type MeetingKind } from "./meetings";
 import { useLiveRecorder } from "./use-live-recorder";
 
 export const PENDING_KEY = "orion:gravacao-pendente";
+/** Cópia de segurança da última gravação (fica no navegador até a ata ser salva): se algo falhar depois de parar, o texto não se perde. */
+export const BACKUP_KEY = "orion:gravacao-backup";
+export const saveBackup = (p: PendingRecording): void => { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(p)); } catch { /* sem armazenamento */ } };
+export const clearBackup = (): void => { try { localStorage.removeItem(BACKUP_KEY); } catch { /* sem armazenamento */ } };
+export const loadBackup = (): PendingRecording | null => { try { const p = JSON.parse(localStorage.getItem(BACKUP_KEY) ?? "null") as PendingRecording | null; return p && typeof p.text === "string" && p.text.trim() ? p : null; } catch { return null; } };
 export type PendingRecording = { text: string; tipo: MeetingKind; clientId: string | null; clientName: string | null; agendada: string | null; at: number };
 export type RecordingMeta = { tipo: MeetingKind; clientId: string | null; clientName: string | null; agendada?: string | null | undefined };
 
@@ -39,6 +44,7 @@ export function QuickRecordingProvider({ children }: { children: ReactNode }) {
       if (!text.trim()) { toast.error(failed ? "Não consegui transcrever o áudio. Veja a conexão e tente de novo." : "Não ouvi nada na gravação."); setMeta(null); return; }
       if (failed) toast.error(`${failed} trecho(s) não foram transcritos e ficaram de fora.`);
       const pending: PendingRecording = { text, tipo: meta.tipo, clientId: meta.clientId, clientName: meta.clientName, agendada: meta.agendada ?? null, at: Date.now() };
+      saveBackup(pending);
       try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { toast.error("Não consegui guardar a gravação para montar a ata."); return; }
       const m = meta; setMeta(null);
       void navigate({ to: "/reunioes", search: { finalizar: "1", tipo: m.tipo, ...(m.clientId ? { cliente: m.clientId } : {}), ...(m.agendada ? { agendada: m.agendada } : {}) } });
