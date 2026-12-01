@@ -911,6 +911,12 @@ function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Cli
 }
 
 
+/** Chama o aplicativo do WhatsApp (whatsapp://). Em janela de aplicativo instalado o clique em link às vezes é ignorado; por isso tenta por um quadro invisível e, em seguida, pelo endereço da página. */
+function launchApp(url: string) {
+  try { const f = document.createElement("iframe"); f.style.display = "none"; f.src = url; document.body.appendChild(f); setTimeout(() => f.remove(), 3000); } catch { /* segue */ }
+  setTimeout(() => { try { const a = document.createElement("a"); a.href = url; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); } catch { /* segue */ } }, 150);
+}
+
 /** Ícone do grupo do WhatsApp do cliente: tenta abrir o aplicativo instalado; se nada acontecer, oferece alternativas. Sem link, só a ficha mostra "+ Grupo do WhatsApp" (onAdd). */
 function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name: string; onAdd?: (() => void) | undefined }) {
   const href = normWhatsappUrl(url ?? ""), [fallback, setFallback] = useState(false);
@@ -920,7 +926,7 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
     const app = whatsappAppUrl(href) || href; let left = false;
     const gone = () => { left = true; };
     window.addEventListener("blur", gone, { once: true }); document.addEventListener("visibilitychange", gone, { once: true });
-    const a = document.createElement("a"); a.href = app; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+    launchApp(app);
     // se a janela não perdeu o foco em ~1,5 s, o aplicativo não abriu: mostra o que dá para fazer
     setTimeout(() => { window.removeEventListener("blur", gone); document.removeEventListener("visibilitychange", gone); if (!left) setFallback(true); }, 1500);
   };
@@ -933,9 +939,9 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
         <div className="fixed inset-0 z-[95] grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Abrir o WhatsApp" data-testid="whatsapp-fallback" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) setFallback(false); }}>
           <div className="glass w-full max-w-sm space-y-3 rounded-3xl p-5 animate-rise">
             <h3 className="font-display text-lg font-semibold">O WhatsApp não abriu?</h3>
-            <p className="text-xs leading-snug text-muted-foreground">Deixe o WhatsApp do computador aberto e tente de novo. Se o Orion estiver instalado como aplicativo, o Windows pode estar bloqueando a abertura: copie o link e cole no Chrome, ou abra o convite pelo navegador.</p>
+            <p className="text-xs leading-snug text-muted-foreground">Se o WhatsApp abriu, é só ignorar este aviso. Se não, tente de novo. Dentro do Orion instalado como aplicativo o Windows pode bloquear: abra o Orion numa aba normal do Chrome, ou use o link.</p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => { setFallback(false); const a = document.createElement("a"); a.href = whatsappAppUrl(href) || href; document.body.appendChild(a); a.click(); a.remove(); }} className="flex-1 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Tentar de novo</button>
+              <button onClick={() => { setFallback(false); launchApp(whatsappAppUrl(href) || href); }} className="flex-1 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Tentar de novo</button>
               <button onClick={copy} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Copiar link</button>
               <button onClick={() => { window.open(href, "_blank", "noopener,noreferrer"); setFallback(false); }} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Abrir convite</button>
             </div>
