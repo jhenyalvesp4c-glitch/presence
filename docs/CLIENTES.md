@@ -148,3 +148,7 @@ Ao parar a gravação, o texto também é guardado no navegador (`orion:gravacao
 ## WhatsApp do grupo no card
 
 Cada cliente tem o campo **Grupo do WhatsApp (link de convite)** (`clients.whatsapp_url`, migração `20261210000100`). Com o link, o card ganha o ícone verde que abre o grupo direto; na ficha aparece o mesmo ícone, ou "+ Grupo do WhatsApp" para cadastrar. Só aceita endereços do WhatsApp (`chat.whatsapp.com`, `wa.me`): `src/lib/whatsapp-link.ts`. O WhatsApp não tem endereço para abrir um grupo pelo nome, só por convite; a ponte local do Orion não é usada aqui.
+
+## Entregar até (limite)
+
+Tarefas e frentes ganham o campo **até** ao lado da hora (e **Entregar até** na edição): a hora combinada continua em `due_time`; o limite fica em `end_time`. Com limite, o prazo que vale é ele: o card mostra "faltam 1 h" (`frontTone`/`limitChip` em `src/lib/fronts.ts`), fica âmbar quando falta menos de 6 h ou já passou da hora combinada, e vermelho "passou do limite há X" depois. Exige a data da tarefa.

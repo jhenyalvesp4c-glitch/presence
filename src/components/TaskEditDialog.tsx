@@ -12,7 +12,7 @@ const prios: { k: Priority; l: string; c: string }[] = [
   { k: "alta", l: "Alta", c: "rose" }, { k: "media", l: "Média", c: "amber" }, { k: "baixa", l: "Baixa", c: "emerald" },
 ];
 
-export type TaskPatch = Pick<Task, "title" | "description" | "category_id" | "priority" | "due_date" | "due_time" | "remind_before" | "client_id" | "attachments" | "person_id">;
+export type TaskPatch = Pick<Task, "title" | "description" | "category_id" | "priority" | "due_date" | "due_time" | "end_time" | "remind_before" | "client_id" | "attachments" | "person_id">;
 
 /** Editar uma tarefa: título, detalhes, categoria, prioridade, data e hora. */
 export function TaskEditDialog({ task, categories, clients = [], people = [], saving, onClose, onSave, onDelete }: {
@@ -24,6 +24,7 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
   const [priority, setPriority] = useState<Priority>(task.priority);
   const [date, setDate] = useState(task.due_date ?? "");
   const [time, setTime] = useState(task.due_time?.slice(0, 5) ?? "");
+  const [limit, setLimit] = useState(task.end_time?.slice(0, 5) ?? "");
   const files = useTaskFiles(task.attachments ?? []);
   const [clientId, setClientId] = useState(task.client_id ?? "");
   const [personId, setPersonId] = useState(task.person_id ?? "");
@@ -39,7 +40,7 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
           if (!title.trim() || files.busy) return;
           let attachments: Awaited<ReturnType<typeof files.upload>>;
           try { attachments = await files.upload(); } catch (err) { toast.error(`Não consegui enviar o arquivo: ${(err as Error).message}`); return; }
-          onSave({ attachments, title, description: description.trim() || null, category_id: categoryId || null, priority, due_date: date || null, due_time: time || null, remind_before: time && remind.length ? remind : null, client_id: clientId || null, person_id: clientId && people.some((p) => p.id === personId && p.client_id === clientId) ? personId : null });
+          onSave({ attachments, title, description: description.trim() || null, category_id: categoryId || null, priority, due_date: date || null, due_time: time || null, end_time: limit || null, remind_before: time && remind.length ? remind : null, client_id: clientId || null, person_id: clientId && people.some((p) => p.id === personId && p.client_id === clientId) ? personId : null });
         }}
         className="glass w-full max-w-md space-y-4 rounded-3xl p-6 animate-rise">
         <div className="flex items-center justify-between">
@@ -69,6 +70,7 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} aria-label="Data" />
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} aria-label="Hora" />
         </div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">Entregar até (limite) <input type="time" value={limit} onChange={(e) => setLimit(e.target.value)} className={`${field} max-w-[9rem]`} aria-label="Entregar até" data-testid="editar-limite" /></label>
         <div>
           <p className="mb-1.5 flex items-center gap-1.5 text-xs text-muted-foreground"><BellRing size={12} /> Lembrar antes {!time && <span className="text-amber">(defina a hora)</span>}</p>
           <RemindPicker value={remind} onChange={setRemind} disabled={!time} />

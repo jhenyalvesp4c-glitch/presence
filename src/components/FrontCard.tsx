@@ -11,7 +11,7 @@ import type { Task } from "@/lib/types";
 
 const COLOR = { late: "var(--destructive)", soon: "var(--amber)", later: "var(--cyan)", open: "var(--violet)", done: "var(--emerald)" } as const;
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const when = (t: Task) => (t.due_date ? `${dm(t.due_date)}${t.due_time ? ` ${t.due_time.slice(0, 5)}` : ""}` : "");
+const when = (t: Task) => (t.due_date ? `${dm(t.due_date)}${t.due_time ? ` ${t.due_time.slice(0, 5)}` : ""}${t.end_time ? ` · até ${t.end_time.slice(0, 5)}` : ""}` : "");
 
 /** Cartão de uma frente, na aba Tarefas da ficha. */
 export function FrontCard({ task: t, now, open, onFlip, onEdit, onDelete }: { task: Task; now: number; open: boolean; onFlip: () => void; onEdit: () => void; onDelete: () => void }) {

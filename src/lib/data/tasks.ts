@@ -40,6 +40,7 @@ export type NewTask = {
   priority?: Priority;
   due_date?: string | null;
   due_time?: string | null;
+  end_time?: string | null;
   remind_before?: number[] | null;
   client_id?: string | null;
   attachments?: { path: string; name: string; mime: string; size: number }[];
@@ -158,7 +159,7 @@ export function useCreateCategory() {
 export function useUpdateTask() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<Task, "title" | "description" | "category_id" | "priority" | "due_date" | "due_time" | "remind_before" | "client_id" | "attachments" | "person_id">> }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<Task, "title" | "description" | "category_id" | "priority" | "due_date" | "due_time" | "end_time" | "remind_before" | "client_id" | "attachments" | "person_id">> }) => {
       const clean = { ...patch, ...(patch.title !== undefined ? { title: patch.title.trim().slice(0, 200) } : {}) };
       must(await supabase.from("tasks").update(clean).eq("id", id).select("id"));
     },

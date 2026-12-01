@@ -46,7 +46,7 @@ import { normWhatsappUrl, whatsappAppUrl } from "@/lib/whatsapp-link";
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
-import { byUrgency, isFront, parseSubLines, subsOf, nextSub } from "@/lib/fronts";
+import { byUrgency, isFront, limitChip, parseSubLines, subsOf, nextSub } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { useTrainings } from "@/lib/data/trainings";
 import { trainingTitle } from "@/lib/trainings";
@@ -634,7 +634,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const qc = useQueryClient(), create = useCreateTask(), toggle = useToggleTask(), cats = useCategories().data ?? [], files = useTaskFiles(), update = useUpdateTask(), del = useDeleteTask(), allClients = useAllClients().data ?? [], allPeople = useAllPeople().data ?? [], [editing, setEditing] = useState<Task | null>(null), [applying, setApplying] = useState(false), [dragId, setDragId] = useState<string | null>(null);
   const move = (from: number, to: number) => { const ids = moveItem(tasks, from, to).map((t) => t.id); if (ids.join() === tasks.map((t) => t.id).join()) return; void saveClientOrder(ids).then(() => qc.invalidateQueries({ queryKey: ["tasks"] })).catch((e: Error) => toast.error(e.message)); };
-  const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [bell, setBell] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
+  const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [limit, setLimit] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [bell, setBell] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none focus:border-cyan/60 [color-scheme:dark]";
   const catName = (id: string | null | undefined) => cats.find((x) => x.id === id)?.name;
   // sem categoria escolhida, a tarefa vai para "Clientes" (não para "Demandas"): assim, nas Tarefas, dá para separar tudo o que é para os clientes
@@ -647,8 +647,8 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
     let person_id: string | null = personId && personId !== NEW ? personId : null;
     if (personId === NEW && newName.trim()) { try { person_id = (await createPerson(client.id, newName, newRole)).id; void qc.invalidateQueries({ queryKey: ["client-people"] }); } catch (e) { toast.error(`Não consegui criar a pessoa: ${(e as Error).message}`); return; } }
     const front = kind === "frente";
-    create.mutate({ title: title.trim(), category_id, ...(front ? { sub_mode: subMode, subtasks: parseSubLines(subsText) } : {}), ...(person_id ? { person_id } : {}), ...(client_order !== null && !front ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id },
-      { onSuccess: () => { setTitle(""); setDate(""); setTime(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); setSubsText(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(front ? `Frente criada · ${client.name}` : `Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
+    create.mutate({ title: title.trim(), category_id, ...(front ? { sub_mode: subMode, subtasks: parseSubLines(subsText) } : {}), ...(person_id ? { person_id } : {}), ...(client_order !== null && !front ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, end_time: limit || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id },
+      { onSuccess: () => { setTitle(""); setDate(""); setTime(""); setLimit(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); setSubsText(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(front ? `Frente criada · ${client.name}` : `Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
   };
   return (
     <div className="space-y-3" data-testid="cliente-tarefas">
@@ -679,7 +679,8 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
             <div key={t.id} draggable onDragStart={() => setDragId(t.id)} onDragOver={(e) => { if (dragId) e.preventDefault(); }} onDrop={() => { if (dragId) { move(tasks.findIndex((x) => x.id === dragId), idx); setDragId(null); } }} onDragEnd={() => setDragId(null)} className={`relative ${dragId === t.id ? "opacity-50" : ""}`} data-testid="cliente-tarefa">
               {(() => {
                 const cur = !t.done && t.id === tasks.find((x) => !x.done)?.id, rail = t.done ? "var(--emerald)" : cur ? "var(--violet)" : "var(--cyan)";
-                const sub = [t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5), t.remind_before?.length ? `avisa ${t.remind_before.map(beforeWords).join(", ")} antes` : "", t.person_id && people.find((x) => x.id === t.person_id) ? `Para ${people.find((x) => x.id === t.person_id)!.name}` : ""].filter(Boolean).join(" · ");
+                const lim = limitChip(t, Date.now());
+                const sub = [t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5), t.end_time && t.due_date ? `até ${t.end_time.slice(0, 5)}` : "", t.remind_before?.length ? `avisa ${t.remind_before.map(beforeWords).join(", ")} antes` : "", t.person_id && people.find((x) => x.id === t.person_id) ? `Para ${people.find((x) => x.id === t.person_id)!.name}` : ""].filter(Boolean).join(" · ");
                 const ghost = "grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground";
                 return (<>
                   <span aria-hidden className={`absolute left-[-1.3rem] top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full ${t.done ? "h-1.5 w-1.5 bg-emerald/70" : cur ? "h-3 w-3 border-2 border-violet bg-background shadow-[0_0_12px_var(--violet)]" : "h-2.5 w-2.5 border border-cyan/60 bg-background"}`} />
@@ -691,7 +692,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
                           {cur && <p className="mono-caps !text-[0.58rem] text-violet">Etapa atual</p>}
                           <p className={`break-words text-[0.92rem] font-medium leading-snug tracking-tight ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</p>
                           <TaskThumbs files={t.attachments ?? []} title={t.title} />
-                          {sub && <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{sub}</p>}
+                          {sub && <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{sub}</p>}{lim && <p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[0.68rem] font-medium ${lim.kind === "late" ? "bg-destructive/15 text-destructive" : lim.kind === "soon" ? "bg-amber/15 text-amber" : "bg-cyan/10 text-cyan"}`} data-testid="tarefa-limite-chip">{lim.chip}</p>}
                           {t.description?.trim() && !t.done && <p className="mt-1 whitespace-pre-wrap break-words border-l-2 border-amber/60 pl-2 text-[0.7rem] leading-snug text-amber/90" data-testid="tarefa-aviso">{t.description.trim()}</p>}
                         </div>
                         <button type="button" onClick={() => setEditing(t)} aria-label={`Editar ${t.title}`} data-testid="cliente-tarefa-editar" className={ghost}><Pencil size={14} /></button>
@@ -729,6 +730,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
           <TaskFilePicker files={files} compact />
           <label className={`${PILL} focus-within:border-cyan/60`}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Data" className="w-[7.8rem] bg-transparent outline-none [color-scheme:dark]" /></label>
           <label className={`${PILL} focus-within:border-cyan/60`}><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Hora" className="w-[5.2rem] bg-transparent outline-none [color-scheme:dark]" /></label>
+          <label className={`${PILL} focus-within:border-cyan/60`} title="Entregar até (limite): o card mostra quanto falta"><span className="text-[0.66rem] text-muted-foreground">até</span><input type="time" value={limit} onChange={(e) => setLimit(e.target.value)} aria-label="Entregar até" data-testid="tarefa-limite" className="w-[5.2rem] bg-transparent outline-none [color-scheme:dark]" /></label>
           <button type="button" onClick={() => setBell((v) => !v)} aria-pressed={bell || remind.length > 0} aria-label="Lembrar antes" className={`${PILL} ${bell || remind.length > 0 ? "!border-cyan/50 !text-cyan" : ""}`}><Bell size={13} />{remind.length > 0 && <b className="tabular-nums">{remind.length}</b>}</button>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-pressed={open} aria-label="Mais opções" className={`${PILL} ${open ? "!border-cyan/50 !text-cyan" : ""}`}><MoreHorizontal size={14} /></button>
         </div>
