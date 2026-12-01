@@ -142,3 +142,5 @@ Todo aviso mostra quando foi escrito (ex.: "01/12 · 15:35", horário de Brasíl
 ## Gravação rápida: cópia de segurança
 
 Ao parar a gravação, o texto também é guardado no navegador (`orion:gravacao-backup`) e só é apagado quando a ata é salva. Na página de Reuniões, uma gravação guardada que não virou ata aparece num aviso amarelo com **Montar a ata**, **Só ver o texto** e **Descartar**. A leitura da gravação pendente não depende mais do `?finalizar=1` na URL.
+
+**Causa de uma gravação que não virava ata:** o roteador grava `finalizar=1` na URL como `finalizar="1"` (com aspas); a página comparava com `1` puro e ignorava o texto gravado. Agora os parâmetros são lidos por `qparam` (`src/lib/url-param.ts`), que tira as aspas, e a gravação pendente não depende mais da URL.

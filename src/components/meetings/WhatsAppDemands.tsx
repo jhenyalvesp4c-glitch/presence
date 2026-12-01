@@ -1,4 +1,5 @@
 /** Verificar demandas no WhatsApp: um clique lê todos os grupos e conversas privadas (com imagens e PDFs), a IA lista os pedidos e você decide o que é demanda; o que você marcar segue para a Central. */
+import { qparam } from "@/lib/url-param";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -120,7 +121,7 @@ export function WhatsAppDemands() {
   // "Orion, verifica o WhatsApp": a voz abre esta tela com ?verificar=1 e a leitura começa sozinha
   const auto = useRef(false);
   useEffect(() => {
-    if (auto.current || typeof location === "undefined" || new URLSearchParams(location.search).get("verificar") !== "1") return;
+    if (auto.current || typeof location === "undefined" || qparam("verificar") !== "1") return;
     auto.current = true; window.history.replaceState(null, "", location.pathname + "?aba=demandas"); void scan();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

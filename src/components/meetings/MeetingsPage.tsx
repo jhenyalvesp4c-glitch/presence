@@ -14,6 +14,7 @@ import { WhatsAppPicker } from "@/components/meetings/WhatsAppPicker";
 import { useToggleTask } from "@/lib/data/tasks";
 import { useLinkTargets, useMeetingActions, useMeetings, type Meeting } from "@/lib/data/meetings";
 import { KIND_LABEL, actionsToInboxText, analysisToMarkdown, type Analysis, type MeetingKind, type Mode, type Source } from "@/lib/meetings";
+import { qparam } from "@/lib/url-param";
 import { PENDING_KEY, clearBackup, loadBackup, type PendingRecording } from "@/lib/quick-recording";
 import { analyzeMeeting } from "@/lib/meetings.functions";
 import { Link2 } from "lucide-react";
@@ -44,15 +45,15 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
     if (cur?.id && !cur.demo) acts.link.mutate({ id: cur.id, link: l }, { onSuccess: () => toast.success(l.dossierId || l.clientId ? "Reunião vinculada: aparece na página do cliente" : "Vínculo removido"), onError: (e) => toast.error(`Não consegui vincular: ${e.message}`) });
   };
 
-  const [view, setView] = useState<"reunioes" | "demandas">(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("aba") === "demandas" ? "demandas" : "reunioes"));
+  const [view, setView] = useState<"reunioes" | "demandas">(() => (typeof location !== "undefined" && qparam("aba") === "demandas" ? "demandas" : "reunioes"));
   const [mode, setMode] = useState<Mode>("reuniao"), [src, setSrc] = useState<"texto" | "voz" | "whatsapp">("texto"), [text, setText] = useState(""), [title, setTitle] = useState(""), [me, setMe] = useState(() => ls.get("orion:reunioes:eu"));
   const [busy, setBusy] = useState(false), [a, setA] = useState<Analysis | null>(null), [cur, setCur] = useState<{ id: string | null; title: string; date: string; raw: string; source: Source; mode: Mode; demo?: boolean } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set()), [sent, setSent] = useState<Set<number>>(new Set()), [inbox, setInbox] = useState<{ id: number; text: string } | null>(null), [burst, setBurst] = useState(0), [chunkMs] = useState(() => { const n = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("trecho")) : 0; return n >= 3000 && n <= 60000 ? n : 25000; });
   const rec = useLiveRecorder(chunkMs), resultRef = useRef<HTMLDivElement>(null), inboxRef = useRef<HTMLDivElement>(null);
 
   // "Iniciar agora" na ficha do cliente: abre já ligada a ele (lê o cliente da URL uma vez; a gravação limpa a URL depois)
-  const scheduled = useRef<string | null>(typeof location !== "undefined" ? new URLSearchParams(location.search).get("agendada") : null), toggleTask = useToggleTask();
-  const wantedClient = useRef<string | null>(typeof location !== "undefined" ? new URLSearchParams(location.search).get("cliente") : null);
+  const scheduled = useRef<string | null>(typeof location !== "undefined" ? qparam("agendada") : null), toggleTask = useToggleTask();
+  const wantedClient = useRef<string | null>(typeof location !== "undefined" ? qparam("cliente") : null);
   useEffect(() => {
     if (!wantedClient.current || !targets) return;
     const c = (targets.clients ?? []).find((x) => x.id === wantedClient.current); wantedClient.current = null;
@@ -85,9 +86,8 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
   const autoRec = useRef<"espera" | "feito">("espera");
   useEffect(() => {
     if (autoRec.current === "feito" || typeof location === "undefined") return;
-    const q = new URLSearchParams(location.search);
-    if (q.get("gravar") !== "1") return;
-    const t = q.get("tipo");
+    if (qparam("gravar") !== "1") return;
+    const t = qparam("tipo");
     if (t === "entrevista" || t === "treinamento" || t === "livre" || t === "reuniao") setTipo(t);
     if (voice.active) return; // espera a conversa por voz terminar
     autoRec.current = "feito";
