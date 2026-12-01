@@ -2,17 +2,19 @@
 export function normWhatsappUrl(input: string): string {
   const s = input.trim().replace(/\s+/g, "");
   if (!s) return "";
+  const raw = /^whatsapp:\/\/(?:chat\?code=[A-Za-z0-9]{10,40}|send\?[A-Za-z0-9=&%+._-]{1,200})$/i.exec(s)?.[0]; if (raw) return raw;
   if (/^[A-Za-z0-9]{20,26}$/.test(s)) return `https://chat.whatsapp.com/${s}`;
   const m = /^(?:https?:\/\/)?((?:chat\.whatsapp\.com|wa\.me|api\.whatsapp\.com)\/[^\s<>"']+)$/i.exec(s);
   return m ? `https://${m[1]}`.slice(0, 300) : "";
 }
 
-/** Código do convite de grupo (a parte final de chat.whatsapp.com/CÓDIGO). */
-export const inviteCode = (url: string): string => /chat\.whatsapp\.com\/([A-Za-z0-9]+)/i.exec(url)?.[1] ?? "";
+/** Código do convite de grupo (a parte final de chat.whatsapp.com/CÓDIGO ou whatsapp://chat?code=CÓDIGO). */
+export const inviteCode = (url: string): string => /chat\.whatsapp\.com\/([A-Za-z0-9]+)/i.exec(url)?.[1] ?? /^whatsapp:\/\/chat\?code=([A-Za-z0-9]+)/i.exec(url)?.[1] ?? "";
 
 /** Endereço que abre o aplicativo do WhatsApp instalado no computador (não o WhatsApp Web). Sem aplicativo, cai no link normal. */
 export function whatsappAppUrl(url: string): string {
   const u = normWhatsappUrl(url); if (!u) return "";
+  if (/^whatsapp:\/\//i.test(u)) return u; // já é o endereço do aplicativo: usa do jeito que foi colado
   const code = inviteCode(u); if (code) return `whatsapp://chat?code=${code}`;
   const phone = /wa\.me\/(\+?\d{6,20})/i.exec(u)?.[1]?.replace("+", ""); if (phone) return `whatsapp://send?phone=${phone}`;
   return u;

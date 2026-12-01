@@ -27,3 +27,11 @@ describe("abrir no aplicativo e casar grupos", () => {
     expect(r[0]?.group?.jid).toBe("1@g.us");
   });
 });
+
+describe("endereço whatsapp:// colado direto", () => {
+  it("é aceito e usado exatamente como foi colado", () => {
+    const raw = "whatsapp://chat?code=DAziRYpeOV6JAaikyozwQk";
+    expect(normWhatsappUrl(raw)).toBe(raw); expect(whatsappAppUrl(raw)).toBe(raw); expect(inviteCode(raw)).toBe("DAziRYpeOV6JAaikyozwQk");
+  });
+  it("recusa outros endereços whatsapp://", () => { expect(normWhatsappUrl("whatsapp://x?y=<script>")).toBe(""); });
+});

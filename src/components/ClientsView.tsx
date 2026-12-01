@@ -897,7 +897,7 @@ function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Cli
           {lab("Segmento", <input value={f.segment} onChange={(e) => set("segment", e.target.value)} className={inp} />)}
           {lab("E-mail", <input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} className={inp} />)}
           {lab("Telefone", <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inp} />)}
-          <div className="sm:col-span-2">{lab("Grupo do WhatsApp (link de convite)", <input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  (no grupo: Dados do grupo → Convidar via link)" data-testid="cliente-whatsapp" className={inp} />)}{(f.whatsappUrl ?? "").trim() && !normWhatsappUrl(f.whatsappUrl ?? "") && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com ou wa.me).</p>}</div>
+          <div className="sm:col-span-2">{lab("Grupo do WhatsApp (link de convite)", <input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  ou whatsapp://chat?code=…" data-testid="cliente-whatsapp" className={inp} />)}{(f.whatsappUrl ?? "").trim() && !normWhatsappUrl(f.whatsappUrl ?? "") && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com, wa.me ou whatsapp://).</p>}</div>
           {lab("CNPJ / CPF", <input value={f.docNumber} onChange={(e) => set("docNumber", e.target.value)} className={inp} />)}
           {lab("Plano ou serviço", <input value={f.plan} onChange={(e) => set("plan", e.target.value)} className={inp} />)}
           {lab("Valor por mês (R$)", <input type="number" min={0} step="0.01" value={f.monthlyValue || ""} onChange={(e) => set("monthlyValue", Number(e.target.value) || 0)} className={inp} data-testid="cliente-valor" />)}
@@ -921,14 +921,12 @@ function launchApp(url: string) {
 function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name: string; onAdd?: (() => void) | undefined }) {
   const href = normWhatsappUrl(url ?? ""), [fallback, setFallback] = useState(false);
   if (!href) return onAdd ? <button type="button" onClick={onAdd} data-testid="cliente-add-whatsapp" className="rounded-full border border-dashed border-emerald/50 px-2.5 py-0.5 text-[0.68rem] text-emerald transition hover:bg-emerald/10">+ Grupo do WhatsApp</button> : null;
-  const open = (e: React.MouseEvent | React.KeyboardEvent) => {
-    e.stopPropagation(); e.preventDefault();
-    const app = whatsappAppUrl(href) || href; let left = false;
-    const gone = () => { left = true; };
+  const app = whatsappAppUrl(href) || href;
+  // o link é um <a href="whatsapp://…"> simples (como no Win + R, sem mexer no endereço); só vigia se a janela perdeu o foco
+  const watch = (e: React.MouseEvent) => {
+    e.stopPropagation(); let left = false; const gone = () => { left = true; };
     window.addEventListener("blur", gone, { once: true }); document.addEventListener("visibilitychange", gone, { once: true });
-    launchApp(app);
-    // se a janela não perdeu o foco em ~1,5 s, o aplicativo não abriu: mostra o que dá para fazer
-    setTimeout(() => { window.removeEventListener("blur", gone); document.removeEventListener("visibilitychange", gone); if (!left) setFallback(true); }, 1500);
+    setTimeout(() => { window.removeEventListener("blur", gone); document.removeEventListener("visibilitychange", gone); if (!left) setFallback(true); }, 2000);
   };
   /** Atalho do Windows (.url): dar dois cliques nele abre o aplicativo do WhatsApp direto no grupo, sem depender do navegador. */
   const baixarAtalho = () => { const blob = new Blob([`[InternetShortcut]\r\nURL=${whatsappAppUrl(href) || href}\r\n`], { type: "application/octet-stream" }), u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = `WhatsApp - ${name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60)}.url`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast.success("Atalho baixado", { description: "Dê dois cliques nele (na barra de downloads do Chrome) para abrir o WhatsApp no grupo." }); setFallback(false); };
@@ -936,15 +934,15 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
   const copy = () => { void navigator.clipboard?.writeText(href).then(() => toast.success("Link copiado"), () => toast.error("Não consegui copiar.")); setFallback(false); };
   return (
     <>
-      <button type="button" onClick={open} onKeyDown={(e) => e.stopPropagation()} title={`Abrir o grupo de ${name} no WhatsApp`} aria-label={`Abrir o grupo de ${name} no WhatsApp`} data-testid="cliente-whatsapp-abrir"
-        className="grid h-6 w-6 place-items-center rounded-full border border-emerald/50 bg-emerald/10 text-emerald transition hover:scale-110 hover:bg-emerald/20"><MessagesSquare size={12} /></button>
+      <a href={app} onClick={watch} onKeyDown={(e) => e.stopPropagation()} title={`Abrir o grupo de ${name} no WhatsApp`} aria-label={`Abrir o grupo de ${name} no WhatsApp`} data-testid="cliente-whatsapp-abrir"
+        className="grid h-6 w-6 place-items-center rounded-full border border-emerald/50 bg-emerald/10 text-emerald transition hover:scale-110 hover:bg-emerald/20"><MessagesSquare size={12} /></a>
       {fallback && createPortal(
         <div className="fixed inset-0 z-[95] grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Abrir o WhatsApp" data-testid="whatsapp-fallback" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) setFallback(false); }}>
           <div className="glass w-full max-w-sm space-y-3 rounded-3xl p-5 animate-rise">
             <h3 className="font-display text-lg font-semibold">O WhatsApp não abriu?</h3>
             <p className="text-xs leading-snug text-muted-foreground">Se o WhatsApp abriu, é só ignorar este aviso. Se não, tente de novo. Dentro do Orion instalado como aplicativo o Windows pode bloquear: abra o Orion numa aba normal do Chrome, ou use o link.</p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => { setFallback(false); launchApp(whatsappAppUrl(href) || href); }} className="flex-1 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Tentar de novo</button>
+              <button onClick={() => { setFallback(false); launchApp(app); }} className="flex-1 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Tentar de novo</button>
               <button onClick={baixarAtalho} data-testid="whatsapp-atalho" className="rounded-full border border-emerald/50 px-4 py-2 text-sm text-emerald transition hover:bg-emerald/10">Baixar atalho</button>
               <button onClick={copyCmd} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Copiar p/ Win + R</button>
               <button onClick={copy} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Copiar link</button>
