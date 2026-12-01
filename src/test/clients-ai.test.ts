@@ -24,3 +24,18 @@ describe("perguntas sobre os clientes (IA)", () => {
     expect(SYSTEM).toContain("MESMO CASO"); expect(SYSTEM).toContain("Nunca invente"); expect(SYSTEM).toContain("só se ela pediu");
   });
 });
+
+import { groupPending, normalizeGroups, titlesKey } from "@/lib/clients-ai";
+describe("organizar tarefas pendentes por propósito", () => {
+  const titles = ["Aguardando horário de funcionamento", "Solicitei horário de funcionamento", "Criar usuários"];
+  it("confere a resposta: só títulos que existem, uma vez cada; o que sobra vira grupo", () => {
+    const g = normalizeGroups(titles, [{ nome: "Horário de funcionamento", titulos: ["aguardando horário de funcionamento", "Solicitei horário de funcionamento", "Inventado", "Aguardando horário de funcionamento"] }]);
+    expect(g).toEqual([{ nome: "Horário de funcionamento", titulos: ["Aguardando horário de funcionamento", "Solicitei horário de funcionamento"] }, { nome: "Criar usuários", titulos: ["Criar usuários"] }]);
+  });
+  it("conta os polos de cada grupo uma vez só", () => {
+    const g = normalizeGroups(titles, [{ nome: "Horário", titulos: [titles[0]!, titles[1]!] }]);
+    const r = groupPending(g, [{ clientId: "1", title: titles[0]! }, { clientId: "1", title: titles[1]! }, { clientId: "2", title: titles[1]! }, { clientId: "3", title: "Criar usuários" }]);
+    expect(r[0]).toMatchObject({ label: "Horário", count: 2 }); expect(r[0]!.clientIds.sort()).toEqual(["1", "2"]); expect(r[1]).toMatchObject({ label: "Criar usuários", count: 1 });
+  });
+  it("a chave muda quando entra tarefa nova", () => { expect(titlesKey(["a", "b"])).toBe(titlesKey(["b", "a"])); expect(titlesKey(["a", "b"])).not.toBe(titlesKey(["a", "b", "c"])); });
+});

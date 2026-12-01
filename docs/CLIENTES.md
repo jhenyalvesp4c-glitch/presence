@@ -128,3 +128,7 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 ## Gravar reunião direto da ficha
 - Ficha → Reuniões → **Iniciar agora**: pergunta o tipo (Reunião, Entrevista, Treinamento, Livre) e **já começa a gravar**, sem abrir a página de Reuniões. A **barra de gravação** (`quick-recording.tsx`) fica à vista em qualquer tela, com tempo, o que está sendo dito, **Parar e ver a ata** e Cancelar. Ao parar, o texto vai para /reunioes (`?finalizar=1`), que monta a ata já ligada ao cliente (e conclui o compromisso, se a gravação veio de uma reunião agendada).
 - Links de videochamada: no **aplicativo instalado** (janela própria), o link para fora não consegue pedir permissão de tela; `ExternalLink.tsx` oferece **copiar o link** (ou abrir mesmo assim) para usar no navegador.
+
+## Organizar tarefas pendentes com IA
+
+Em **Filtrar por etapa → Todas as pendentes (IA)**, o botão "Organizar com IA" envia só os **títulos** das tarefas pendentes (sem nomes de clientes, acessos ou valores) para `groupTasksAI` (`clients-ai.functions.ts`). A IA junta os títulos de mesmo propósito; `normalizeGroups` descarta títulos inventados e deixa o que sobrou como grupo próprio. Clicar num grupo filtra a lista de polos (mesmo chip "Mostrando"). O resultado fica no `localStorage` (`orion:grupos-tarefas`); tarefas novas entram como grupos próprios até "Reorganizar". Requer `OPENAI_API_KEY`.

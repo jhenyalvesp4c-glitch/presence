@@ -66,3 +66,50 @@ Regras:
 - Datas: hoje é a data informada; "atrasadas" são tarefas abertas com prazo vencido.
 - Ações: só se ela pediu ("crie uma tarefa para…", "escreva um aviso em…"). Use "acoes" com o id do polo; nunca faça nada por conta própria e não prometa o que não está em "acoes".
 - Português do Brasil, tom simples e direto, sem enrolar.`;
+
+/* ───────── Organizar as tarefas pendentes por propósito ───────── */
+
+export const groupsSchema = z.object({
+  grupos: z.array(z.object({
+    nome: z.string().min(1).max(80).describe("Nome claro e curto do que é essa tarefa, no jeito mais comum de escrever."),
+    titulos: z.array(z.string()).min(1).describe("Os títulos EXATOS, copiados da lista, que são esta mesma tarefa."),
+  })).max(120),
+});
+export type TaskGroupsAI = z.infer<typeof groupsSchema>;
+export const GROUPS_TOOL = "agrupar";
+export const groupsToolSchema = () => { const { $schema: _s, ...rest } = z.toJSONSchema(groupsSchema, { target: "draft-2020-12" }) as Record<string, unknown>; return rest; };
+export const GROUPS_SYSTEM = `Você organiza as tarefas pendentes dos clientes (polos) da Jheny. Ela escreve a mesma tarefa de jeitos diferentes ("Aguardando horário de funcionamento", "Solicitei o horário de funcionamento e estou aguardando", "Pedir horários de funcionamento"). Receba a lista de títulos e junte, em cada grupo, os que têm o MESMO propósito, mesmo com palavras trocadas.
+Regras:
+- Cada título da lista entra em UM grupo só, escrito exatamente como veio (copie e cole). Não invente nem altere títulos.
+- Só junte quando o propósito for o mesmo. "Criar usuários" e "Enviar acessos" são coisas diferentes. Na dúvida, deixe separado.
+- Título sozinho vira um grupo com ele mesmo.
+- "nome": o jeito mais claro e curto de dizer a tarefa (pode ser um dos títulos). Português do Brasil.
+Chame a função ${GROUPS_TOOL}.`;
+
+export type TaskGroup = { nome: string; titulos: string[] };
+/** Confere a resposta da IA: só títulos que existem, cada um uma vez; o que sobrou vira grupo próprio. */
+export function normalizeGroups(titles: string[], ai: TaskGroup[]): TaskGroup[] {
+  const known = new Map(titles.map((t) => [t.trim().toLowerCase(), t]));
+  const used = new Set<string>(), out: TaskGroup[] = [];
+  for (const g of ai) {
+    const mine: string[] = [];
+    for (const raw of g.titulos) { const t = known.get(raw.trim().toLowerCase()); if (t && !used.has(t)) { used.add(t); mine.push(t); } }
+    if (mine.length) out.push({ nome: g.nome.trim() || mine[0]!, titulos: mine });
+  }
+  for (const t of titles) if (!used.has(t)) out.push({ nome: t, titulos: [t] });
+  return out;
+}
+
+export type PendingEntry = { clientId: string; title: string };
+/** Quais polos têm tarefa pendente em cada grupo (contados uma vez por polo), do grupo mais cheio para o mais vazio. */
+export function groupPending(groups: TaskGroup[], entries: PendingEntry[]): { label: string; count: number; clientIds: string[]; titles: string[] }[] {
+  const byTitle = new Map<string, Set<string>>();
+  for (const e of entries) { const k = e.title.trim(); (byTitle.get(k) ?? byTitle.set(k, new Set()).get(k)!).add(e.clientId); }
+  return groups.map((g) => {
+    const ids = new Set<string>(); for (const t of g.titulos) byTitle.get(t.trim())?.forEach((id) => ids.add(id));
+    return { label: g.nome, count: ids.size, clientIds: [...ids], titles: g.titulos };
+  }).filter((g) => g.count > 0).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
+}
+
+/** Chave curta da lista de títulos (para guardar o resultado e saber quando há tarefas novas). */
+export const titlesKey = (titles: string[]): string => { let h = 5381; for (const c of [...titles].sort().join("|")) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return String(h >>> 0); };

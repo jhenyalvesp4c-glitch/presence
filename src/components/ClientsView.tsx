@@ -37,8 +37,8 @@ import { useAllClients, useSetClientNote, useClientActions, useClientExtras, use
 import { Linkified } from "@/components/Linkified";
 import { useQuickRecording } from "@/lib/quick-recording";
 import type { MeetingKind } from "@/lib/meetings";
-import { askClientsAI } from "@/lib/clients-ai.functions";
-import { buildClientsSnapshot, type ClientsAnswer } from "@/lib/clients-ai";
+import { askClientsAI, groupTasksAI } from "@/lib/clients-ai.functions";
+import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type ClientsAnswer, type TaskGroup } from "@/lib/clients-ai";
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
@@ -75,7 +75,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
   const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
-  const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), dict = useDictation();
+  const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), [etapaTab, setEtapaTab] = useState<"atual" | "todas">("atual"), [iaBusy, setIaBusy] = useState(false), [iaSaved, setIaSaved] = useState<{ key: string; groups: TaskGroup[] } | null>(() => { try { const v = JSON.parse(localStorage.getItem("orion:grupos-tarefas") ?? "null"); return v && typeof v.key === "string" && Array.isArray(v.groups) ? v : null; } catch { return null; } }), dict = useDictation();
 
   const docs = ex?.docs ?? [], demands = ex?.demands ?? [];
   const peopleQ = useAllPeople(), setClientNote = useSetClientNote();
@@ -133,6 +133,19 @@ export function ClientsView({ projectId }: { projectId: string }) {
     void askClientsAI({ data: { pergunta: text, hoje, resumo: JSON.stringify(snapshot) } }).then((r) => { if (r.ok) setAi(r.answer); else setAnswer({ title: "Não consegui responder", lines: [r.error] }); }).catch((e: Error) => setAnswer({ title: "Não consegui responder", lines: [e.message] })).finally(() => setThinking(false));
   };
   const nameOf = (id: string) => clients.find((c) => c.id === id)?.name ?? id;
+  const pendEntries = useMemo(() => { const ids = new Set(clients.map((c) => c.id)); return allTasks.flatMap((t) => (!t.done && t.client_id && ids.has(t.client_id) && t.title.trim() ? [{ clientId: t.client_id, title: t.title.trim() }] : [])); }, [clients, allTasks]);
+  const pendTitles = useMemo(() => [...new Set(pendEntries.map((e) => e.title))], [pendEntries]);
+  const pendKey = useMemo(() => titlesKey(pendTitles), [pendTitles]);
+  const iaGroups = useMemo(() => (iaSaved ? groupPending(normalizeGroups(pendTitles, iaSaved.groups), pendEntries) : []), [iaSaved, pendTitles, pendEntries]);
+  const iaStale = !!iaSaved && iaSaved.key !== pendKey;
+  const organizarIA = () => {
+    if (!pendTitles.length) { toast.message("Nenhuma tarefa pendente para organizar."); return; }
+    setIaBusy(true);
+    void groupTasksAI({ data: { titulos: pendTitles.slice(0, 500) } }).then((r) => {
+      if (!r.ok) { toast.error(r.error); return; }
+      const v = { key: pendKey, groups: r.grupos }; setIaSaved(v); try { localStorage.setItem("orion:grupos-tarefas", JSON.stringify(v)); } catch { /* sem armazenamento */ }
+    }).catch((e: Error) => toast.error(e.message)).finally(() => setIaBusy(false));
+  };
   const mostrarSo = (label: string, ids: string[]) => { setIdsFilter({ label, ids }); setEtapaOpen(false); setTimeout(() => document.querySelector('[data-testid="clientes-lista"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); };
   const etapaGroups = useMemo(() => groupEtapas(clients.flatMap((c) => { const t = clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next?.title; return t ? [{ clientId: c.id, title: t }] : []; })), [clients, allTasks]);
   const [doing, setDoing] = useState(false);
@@ -232,13 +245,30 @@ export function ClientsView({ projectId }: { projectId: string }) {
           <button onClick={() => setEtapaOpen((v) => !v)} aria-expanded={etapaOpen} data-testid="filtro-etapa" className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs transition ${etapaOpen ? "border-violet/60 bg-violet/10 text-violet" : "border-white/10 text-muted-foreground hover:text-foreground"}`}><Rows3 size={13} /> Filtrar por etapa <ChevronDown size={12} className={`transition ${etapaOpen ? "rotate-180" : ""}`} /></button>
           {etapaOpen && (
             <div className="ex-card ex-glass mt-2 space-y-1 p-2" style={{ "--rail": "var(--violet)" } as CSSProperties} data-testid="etapas-grupos">
-              <p className="px-2 pt-1 text-[0.65rem] text-muted-foreground">Etapas parecidas ficam juntas, mesmo escritas de jeitos diferentes.</p>
-              {etapaGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">Nenhum polo com etapa em andamento.</p>}
-              {etapaGroups.map((g) => (
-                <button key={g.label} onClick={() => mostrarSo(g.label, g.clientIds)} data-testid="etapa-grupo" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/[0.06]">
-                  <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{g.label}</span>{g.titles.length > 1 && <span className="block text-[0.65rem] text-muted-foreground">+{g.titles.length - 1} jeito{g.titles.length - 1 === 1 ? "" : "s"} de escrever</span>}</span>
-                  <span className="shrink-0 rounded-full bg-violet/15 px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-violet">{g.count}</span>
-                </button>))}
+              <div className="flex items-center gap-1 px-1 pt-1" role="tablist">
+                {([["atual", "Etapa atual"], ["todas", "Todas as pendentes (IA)"]] as const).map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={etapaTab === k} onClick={() => setEtapaTab(k)} data-testid={`etapa-tab-${k}`} className={`rounded-full px-3 py-1 text-[0.7rem] transition ${etapaTab === k ? "bg-violet/15 text-violet" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>))}
+              </div>
+              {etapaTab === "atual" ? (<>
+                <p className="px-2 pt-1 text-[0.65rem] text-muted-foreground">Etapas parecidas ficam juntas, mesmo escritas de jeitos diferentes.</p>
+                {etapaGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">Nenhum polo com etapa em andamento.</p>}
+                {etapaGroups.map((g) => (
+                  <button key={g.label} onClick={() => mostrarSo(g.label, g.clientIds)} data-testid="etapa-grupo" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/[0.06]">
+                    <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{g.label}</span>{g.titles.length > 1 && <span className="block text-[0.65rem] text-muted-foreground">+{g.titles.length - 1} jeito{g.titles.length - 1 === 1 ? "" : "s"} de escrever</span>}</span>
+                    <span className="shrink-0 rounded-full bg-violet/15 px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-violet">{g.count}</span>
+                  </button>))}
+              </>) : (<>
+                <div className="flex items-center gap-2 px-2 pt-1">
+                  <p className="min-w-0 flex-1 text-[0.65rem] text-muted-foreground">{iaStale ? "Há tarefas novas desde a última organização: reorganize." : "A IA junta as tarefas pendentes de todos os polos que têm o mesmo propósito. Só os títulos são enviados."}</p>
+                  <button onClick={organizarIA} disabled={iaBusy} data-testid="organizar-ia" className="flex shrink-0 items-center gap-1.5 rounded-full border border-violet/50 bg-violet/10 px-3 py-1 text-[0.7rem] text-violet transition hover:bg-violet/20 disabled:opacity-60">{iaBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}{iaBusy ? "Organizando…" : iaSaved ? "Reorganizar" : "Organizar com IA"}</button>
+                </div>
+                {!iaSaved && !iaBusy && <p className="px-2 py-3 text-xs text-muted-foreground">Clique em “Organizar com IA” para agrupar as {pendTitles.length} tarefa{pendTitles.length === 1 ? "" : "s"} pendente{pendTitles.length === 1 ? "" : "s"}.</p>}
+                {iaGroups.map((g) => (
+                  <button key={g.label} onClick={() => mostrarSo(g.label, g.clientIds)} data-testid="ia-grupo" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/[0.06]">
+                    <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{g.label}</span>{g.titles.length > 1 && <span className="block text-[0.65rem] text-muted-foreground">+{g.titles.length - 1} jeito{g.titles.length - 1 === 1 ? "" : "s"} de escrever</span>}</span>
+                    <span className="shrink-0 rounded-full bg-violet/15 px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-violet">{g.count}</span>
+                  </button>))}
+              </>)}
             </div>)}
         </div>
 
