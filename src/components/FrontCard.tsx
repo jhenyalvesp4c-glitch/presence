@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type MouseEvent } from "react";
 import { toast } from "sonner";
 
 import { addSub, byUrgency, canToggle, frontTone, nextSub, removeSub, subProgress, subsOf, toggleSub } from "@/lib/fronts";
+import { CardNotes } from "@/components/ClientCardParts";
 import { useSetSubMode, useSetSubtasks, useToggleTask } from "@/lib/data/tasks";
 import type { Task } from "@/lib/types";
 
@@ -27,6 +28,7 @@ export function FrontCard({ task: t, now, open, onFlip, onEdit, onDelete }: { ta
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className={`break-words text-sm font-medium ${tone.kind === "done" ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>{tone.chip && <span className="flex items-center gap-1 text-[0.68rem] font-semibold" style={{ color: c }}><AlarmClock size={11} />{tone.chip}</span>}</p>
               <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{next ? `Próxima: ${next.title}` : subs.length ? "Tudo feito" : "Sem subtarefas ainda"}{subs.length > 0 && ` · ${p.done}/${p.total}`}{t.due_date && ` · ${when(t)}`}</p>
+              {t.description?.trim() && !t.done && <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-amber/60 pl-2 text-[0.7rem] leading-snug text-amber/90" data-testid="frente-aviso">{t.description.trim()}</p>}
               <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(p.pct, 3)}%`, background: `linear-gradient(90deg, var(--cyan), ${c})` }} /></span>
             </div>
             <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition ${open ? "rotate-180" : ""}`} />
@@ -83,6 +85,7 @@ export function FrontLines({ fronts, now, max = 3 }: { fronts: Task[]; now: numb
                 <p className="break-words text-[0.82rem] font-semibold leading-snug">{f.title}</p>
                 {nx ? <p className="break-words text-[0.72rem] leading-snug text-muted-foreground"><span className="font-medium text-foreground/90">Etapa {idx}/{subs.length}:</span> {nx.title}</p> : <p className="text-[0.7rem] text-muted-foreground">{subs.length ? "Tudo feito nesta frente" : "Sem subtarefas ainda"}</p>}
                 {subs.length > 0 && <p className="mt-1 flex items-center gap-0.5" aria-hidden>{subs.map((x) => <i key={x.id} className={`h-1 flex-1 rounded-full ${x.done ? "bg-emerald" : x.id === nx?.id ? "bg-cyan shadow-[0_0_6px_var(--cyan)]" : "bg-white/15"}`} />)}</p>}
+                <CardNotes task={f} clientId={f.client_id ?? ""} clientNote="" only="task" taskLabel="Aviso da frente" />
                 {after.length > 0 && <p className="mt-0.5 truncate text-[0.62rem] text-muted-foreground/80" title={after.map((x) => x.title).join(" · ")}>Depois: {after.slice(0, 2).map((x) => x.title).join(" · ")}{after.length > 2 ? ` · +${after.length - 2}` : ""}</p>}
               </div>
               <button type="button" onClick={(e) => { stop(e); if (nx) { const patch = toggleSub(f, nx.id); if (patch) setSubs.mutate({ id: f.id, ...patch }, { onError: err }); } else toggleTask.mutate({ id: f.id, done: true }, { onError: err }); }} aria-label={nx ? `Concluir: ${nx.title}` : `Concluir ${f.title}`} data-testid="cliente-frente-concluir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90"><Check size={15} /></button>

@@ -43,9 +43,9 @@ export function QuickTask({ clientId }: { clientId: string }) {
  * Avisos no card do cliente, editáveis ali mesmo: um da ETAPA atual (guardado nos detalhes da tarefa e some quando a etapa é concluída)
  * e um GERAL do polo (o campo Observações do cliente, que fica até você apagar). "+ aviso" pergunta qual dos dois.
  */
-export function CardNotes({ task, clientId, clientNote }: { task?: { id: string; description?: string | null | undefined } | undefined; clientId: string; clientNote: string }) {
+export function CardNotes({ task, clientId, clientNote, only, taskLabel }: { task?: { id: string; description?: string | null | undefined } | undefined; clientId: string; clientNote: string; /** "task": só o aviso da tarefa (sem o aviso geral do polo), como na frente */ only?: "task" | undefined; taskLabel?: string | undefined }) {
   const updateTask = useUpdateTask(), setNote = useSetClientNote();
-  const stepNote = (task?.description ?? "").trim(), generalNote = clientNote.trim();
+  const stepNote = (task?.description ?? "").trim(), generalNote = only ? "" : clientNote.trim();
   const [choose, setChoose] = useState(false), [edit, setEdit] = useState<"etapa" | "geral" | null>(null), [txt, setTxt] = useState("");
   const pending = updateTask.isPending || setNote.isPending;
   const open = (which: "etapa" | "geral") => (e: MouseEvent) => { stop(e); setTxt(which === "etapa" ? (task?.description ?? "") : clientNote); setEdit(which); setChoose(false); };
@@ -59,12 +59,12 @@ export function CardNotes({ task, clientId, clientNote }: { task?: { id: string;
   const strip = (which: "etapa" | "geral", text: string) => (
     <button type="button" key={which} onClick={open(which)} title={which === "etapa" ? "Aviso desta etapa (some quando ela for concluída)" : "Aviso geral do polo"} data-testid={which === "etapa" ? "etapa-aviso" : "aviso-geral"}
       className={`mt-2 flex w-full items-start gap-2 rounded-lg border-l-2 px-2.5 py-1.5 text-left transition ${which === "etapa" ? "border-amber/70 bg-amber/[0.08] hover:bg-amber/[0.14]" : "border-violet/70 bg-violet/[0.10] hover:bg-violet/[0.17]"}`}>
-      <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? "Aviso da etapa" : "Aviso geral"}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
+      <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? (taskLabel ?? "Aviso da etapa") : "Aviso geral"}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
       <Pencil size={11} className="mt-0.5 shrink-0 text-muted-foreground/60" />
     </button>);
   if (edit) return (
     <div className="mt-2 space-y-1.5" onClick={stop} data-testid="aviso-editor">
-      <p className={`text-[0.58rem] font-semibold uppercase tracking-[0.16em] ${edit === "etapa" ? "text-amber/80" : "text-violet/80"}`}>{edit === "etapa" ? "Aviso desta etapa" : "Aviso geral do polo"}</p>
+      <p className={`text-[0.58rem] font-semibold uppercase tracking-[0.16em] ${edit === "etapa" ? "text-amber/80" : "text-violet/80"}`}>{edit === "etapa" ? (taskLabel ?? "Aviso desta etapa") : "Aviso geral do polo"}</p>
       <textarea autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setEdit(null); }} rows={3} maxLength={1000} placeholder={edit === "etapa" ? "Ex.: Pedi de novo hoje, eles ficaram de enviar" : "Ex.: Só atende de manhã · falar com a Ana"} aria-label="Aviso" data-testid="aviso-texto" className={`w-full resize-none rounded-lg border bg-black/25 px-2.5 py-1.5 text-base leading-snug outline-none md:text-xs ${edit === "etapa" ? "border-amber/30 focus:border-amber/60" : "border-violet/30 focus:border-violet/60"}`} />
       <div className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
         <button type="button" onClick={(e) => { stop(e); stamp(); }} className="rounded-full border border-white/15 px-2.5 py-1 text-muted-foreground transition hover:text-amber">+ data de hoje</button>
@@ -75,7 +75,7 @@ export function CardNotes({ task, clientId, clientNote }: { task?: { id: string;
       </div>
     </div>);
   // o que ainda dá para adicionar: aviso da etapa (se há etapa e ainda não tem) e aviso geral (se ainda não tem)
-  const addable = [...(task && !stepNote ? (["etapa"] as const) : []), ...(!generalNote ? (["geral"] as const) : [])];
+  const addable = [...(task && !stepNote ? (["etapa"] as const) : []), ...(!generalNote && !only ? (["geral"] as const) : [])];
   return (
     <div data-testid="cartao-avisos">
       {stepNote && strip("etapa", stepNote)}
