@@ -1,4 +1,5 @@
 /** Ações rápidas dentro do card do cliente (sem abrir a ficha): concluir a etapa, criar tarefa e criar as tarefas padrão. */
+import { avisoWhen } from "@/lib/aviso-time";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, Pencil, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
@@ -43,7 +44,7 @@ export function QuickTask({ clientId }: { clientId: string }) {
  * Avisos no card do cliente, editáveis ali mesmo: um da ETAPA atual (guardado nos detalhes da tarefa e some quando a etapa é concluída)
  * e um GERAL do polo (o campo Observações do cliente, que fica até você apagar). "+ aviso" pergunta qual dos dois.
  */
-export function CardNotes({ task, clientId, clientNote, only, taskLabel }: { task?: { id: string; description?: string | null | undefined } | undefined; clientId: string; clientNote: string; /** "task": só o aviso da tarefa (sem o aviso geral do polo), como na frente */ only?: "task" | undefined; taskLabel?: string | undefined }) {
+export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, taskLabel }: { task?: { id: string; description?: string | null | undefined; description_at?: string | null | undefined } | undefined; clientId: string; clientNote: string; clientNoteAt?: string | null | undefined; /** "task": só o aviso da tarefa (sem o aviso geral do polo), como na frente */ only?: "task" | undefined; taskLabel?: string | undefined }) {
   const updateTask = useUpdateTask(), setNote = useSetClientNote();
   const stepNote = (task?.description ?? "").trim(), generalNote = only ? "" : clientNote.trim();
   const [choose, setChoose] = useState(false), [edit, setEdit] = useState<"etapa" | "geral" | null>(null), [txt, setTxt] = useState("");
@@ -56,12 +57,12 @@ export function CardNotes({ task, clientId, clientNote, only, taskLabel }: { tas
   };
   const stamp = () => { const d = new Date(), tag = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} · `; setTxt((v) => (v.trim() ? `${v.replace(/\s+$/, "")}\n${tag}` : tag)); };
   const has = edit === "etapa" ? !!stepNote : !!generalNote;
-  const strip = (which: "etapa" | "geral", text: string) => (
+  const strip = (which: "etapa" | "geral", text: string) => { const when = avisoWhen(which === "etapa" ? task?.description_at : clientNoteAt); return (
     <button type="button" key={which} onClick={open(which)} title={which === "etapa" ? "Aviso desta etapa (some quando ela for concluída)" : "Aviso geral do polo"} data-testid={which === "etapa" ? "etapa-aviso" : "aviso-geral"}
       className={`mt-2 flex w-full items-start gap-2 rounded-lg border-l-2 px-2.5 py-1.5 text-left transition ${which === "etapa" ? "border-amber/70 bg-amber/[0.08] hover:bg-amber/[0.14]" : "border-violet/70 bg-violet/[0.10] hover:bg-violet/[0.17]"}`}>
-      <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? (taskLabel ?? "Aviso da etapa") : "Aviso geral"}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
+      <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? (taskLabel ?? "Aviso da etapa") : "Aviso geral"}{when && <span className="ml-1.5 font-normal normal-case tracking-normal opacity-80" data-testid="aviso-quando">· {when}</span>}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
       <Pencil size={11} className="mt-0.5 shrink-0 text-muted-foreground/60" />
-    </button>);
+    </button>); };
   if (edit) return (
     <div className="mt-2 space-y-1.5" onClick={stop} data-testid="aviso-editor">
       <p className={`text-[0.58rem] font-semibold uppercase tracking-[0.16em] ${edit === "etapa" ? "text-amber/80" : "text-violet/80"}`}>{edit === "etapa" ? (taskLabel ?? "Aviso desta etapa") : "Aviso geral do polo"}</p>

@@ -8,6 +8,8 @@ export type Task = {
   id: string;
   title: string;
   description: string | null;
+  /** Quando o aviso (description) foi escrito; o banco grava sozinho. */
+  description_at?: string | null;
   category_id: string | null;
   priority: Priority;
   due_date: string | null; // yyyy-MM-dd

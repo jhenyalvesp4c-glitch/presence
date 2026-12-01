@@ -134,3 +134,7 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 Em **Filtrar por etapa → Todas as pendentes (IA)**, o botão "Organizar com IA" envia só os **títulos** das tarefas pendentes (sem nomes de clientes, acessos ou valores) para `groupTasksAI` (`clients-ai.functions.ts`). A IA junta os títulos de mesmo propósito; `normalizeGroups` descarta títulos inventados e deixa o que sobrou como grupo próprio. Clicar num grupo filtra a lista de polos (mesmo chip "Mostrando"). O resultado fica no `localStorage` (`orion:grupos-tarefas`); tarefas novas entram como grupos próprios até "Reorganizar". Requer `OPENAI_API_KEY`.
 
 As **frentes** entram junto com as tarefas nos dois grupos (etapa atual e IA): contam as subtarefas pendentes (em "em ordem", só a próxima na etapa atual). O seletor "Tudo / Só frentes" do painel filtra só as frentes.
+
+## Data e hora dos avisos
+
+Todo aviso mostra quando foi escrito (ex.: "01/12 · 15:35", horário de Brasília): aviso da etapa, da frente (card e ficha) e aviso geral do polo. O banco grava sozinho (`tasks.description_at`, `clients.notes_at`, gatilhos da migração `20261209000100`) sempre que o texto muda, em qualquer tela, e limpa quando o aviso é apagado. Avisos antigos de tarefas ficam sem data; os gerais usam a última atualização do polo.

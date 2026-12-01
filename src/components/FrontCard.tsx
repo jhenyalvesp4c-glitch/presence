@@ -1,4 +1,5 @@
 /** Frentes na ficha e no card do cliente: tarefas-mãe com subtarefas que andam ao mesmo tempo. */
+import { avisoWhen } from "@/lib/aviso-time";
 import { AlarmClock, Check, ChevronDown, Layers, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import { useState, type CSSProperties, type MouseEvent } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ export function FrontCard({ task: t, now, open, onFlip, onEdit, onDelete }: { ta
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className={`break-words text-sm font-medium ${tone.kind === "done" ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>{tone.chip && <span className="flex items-center gap-1 text-[0.68rem] font-semibold" style={{ color: c }}><AlarmClock size={11} />{tone.chip}</span>}</p>
               <p className="mt-0.5 break-words text-[0.7rem] text-muted-foreground">{next ? `Próxima: ${next.title}` : subs.length ? "Tudo feito" : "Sem subtarefas ainda"}{subs.length > 0 && ` · ${p.done}/${p.total}`}{t.due_date && ` · ${when(t)}`}</p>
-              {t.description?.trim() && !t.done && <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-amber/60 pl-2 text-[0.7rem] leading-snug text-amber/90" data-testid="frente-aviso">{t.description.trim()}</p>}
+              {t.description?.trim() && !t.done && <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-amber/60 pl-2 text-[0.7rem] leading-snug text-amber/90" data-testid="frente-aviso">{t.description_at && <span className="mb-0.5 block text-[0.6rem] opacity-75" data-testid="aviso-quando">{avisoWhen(t.description_at)}</span>}{t.description.trim()}</p>}
               <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(p.pct, 3)}%`, background: `linear-gradient(90deg, var(--cyan), ${c})` }} /></span>
             </div>
             <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition ${open ? "rotate-180" : ""}`} />

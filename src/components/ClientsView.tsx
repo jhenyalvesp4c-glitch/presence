@@ -39,6 +39,7 @@ import { useQuickRecording } from "@/lib/quick-recording";
 import type { MeetingKind } from "@/lib/meetings";
 import { askClientsAI, groupTasksAI } from "@/lib/clients-ai.functions";
 import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type ClientsAnswer, type TaskGroup } from "@/lib/clients-ai";
+import { avisoWhen } from "@/lib/aviso-time";
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
@@ -310,7 +311,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                 <>
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>Etapa atual · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
                                   <div className="mt-0.5 flex items-start gap-2"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold leading-snug" title={sp.next!.title}>{sp.next!.title}</p><StepDoneButton taskId={sp.next!.id} title={sp.next!.title} /></div>
-                                  <CardNotes task={allTasks.find((x) => x.id === sp.next!.id) ?? { id: sp.next!.id }} clientId={c.id} clientNote={c.notes} />
+                                  <CardNotes task={allTasks.find((x) => x.id === sp.next!.id) ?? { id: sp.next!.id }} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} />
                                   <p className="mt-1 flex items-center gap-0.5" aria-hidden>{sp.steps.map((x, k) => <i key={x.id} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald" : k + 1 === sp.current ? "bg-cyan shadow-[0_0_8px_var(--cyan)]" : "bg-white/15"}`} />)}</p>
                                   {sp.missing.length > 1 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={sp.missing.slice(1).map((x) => x.title).join(" · ")}>Depois: {sp.missing.slice(1, 3).map((x) => x.title).join(" · ")}{sp.missing.length > 3 ? ` · +${sp.missing.length - 3}` : ""}</p>}
                                 </>
@@ -332,7 +333,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                               </p>}
                               {nx && nx.id !== meet?.id && <p className="truncate text-[0.68rem] text-muted-foreground" title={nx.title}>Próxima: <span className="text-foreground/80">{nx.title}</span> · {dateBR(nx.due_date!)}{nx.due_time ? ` ${nx.due_time.slice(0, 5)}` : ""}</p>}
                               {who.length > 0 && <p className="truncate text-[0.68rem] text-muted-foreground" data-testid="cliente-pessoas-resumo"><Users size={10} className="mr-1 inline" />{peopleLabel(who)}</p>}
-                              {!hasStep && <CardNotes clientId={c.id} clientNote={c.notes} />}
+                              {!hasStep && <CardNotes clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} />}
                               <div className="flex"><QuickTask clientId={c.id} /></div>
                             </div>);
                         })()}
@@ -447,7 +448,7 @@ function Ficha({ client: c, links, projectId: _pid, tab, setTab, onClose, onEdit
       {(c.contactName || c.segment || c.email || c.phone || c.docNumber || c.plan || c.monthlyValue || c.contractEnd || c.notes) && <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm" data-testid="ficha-dados">
         {([["Contato", c.contactName], ["Segmento", c.segment], ["E-mail", c.email], ["Telefone", c.phone], ["CNPJ/CPF", c.docNumber], ["Plano", c.plan ? `${c.plan}${c.monthlyValue ? ` · ${brl(c.monthlyValue)}/mês` : ""}` : c.monthlyValue ? `${brl(c.monthlyValue)}/mês` : ""]] as const).filter(([, v]) => !!v).map(([k, v]) => <div key={k} className="min-w-0"><dt className="mono-caps">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
         {c.contractEnd && <div className="col-span-2"><dt className="mono-caps">Fim do contrato</dt><dd className="font-medium tabular-nums"><Venc c={c} /></dd></div>}
-        {c.notes && <div className="col-span-2"><dt className="mono-caps">Observações</dt><dd className="whitespace-pre-wrap text-xs text-muted-foreground">{c.notes}</dd></div>}
+        {c.notes && <div className="col-span-2"><dt className="mono-caps">Observações{c.notesAt && <span className="ml-1.5 normal-case tracking-normal opacity-70">· {avisoWhen(c.notesAt)}</span>}</dt><dd className="whitespace-pre-wrap text-xs text-muted-foreground">{c.notes}</dd></div>}
       </dl>}
       <div role="tablist" className="flex items-stretch justify-between gap-0.5 border-b border-white/10">{tabs.map(([k, l, n, I]) => <button key={k} role="tab" aria-selected={tab === k} aria-label={n ? `${l} (${n})` : l} title={l} data-testid={`ficha-aba-${k}`} onClick={() => setTab(k)} className={`relative grid h-11 min-w-0 flex-1 place-items-center border-b-2 transition ${tab === k ? "border-cyan text-cyan drop-shadow-[0_0_8px_var(--cyan)]" : "border-transparent text-muted-foreground hover:text-foreground"}`}><I size={17} />{n > 0 && <span className="absolute right-1/4 top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-cyan/20 px-1 text-[0.55rem] font-semibold tabular-nums text-cyan">{n}</span>}</button>)}</div>
       {tab !== "tar" && cur && <h4 className="flex items-center gap-2 font-display text-sm font-semibold">{(() => { const I = cur[3]; return <I size={15} className="text-cyan" />; })()} {cur[1]}{cur[2] > 0 && <span className="font-normal text-muted-foreground"> ({cur[2]})</span>}</h4>}

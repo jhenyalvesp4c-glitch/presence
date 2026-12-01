@@ -4,7 +4,7 @@ import type { Attachment } from "./data/brain";
 export type ClientStatus = "ativo" | "neg" | "pausa" | "encerrado";
 export type Client = {
   id: string; projectId: string; dossierId: string | null; name: string; segment: string; contactName: string; email: string; phone: string; docNumber: string;
-  status: ClientStatus; plan: string; monthlyValue: number; contractEnd: string | null; notes: string;
+  status: ClientStatus; plan: string; monthlyValue: number; contractEnd: string | null; notes: string; /** Quando o aviso geral foi escrito (o banco grava). */ notesAt?: string | null;
 };
 export type ClientDoc = { id: string; clientId: string; title: string; kind: string; docDate: string | null; attachments: Attachment[]; summary: string };
 export type ClientLog = { id: string; clientId: string; date: string; text: string };
