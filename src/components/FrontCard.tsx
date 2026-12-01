@@ -1,5 +1,5 @@
 /** Frentes na ficha e no card do cliente: tarefas-mãe com subtarefas que andam ao mesmo tempo. */
-import { AlarmClock, Check, ChevronDown, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { AlarmClock, Check, ChevronDown, Layers, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import { useState, type CSSProperties, type MouseEvent } from "react";
 import { toast } from "sonner";
 
@@ -70,14 +70,34 @@ export function FrontLines({ fronts, now, max = 3 }: { fronts: Task[]; now: numb
   const stop = (e: MouseEvent) => e.stopPropagation();
   const err = (e: unknown) => toast.error((e as Error).message);
   return (
-    <ul className="mt-2.5 space-y-1.5" data-testid="cliente-frentes" onClick={stop}>
-      {shown.map((f) => { const tone = frontTone(f, now), c = COLOR[tone.kind], nx = nextSub(f), p = subProgress(f); return (
-        <li key={f.id} className="flex items-center gap-2.5 rounded-xl border bg-white/[0.03] px-3 py-2" style={{ borderColor: `color-mix(in oklab, ${c} 35%, transparent)` }} data-testid="cliente-frente">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c, boxShadow: `0 0 10px ${c}` }} />
-          <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{f.title}{tone.chip && <span className="ml-1.5 font-normal" style={{ color: c }}>· {tone.chip}</span>}</p><p className="break-words text-[0.68rem] text-muted-foreground">{nx ? `Próxima: ${nx.title}` : p.total ? "Tudo feito" : "Sem subtarefas"}{p.total > 0 && ` · ${p.done}/${p.total}`}</p></div>
-          <button type="button" onClick={(e) => { stop(e); if (nx) { const patch = toggleSub(f, nx.id); if (patch) setSubs.mutate({ id: f.id, ...patch }, { onError: err }); } else toggleTask.mutate({ id: f.id, done: true }, { onError: err }); }} aria-label={nx ? `Concluir: ${nx.title}` : `Concluir ${f.title}`} data-testid="cliente-frente-concluir" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90"><Check size={13} /></button>
-        </li>); })}
-      {open.length > max && <li className="text-center text-[0.66rem] text-muted-foreground">+{open.length - max} frente{open.length - max === 1 ? "" : "s"}</li>}
-    </ul>
+    <div className="mt-3 space-y-2" data-testid="cliente-frentes" onClick={stop}>
+      <p className="mono-caps flex items-center gap-1.5 !text-[0.58rem] text-violet/90"><Layers size={11} /> {open.length === 1 ? "Outra tarefa em andamento" : `Outras ${open.length} tarefas em andamento`} <span className="font-normal normal-case tracking-normal text-muted-foreground">· frentes ao mesmo tempo</span></p>
+      {shown.map((f) => {
+        const tone = frontTone(f, now), c = COLOR[tone.kind], subs = subsOf(f), nx = nextSub(f), p = subProgress(f), urgent = tone.kind === "late" || tone.kind === "soon";
+        const idx = nx ? subs.findIndex((x) => x.id === nx.id) + 1 : 0, after = nx ? subs.filter((x) => !x.done && x.id !== nx.id) : [];
+        return (
+          <div key={f.id} className={urgent ? "ai-border" : ""} data-testid="cliente-frente">
+            <div className="ex-card ex-glass card-sheen px-3.5 py-3" style={{ "--rail": c } as CSSProperties}>
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="text-[0.55rem] font-semibold uppercase tracking-[0.16em]" style={{ color: c }}>Frente</span>{tone.chip && <span className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.62rem] font-semibold" style={{ color: c, background: `color-mix(in oklab, ${c} 16%, transparent)` }}><AlarmClock size={10} />{tone.chip}</span>}</p>
+                  <p className="mt-0.5 break-words font-display text-[0.95rem] font-semibold leading-snug">{f.title}</p>
+                  {nx ? (
+                    <div className="mt-2 rounded-xl border bg-white/[0.04] px-3 py-2" style={{ borderColor: `color-mix(in oklab, ${c} 40%, transparent)` }}>
+                      <p className="text-[0.56rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Etapa atual · {idx} de {subs.length}</p>
+                      <p className="break-words text-sm font-semibold leading-snug">{nx.title}</p>
+                    </div>
+                  ) : <p className="mt-1 text-[0.72rem] text-muted-foreground">{subs.length ? "Tudo feito nesta frente" : "Sem subtarefas ainda"}</p>}
+                  {subs.length > 0 && <p className="mt-2 flex items-center gap-0.5" aria-hidden>{subs.map((x) => <i key={x.id} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald" : x.id === nx?.id ? "bg-cyan shadow-[0_0_8px_var(--cyan)]" : "bg-white/15"}`} />)}</p>}
+                  {after.length > 0 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={after.map((x) => x.title).join(" · ")}>Depois: {after.slice(0, 2).map((x) => x.title).join(" · ")}{after.length > 2 ? ` · +${after.length - 2}` : ""}</p>}
+                </div>
+                <button type="button" onClick={(e) => { stop(e); if (nx) { const patch = toggleSub(f, nx.id); if (patch) setSubs.mutate({ id: f.id, ...patch }, { onError: err }); } else toggleTask.mutate({ id: f.id, done: true }, { onError: err }); }} aria-label={nx ? `Concluir: ${nx.title}` : `Concluir ${f.title}`} data-testid="cliente-frente-concluir" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90"><Check size={17} /></button>
+              </div>
+              {p.total > 0 && <p className="mt-1.5 text-right font-mono text-[0.6rem] tabular-nums text-muted-foreground">{p.done}/{p.total}</p>}
+            </div>
+          </div>);
+      })}
+      {open.length > max && <p className="text-center text-[0.66rem] text-muted-foreground">+{open.length - max} frente{open.length - max === 1 ? "" : "s"}</p>}
+    </div>
   );
 }
