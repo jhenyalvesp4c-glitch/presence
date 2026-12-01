@@ -14,6 +14,7 @@ import { WhatsAppPicker } from "@/components/meetings/WhatsAppPicker";
 import { useToggleTask } from "@/lib/data/tasks";
 import { useLinkTargets, useMeetingActions, useMeetings, type Meeting } from "@/lib/data/meetings";
 import { KIND_LABEL, actionsToInboxText, analysisToMarkdown, type Analysis, type MeetingKind, type Mode, type Source } from "@/lib/meetings";
+import { PENDING_KEY, type PendingRecording } from "@/lib/quick-recording";
 import { analyzeMeeting } from "@/lib/meetings.functions";
 import { Link2 } from "lucide-react";
 import { useLiveRecorder } from "@/lib/use-live-recorder";
@@ -60,6 +61,21 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
     setTitle((t) => t || `Reunião — ${c.name}`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets]);
+  // gravação feita na ficha do cliente ("Iniciar agora"): o texto veio pronto; monta a ata já ligada ao cliente
+  const pendingRec = useRef<PendingRecording | null>((() => {
+    if (typeof window === "undefined" || new URLSearchParams(location.search).get("finalizar") !== "1") return null;
+    try { const raw = sessionStorage.getItem(PENDING_KEY); const p = raw ? (JSON.parse(raw) as PendingRecording) : null; return p && typeof p.text === "string" && Date.now() - p.at < 6 * 3600_000 ? p : null; } catch { return null; }
+  })());
+  useEffect(() => {
+    const p = pendingRec.current; if (!p || (p.clientId && !targets)) return;
+    pendingRec.current = null; try { sessionStorage.removeItem(PENDING_KEY); } catch { /* sem armazenamento */ }
+    const c = p.clientId ? (targets?.clients ?? []).find((x) => x.id === p.clientId) : undefined;
+    const l = c ? { dossierId: c.dossierId ?? null, dossierProject: c.dossierId ? c.project : homeProject, clientId: c.id } : link;
+    setTipo(p.tipo); setText(p.text); setSrc("voz"); setLink(l);
+    if (c) setTitle((t) => t || `${KIND_LABEL[p.tipo]} — ${c.name}`);
+    void analyze(p.text, "voz", { link: l, tipo: p.tipo });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targets]);
   useEffect(() => { ls.set("orion:reunioes:eu", me); }, [me]);
   // "Orion, grava a reunião": a voz abre a página com ?gravar=1 e a gravação começa assim que a conversa por voz acaba (para não gravar a fala do Orion)
   const voice = useVoice();
@@ -88,18 +104,18 @@ export function MeetingsPage({ embedded = false, projectId }: { embedded?: boole
     else void analyze(full, "voz");
   };
 
-  const analyze = async (override?: string, origem?: Source) => {
+  const analyze = async (override?: string, origem?: Source, opts?: { link?: typeof link; tipo?: MeetingKind }) => {
     const body = override ?? text;
     if (body.trim().length < 20) { toast.error("Cole ou grave um pouco mais de conteúdo para eu analisar."); return; }
     setBusy(true); setA(null); setCur(null); setInbox(null);
     const today = isoOf(), weekday = new Date().toLocaleDateString("pt-BR", { weekday: "long" });
     try {
-      const r = await analyzeMeeting({ data: { texto: body, modo: mode, hoje: today, diaSemana: weekday, euSou: me.trim(), titulo: title.trim(), tipo } });
+      const r = await analyzeMeeting({ data: { texto: body, modo: mode, hoje: today, diaSemana: weekday, euSou: me.trim(), titulo: title.trim(), tipo: opts?.tipo ?? tipo } });
       if (!r.ok) { toast.error(r.error); setBusy(false); return; }
       const analysis = r.analise, source: Source = origem ?? src;
       setA(analysis); setSelected(new Set(analysis.acoes.map((_, i) => i))); setSent(new Set()); setBurst((n) => n + 1);
       let id: string | null = null;
-      try { id = await acts.save.mutateAsync({ title: analysis.titulo, source, mode, raw: text, analysis, happenedOn: today, link }); } catch (e) { toast.error(`A análise ficou pronta, mas não consegui salvar no histórico: ${(e as Error).message}`); }
+      try { id = await acts.save.mutateAsync({ title: analysis.titulo, source, mode, raw: body, analysis, happenedOn: today, link: opts?.link ?? link }); } catch (e) { toast.error(`A análise ficou pronta, mas não consegui salvar no histórico: ${(e as Error).message}`); }
       // a reunião veio de um compromisso agendado: ao salvar a ata, ele fica concluído
       if (id && scheduled.current) { toggleTask.mutate({ id: scheduled.current, done: true }, { onSuccess: () => toast.success("Reunião agendada concluída"), onError: () => undefined }); scheduled.current = null; }
       setCur({ id, title: analysis.titulo, date: today, raw: body, source, mode });

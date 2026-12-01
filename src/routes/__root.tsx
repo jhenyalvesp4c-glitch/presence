@@ -26,6 +26,7 @@ import { ZoomHint } from "@/components/ZoomHint";
 import { VoiceProvider } from "@/lib/voice/use-voice";
 import { AuthProvider } from "@/lib/auth";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { QuickRecordingBar, QuickRecordingProvider } from "@/lib/quick-recording";
 import { BriefingProvider } from "@/lib/use-briefing";
 import { BriefingFlow } from "@/components/briefing/BriefingFlow";
 import appCss from "../styles.css?url";
@@ -175,6 +176,7 @@ function RootComponent() {
       <ServiceWorkerRegistration />
       <AuthProvider><AuthGate><BriefingProvider>
       <VoiceProvider>
+      <QuickRecordingProvider>
         <GlobalRail />
         <MobileTabBar />
         <ZoomHint />
@@ -188,6 +190,8 @@ function RootComponent() {
         <ReminderWatcher />
         <UpdateWatcher />
         <WhatsAppWatcher />
+        <QuickRecordingBar />
+      </QuickRecordingProvider>
       </VoiceProvider>
         <BriefingFlow />
       </BriefingProvider></AuthGate></AuthProvider>

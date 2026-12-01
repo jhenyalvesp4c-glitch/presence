@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { MeetingResult } from "@/components/meetings/MeetingResult";
 import { useMeeting } from "@/lib/data/meetings";
 import { toast } from "sonner";
-import { ClipboardCopy, Gavel, ListChecks, MessagesSquare, Mic } from "lucide-react";
+import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
 import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
@@ -35,6 +35,8 @@ import { MAX_PENDING, readPending, sizeLabel, toPending, type Pending } from "@/
 import { signedUrls } from "@/lib/data/brain";
 import { useAllClients, useSetClientNote, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
 import { Linkified } from "@/components/Linkified";
+import { useQuickRecording } from "@/lib/quick-recording";
+import type { MeetingKind } from "@/lib/meetings";
 import { askClientsAI } from "@/lib/clients-ai.functions";
 import { buildClientsSnapshot, type ClientsAnswer } from "@/lib/clients-ai";
 import { groupEtapas } from "@/lib/etapa-groups";
@@ -502,9 +504,11 @@ function MeetingViewer({ id, onClose }: { id: string; onClose: () => void }) {
 function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meets: { id: string; title: string; happenedOn: string; summary: string }[]; tasks: Task[]; acts: Acts; err: (e: unknown) => void }) {
   const free = useFreeMeetings().data ?? [], [pick, setPick] = useState(""), [view, setView] = useState<string | null>(null);
   const qc = useQueryClient(), cats = useCategories().data ?? [], compId = cats.find((x) => x.slug === "comp")?.id, toggle = useToggleTask(), turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
+  const quick = useQuickRecording(), [escolhendo, setEscolhendo] = useState(false), gravandoAqui = quick.active && quick.meta?.clientId === client.id;
   const [tipo, setTipo] = useState<"reuniao" | "treinamento">("reuniao"), [agendando, setAgendando] = useState(false), [titulo, setTitulo] = useState(""), [data, setData] = useState(todayBR()), [hora, setHora] = useState(""), [local, setLocal] = useState(""), [notas, setNotas] = useState(""), [editId, setEditId] = useState<string | null>(null), [lembrar, setLembrar] = useState<number[]>([]), [busy, setBusy] = useState(false), delTask = useDeleteTask();
   const agendadas = tasks.filter((t) => !!compId && t.category_id === compId && !t.done).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""));
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-base outline-none focus:border-cyan/60 [color-scheme:dark] md:text-sm";
+  const gravar = (kind: MeetingKind, agendada?: string) => { setEscolhendo(false); void quick.start({ tipo: kind, clientId: client.id, clientName: client.name, agendada: agendada ?? null }); };
   const limpar = () => { setTipo("reuniao"); setTitulo(""); setHora(""); setLocal(""); setNotas(""); setLembrar([]); setEditId(null); setData(todayBR()); setAgendando(false); };
   const editar = (t: Task) => { setTipo(turmaIds.has(t.id) ? "treinamento" : "reuniao"); setEditId(t.id); setTitulo(t.title); setData(t.due_date ?? todayBR()); setHora(t.due_time?.slice(0, 5) ?? ""); setLocal(t.place ?? ""); setNotas(t.description ?? ""); setLembrar(t.remind_before ?? []); setAgendando(true); };
   const agendar = async () => {
@@ -518,9 +522,20 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
   return (
     <div className="space-y-3" data-testid="cliente-reunioes">
       <div className="grid grid-cols-2 gap-2">
-        <Link to="/reunioes" search={{ gravar: "1", cliente: client.id }} data-testid="reuniao-iniciar-agora" className="flex items-center justify-center gap-2 rounded-2xl border border-violet/60 bg-violet/15 px-3 py-3 text-sm font-medium text-violet shadow-[0_0_28px_-8px_var(--violet)] transition hover:bg-violet/25 active:scale-[0.98]"><Mic size={16} /> Iniciar agora</Link>
+        <button type="button" onClick={() => { if (!gravandoAqui) setEscolhendo((v) => !v); }} disabled={quick.active && !gravandoAqui} aria-expanded={escolhendo} data-testid="reuniao-iniciar-agora" className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-medium transition active:scale-[0.98] disabled:opacity-50 ${gravandoAqui ? "border-rose-400/60 bg-rose-400/15 text-rose-200" : "border-violet/60 bg-violet/15 text-violet shadow-[0_0_28px_-8px_var(--violet)] hover:bg-violet/25"}`}>{gravandoAqui ? <><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-400" /> Gravando…</> : <><Mic size={16} /> Iniciar agora</>}</button>
         <button type="button" onClick={() => { if (agendando) limpar(); else setAgendando(true); }} aria-expanded={agendando} data-testid="reuniao-agendar-abrir" className="flex items-center justify-center gap-2 rounded-2xl border border-cyan/50 px-3 py-3 text-sm font-medium text-cyan transition hover:bg-cyan/10 active:scale-[0.98]"><CalendarClock size={16} /> Agendar</button>
       </div>
+      {escolhendo && (
+        <div className="ex-card ex-glass space-y-1.5 p-2.5" style={{ "--rail": "var(--violet)" } as CSSProperties} data-testid="gravar-tipos">
+          <p className="px-1.5 pt-0.5 text-[0.68rem] text-muted-foreground">O que vai ser? Ao escolher, a gravação já começa.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {([["reuniao", "Reunião", "Pauta, decisões e quem faz o quê", Users], ["entrevista", "Entrevista", "Vaga, salário, benefícios", Briefcase], ["treinamento", "Treinamento", "Passo a passo e o que enviar", GraduationCap], ["livre", "Livre", "Sem formato fixo", Sparkles]] as const).map(([k, l, d, I]) => (
+              <button key={k} type="button" onClick={() => gravar(k)} data-testid={`gravar-${k}`} className="group flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-left transition hover:border-violet/50 hover:bg-violet/10 active:scale-[0.98]">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet/15 text-violet transition group-hover:scale-110"><I size={15} /></span>
+                <span className="min-w-0"><span className="block text-sm font-medium leading-tight">{l}</span><span className="block text-[0.64rem] leading-snug text-muted-foreground">{d}</span></span>
+              </button>))}
+          </div>
+        </div>)}
       {agendando && (
         <form onSubmit={(e) => { e.preventDefault(); void agendar(); }} className="space-y-2 rounded-2xl border border-cyan/30 bg-black/25 p-3 backdrop-blur" data-testid="reuniao-agendar-form">
           <div className="flex gap-4 text-sm" role="radiogroup" aria-label="Tipo">{([["reuniao", "Reunião"], ["treinamento", "Treinamento (turma)"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={tipo === k} onClick={() => setTipo(k)} data-testid={`agendar-tipo-${k}`} className={`border-b pb-1 transition ${tipo === k ? (k === "treinamento" ? "border-amber text-amber" : "border-violet text-violet") : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>
@@ -542,7 +557,7 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
                 {t.place && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground" data-testid="reuniao-local-texto"><Linkified text={t.place} /></p>}
                 {t.description && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground/90"><Linkified text={t.description} /></p>}</div>
               <button type="button" onClick={() => editar(t)} aria-label={`Editar ${t.title}`} data-testid="reuniao-agendada-editar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Pencil size={14} /></button>
-              <Link to="/reunioes" search={{ gravar: "1", cliente: client.id, agendada: t.id }} aria-label={`Iniciar: ${t.title}`} data-testid="reuniao-agendada-iniciar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15"><Mic size={15} /></Link>
+<button type="button" onClick={() => gravar(turmaIds.has(t.id) ? "treinamento" : "reuniao", t.id)} disabled={quick.active} aria-label={`Gravar: ${t.title}`} data-testid="reuniao-agendada-iniciar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15 disabled:opacity-40"><Mic size={15} /></button>
             </div>))}
         </div>)}
       {meets.length === 0 && agendadas.length === 0 && <p className="py-2 text-center text-sm text-muted-foreground">Nenhuma reunião ainda.</p>}

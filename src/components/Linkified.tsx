@@ -1,6 +1,7 @@
+import { ExternalAnchor } from "@/components/ExternalLink";
 import { splitLinks } from "@/lib/linkify";
 
 /** Texto em que os endereços (https://…) viram links que abrem em outra aba. */
 export function Linkified({ text, className = "" }: { text: string; className?: string }) {
-  return <span className={className}>{splitLinks(text).map((p, i) => p.url ? <a key={i} href={p.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="break-all text-cyan underline decoration-cyan/40 underline-offset-2 transition hover:decoration-cyan">{p.text}</a> : <span key={i}>{p.text}</span>)}</span>;
+  return <span className={className}>{splitLinks(text).map((p, i) => p.url ? <ExternalAnchor key={i} href={p.url} className="break-all text-cyan underline decoration-cyan/40 underline-offset-2 transition hover:decoration-cyan">{p.text}</ExternalAnchor> : <span key={i}>{p.text}</span>)}</span>;
 }

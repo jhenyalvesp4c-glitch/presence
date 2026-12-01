@@ -4,6 +4,7 @@ import { CalendarClock, Check, Pencil, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 
+import { ExternalAnchor } from "@/components/ExternalLink";
 import { splitLinks } from "@/lib/linkify";
 import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
@@ -106,7 +107,7 @@ export function MeetingBadge({ task, todayIso, treino = false }: { task: { id: s
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className={`text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${treino ? "text-amber/90" : "text-violet/80"}`}>{treino ? "Treinamento" : "Reunião"}</span><span className={`rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="cartao-reuniao-quando">{rel.label}{hora ? ` · ${hora}` : ""}</span></p>
           <p className="break-words text-[0.8rem] font-semibold leading-snug">{task.title}</p>
         </div>
-        {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={stop} data-testid="cartao-reuniao-entrar" className="shrink-0 rounded-full border border-violet/50 px-3 py-1 text-[0.68rem] font-medium text-violet transition hover:bg-violet/15">Entrar</a>}
+        {url && <ExternalAnchor href={url} testId="cartao-reuniao-entrar" className="shrink-0 rounded-full border border-violet/50 px-3 py-1 text-[0.68rem] font-medium text-violet transition hover:bg-violet/15">Entrar</ExternalAnchor>}
       </div>
     </div>
   );

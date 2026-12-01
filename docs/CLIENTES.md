@@ -124,3 +124,7 @@ Na aba **Tarefas** da ficha, cada tarefa tem **setas para subir e descer** e dá
 - Barra "Pergunte" em Clientes: **microfone** (grava, transcreve e já pergunta). Respostas prontas (contratos, vencimentos…) saem na hora; o resto vai para a IA (`clients-ai.ts` / `clients-ai.functions.ts`, OpenAI), que recebe um **resumo** de cada polo (etapa atual, tarefas abertas, avisos, pessoas, próxima reunião — **sem** senhas, e-mails, telefones ou valores).
 - A IA responde, indica os polos que combinam (botão **"Mostrar só esses"** filtra a lista, com chip para tirar o filtro) e, **só se pedido**, propõe ações (criar tarefa, escrever aviso geral) que você **confirma**.
 - **Filtrar por etapa** (sem IA): agrupa etapas escritas de jeitos diferentes ("Aguardando horário de funcionamento" / "Solicitei o horário… aguardando") em um só caso (`etapa-groups.ts`).
+
+## Gravar reunião direto da ficha
+- Ficha → Reuniões → **Iniciar agora**: pergunta o tipo (Reunião, Entrevista, Treinamento, Livre) e **já começa a gravar**, sem abrir a página de Reuniões. A **barra de gravação** (`quick-recording.tsx`) fica à vista em qualquer tela, com tempo, o que está sendo dito, **Parar e ver a ata** e Cancelar. Ao parar, o texto vai para /reunioes (`?finalizar=1`), que monta a ata já ligada ao cliente (e conclui o compromisso, se a gravação veio de uma reunião agendada).
+- Links de videochamada: no **aplicativo instalado** (janela própria), o link para fora não consegue pedir permissão de tela; `ExternalLink.tsx` oferece **copiar o link** (ou abrir mesmo assim) para usar no navegador.
