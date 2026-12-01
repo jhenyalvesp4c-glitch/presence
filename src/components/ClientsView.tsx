@@ -930,6 +930,9 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
     // se a janela não perdeu o foco em ~1,5 s, o aplicativo não abriu: mostra o que dá para fazer
     setTimeout(() => { window.removeEventListener("blur", gone); document.removeEventListener("visibilitychange", gone); if (!left) setFallback(true); }, 1500);
   };
+  /** Atalho do Windows (.url): dar dois cliques nele abre o aplicativo do WhatsApp direto no grupo, sem depender do navegador. */
+  const baixarAtalho = () => { const blob = new Blob([`[InternetShortcut]\r\nURL=${whatsappAppUrl(href) || href}\r\n`], { type: "application/octet-stream" }), u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = `WhatsApp - ${name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60)}.url`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast.success("Atalho baixado", { description: "Dê dois cliques nele (na barra de downloads do Chrome) para abrir o WhatsApp no grupo." }); setFallback(false); };
+  const copyCmd = () => { void navigator.clipboard?.writeText(whatsappAppUrl(href) || href).then(() => toast.success("Copiado", { description: "Aperte Win + R, cole e dê Enter." }), () => toast.error("Não consegui copiar.")); setFallback(false); };
   const copy = () => { void navigator.clipboard?.writeText(href).then(() => toast.success("Link copiado"), () => toast.error("Não consegui copiar.")); setFallback(false); };
   return (
     <>
@@ -942,6 +945,8 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
             <p className="text-xs leading-snug text-muted-foreground">Se o WhatsApp abriu, é só ignorar este aviso. Se não, tente de novo. Dentro do Orion instalado como aplicativo o Windows pode bloquear: abra o Orion numa aba normal do Chrome, ou use o link.</p>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => { setFallback(false); launchApp(whatsappAppUrl(href) || href); }} className="flex-1 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Tentar de novo</button>
+              <button onClick={baixarAtalho} data-testid="whatsapp-atalho" className="rounded-full border border-emerald/50 px-4 py-2 text-sm text-emerald transition hover:bg-emerald/10">Baixar atalho</button>
+              <button onClick={copyCmd} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Copiar p/ Win + R</button>
               <button onClick={copy} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Copiar link</button>
               <button onClick={() => { window.open(href, "_blank", "noopener,noreferrer"); setFallback(false); }} className="rounded-full border border-white/15 px-4 py-2 text-sm text-muted-foreground hover:text-foreground">Abrir convite</button>
             </div>
