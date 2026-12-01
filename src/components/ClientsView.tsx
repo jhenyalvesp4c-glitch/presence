@@ -42,7 +42,7 @@ import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type Cl
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
-import { byUrgency, isFront, parseSubLines } from "@/lib/fronts";
+import { byUrgency, isFront, parseSubLines, subsOf, nextSub } from "@/lib/fronts";
 import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { useTrainings } from "@/lib/data/trainings";
 import { trainingTitle } from "@/lib/trainings";
@@ -75,7 +75,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
   const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
-  const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), [etapaTab, setEtapaTab] = useState<"atual" | "todas">("atual"), [iaBusy, setIaBusy] = useState(false), [iaSaved, setIaSaved] = useState<{ key: string; groups: TaskGroup[] } | null>(() => { try { const v = JSON.parse(localStorage.getItem("orion:grupos-tarefas") ?? "null"); return v && typeof v.key === "string" && Array.isArray(v.groups) ? v : null; } catch { return null; } }), dict = useDictation();
+  const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), [etapaTab, setEtapaTab] = useState<"atual" | "todas">("atual"), [iaBusy, setIaBusy] = useState(false), [soFrente, setSoFrente] = useState(false), [iaSaved, setIaSaved] = useState<{ key: string; groups: TaskGroup[] } | null>(() => { try { const v = JSON.parse(localStorage.getItem("orion:grupos-tarefas") ?? "null"); return v && typeof v.key === "string" && Array.isArray(v.groups) ? v : null; } catch { return null; } }), dict = useDictation();
 
   const docs = ex?.docs ?? [], demands = ex?.demands ?? [];
   const peopleQ = useAllPeople(), setClientNote = useSetClientNote();
@@ -133,8 +133,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
     void askClientsAI({ data: { pergunta: text, hoje, resumo: JSON.stringify(snapshot) } }).then((r) => { if (r.ok) setAi(r.answer); else setAnswer({ title: "Não consegui responder", lines: [r.error] }); }).catch((e: Error) => setAnswer({ title: "Não consegui responder", lines: [e.message] })).finally(() => setThinking(false));
   };
   const nameOf = (id: string) => clients.find((c) => c.id === id)?.name ?? id;
-  const pendEntries = useMemo(() => { const ids = new Set(clients.map((c) => c.id)); return allTasks.flatMap((t) => (!t.done && t.client_id && ids.has(t.client_id) && t.title.trim() ? [{ clientId: t.client_id, title: t.title.trim() }] : [])); }, [clients, allTasks]);
-  const pendTitles = useMemo(() => [...new Set(pendEntries.map((e) => e.title))], [pendEntries]);
+  const pendAll = useMemo(() => { const ids = new Set(clients.map((c) => c.id)); return allTasks.flatMap((t) => { if (t.done || !t.client_id || !ids.has(t.client_id)) return []; const cid = t.client_id;
+    if (isFront(t)) { const subs = subsOf(t).filter((x) => !x.done); return (subs.length ? subs.map((x) => x.title) : [t.title]).filter((x) => x.trim()).map((title) => ({ clientId: cid, title: title.trim(), front: true })); }
+    return t.title.trim() ? [{ clientId: cid, title: t.title.trim(), front: false }] : []; }); }, [clients, allTasks]);
+  const pendEntries = useMemo(() => pendAll.filter((e) => !soFrente || e.front), [pendAll, soFrente]);
+  const pendTitles = useMemo(() => [...new Set(pendAll.map((e) => e.title))], [pendAll]);
   const pendKey = useMemo(() => titlesKey(pendTitles), [pendTitles]);
   const iaGroups = useMemo(() => (iaSaved ? groupPending(normalizeGroups(pendTitles, iaSaved.groups), pendEntries) : []), [iaSaved, pendTitles, pendEntries]);
   const iaStale = !!iaSaved && iaSaved.key !== pendKey;
@@ -147,7 +150,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
     }).catch((e: Error) => toast.error(e.message)).finally(() => setIaBusy(false));
   };
   const mostrarSo = (label: string, ids: string[]) => { setIdsFilter({ label, ids }); setEtapaOpen(false); setTimeout(() => document.querySelector('[data-testid="clientes-lista"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); };
-  const etapaGroups = useMemo(() => groupEtapas(clients.flatMap((c) => { const t = clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next?.title; return t ? [{ clientId: c.id, title: t }] : []; })), [clients, allTasks]);
+  const etapaGroups = useMemo(() => groupEtapas(clients.flatMap((c) => {
+    const plain = soFrente ? undefined : clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next?.title;
+    const fr = allTasks.filter((x) => x.client_id === c.id && isFront(x) && !x.done).flatMap((f) => { const n = f.sub_mode === "seq" ? nextSub(f) : null; const subs = n ? [n] : subsOf(f).filter((x) => !x.done); return subs.length ? subs.map((x) => x.title) : [f.title]; });
+    return [...(plain ? [plain] : []), ...fr].filter((t) => t.trim()).map((title) => ({ clientId: c.id, title: title.trim() }));
+  })), [clients, allTasks, soFrente]);
   const [doing, setDoing] = useState(false);
   const fazerAcoes = async (acoes: NonNullable<ClientsAnswer["acoes"]>) => {
     setDoing(true); let n = 0;
@@ -248,6 +255,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
               <div className="flex items-center gap-1 px-1 pt-1" role="tablist">
                 {([["atual", "Etapa atual"], ["todas", "Todas as pendentes (IA)"]] as const).map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={etapaTab === k} onClick={() => setEtapaTab(k)} data-testid={`etapa-tab-${k}`} className={`rounded-full px-3 py-1 text-[0.7rem] transition ${etapaTab === k ? "bg-violet/15 text-violet" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>))}
+              </div>
+              <div className="flex items-center gap-1 px-1" data-testid="filtro-frentes">
+                {([[false, "Tudo"], [true, "Só frentes"]] as const).map(([v, l]) => (
+                  <button key={l} onClick={() => setSoFrente(v)} aria-pressed={soFrente === v} className={`rounded-full border px-2.5 py-0.5 text-[0.65rem] transition ${soFrente === v ? "border-cyan/50 bg-cyan/10 text-cyan" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l}</button>))}
+                <span className="px-1 text-[0.6rem] text-muted-foreground">tarefas e frentes juntas</span>
               </div>
               {etapaTab === "atual" ? (<>
                 <p className="px-2 pt-1 text-[0.65rem] text-muted-foreground">Etapas parecidas ficam juntas, mesmo escritas de jeitos diferentes.</p>
