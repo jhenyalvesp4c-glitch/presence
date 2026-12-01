@@ -87,6 +87,26 @@ export function startConnection(store: Store, state: BridgeState, authDir: strin
     sock.ev.on("contacts.update", (cs: any[]) => { for (const c of cs ?? []) learnContact(c); });
   }
 
+  /** Links de convite dos grupos (só leitura: pede o código que já existe, não cria nem troca o link). Só administradores conseguem; o trabalho roda aos poucos para não sobrecarregar o WhatsApp. */
+  type GroupLink = { jid: string; nome: string; code: string | null; admin: boolean };
+  const links = { running: false, total: 0, done: 0, list: [] as GroupLink[], at: 0 };
+  async function runGroupLinks() {
+    links.running = true; links.total = 0; links.done = 0; links.list = [];
+    try {
+      const groups = Object.values<any>(await sock.groupFetchAllParticipating());
+      links.total = groups.length;
+      const mine = new Set(me.jids.map((j) => j.split(":")[0]!.split("@")[0]));
+      for (const g of groups) {
+        const part = (g.participants ?? []).find((p: any) => mine.has(String(p.id ?? "").split(":")[0]!.split("@")[0]) || mine.has(String(p.phoneNumber ?? "").split(":")[0]!.split("@")[0]));
+        const admin = part?.admin === "admin" || part?.admin === "superadmin";
+        let code: string | null = null;
+        if (admin) { try { code = (await sock.groupInviteCode(g.id)) || null; } catch { code = null; } await new Promise((r) => setTimeout(r, 400)); }
+        links.list.push({ jid: g.id, nome: g.subject ?? "", code, admin }); links.done++;
+      }
+    } catch (e) { log("links de grupos:", e instanceof Error ? e.message : e); }
+    links.running = false; links.at = Date.now();
+  }
+
   async function retry() { try { await connect(); } catch (e) { state.erro = `Falha ao conectar: ${e instanceof Error ? e.message : e}`; log(state.erro); if (!stopped) setTimeout(() => void retry(), 8000); } }
 
   return {
@@ -97,6 +117,11 @@ export function startConnection(store: Store, state: BridgeState, authDir: strin
       try { rmSync(authDir, { recursive: true, force: true }); } catch { /* ok */ }
       state.phone = ""; state.name = ""; state.qr = null; state.phase = "desligado";
       setTimeout(() => void retry(), 1000);
+    },
+    groupLinks(refresh: boolean) {
+      if (!sock?.user) return { ok: false as const, erro: "O WhatsApp não está conectado na ponte." };
+      if (!links.running && (refresh || !links.at)) void runGroupLinks();
+      return { ok: true as const, pronto: !links.running && links.at > 0, total: links.total, feitos: links.done, grupos: links.list };
     },
     stop() { stopped = true; try { sock?.end?.(undefined); } catch { /* ok */ } },
   };

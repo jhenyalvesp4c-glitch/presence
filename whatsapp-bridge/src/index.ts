@@ -18,7 +18,7 @@ const mediaDir = join(dir, "media");
 store.mediaRoot = mediaDir;
 const state: BridgeState = { phase: "desligado", qr: null, phone: "", name: "", since: 0, paused: false };
 const conn = startConnection(store, state, join(dir, "auth"), mediaDir);
-const server = createApi(store, state, token, { logout: () => conn.logout(), pause: (on) => conn.pause(on), shutdown: () => { conn.stop(); store.close(); process.exit(0); } });
+const server = createApi(store, state, token, { logout: () => conn.logout(), pause: (on) => conn.pause(on), groupLinks: (refresh) => conn.groupLinks(refresh), shutdown: () => { conn.stop(); store.close(); process.exit(0); } });
 
 server.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE") {

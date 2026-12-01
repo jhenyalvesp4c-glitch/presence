@@ -63,3 +63,8 @@ Em Reuniões → Demandas do WhatsApp, depois de marcar o que é demanda, **"Org
 
 ### Reorganizar o que já foi organizado
 Chip **"Reorganizar o que já organizei"** na verificação: mostra de novo os pedidos já enviados (marcados "já organizado antes"). Ao organizar, a demanda existente ganha só o que falta (passos e seções do Material sem duplicar) e as observações antigas do WhatsApp com o texto inteiro viram uma linha curta, com o conteúdo movido para o Material ("REGISTRO ANTERIOR"): nada se perde. Use o período "Hoje" ou "7 dias" para voltar no tempo.
+
+### Abrir no aplicativo e preencher automático
+
+- O ícone usa `whatsapp://chat?code=CÓDIGO` (`whatsappAppUrl`), que abre o **aplicativo do WhatsApp instalado**, não o WhatsApp Web; o navegador pode perguntar uma vez se pode abrir o WhatsApp.
+- **Clientes → ⋯ → Ligar grupos do WhatsApp** (`ClientWhatsLinks.tsx`): pede à ponte `GET /grupos` (`connection.ts`: lista os grupos e lê o código de convite que já existe, só dos grupos onde você é administradora; roda aos poucos, 1 grupo a cada ~0,4 s) e casa o nome do grupo com o do cliente (`matchGroups`). Mostra a lista para você conferir antes de salvar; ambíguos e sem permissão ficam para cadastrar à mão. Exige a ponte atualizada e ligada no computador; **não foi testado com o WhatsApp real**.

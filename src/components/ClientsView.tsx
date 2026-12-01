@@ -40,7 +40,8 @@ import type { MeetingKind } from "@/lib/meetings";
 import { askClientsAI, groupTasksAI } from "@/lib/clients-ai.functions";
 import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type ClientsAnswer, type TaskGroup } from "@/lib/clients-ai";
 import { avisoWhen } from "@/lib/aviso-time";
-import { normWhatsappUrl } from "@/lib/whatsapp-link";
+import { ClientWhatsLinks } from "@/components/ClientWhatsLinks";
+import { normWhatsappUrl, whatsappAppUrl } from "@/lib/whatsapp-link";
 import { groupEtapas } from "@/lib/etapa-groups";
 import { useDictation } from "@/lib/use-dictation";
 import { FrontCard, FrontLines } from "@/components/FrontCard";
@@ -105,7 +106,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
-  const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false);
+  const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
@@ -233,6 +234,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
               <button aria-hidden tabIndex={-1} onClick={() => setAcoes(false)} className="fixed inset-0 z-30 cursor-default" />
               <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-popover p-1.5 shadow-xl">
                 <button onClick={() => { setAcoes(false); setImporting(true); }} data-testid="clientes-importar" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06]"><Link2 size={15} className="text-violet" /> Importar dos dossiês</button>
+                <button onClick={() => { setAcoes(false); setLigarWa(true); }} data-testid="ligar-grupos-abrir" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06]"><MessagesSquare size={15} className="text-emerald" /> Ligar grupos do WhatsApp</button>
                 <button onClick={() => { setAcoes(false); setPadrao(true); }} data-testid="tarefas-padrao-abrir" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06]"><ListChecks size={15} className="text-cyan" /> Tarefas padrão</button>
                 <button onClick={() => { setAcoes(false); aplicarRoteiro(); }} disabled={aplicando} data-testid="clientes-aplicar-roteiro" title="Aplica o roteiro de implantação padrão atual em todos os clientes (mantém o andamento dos passos que continuam)" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/[0.06] disabled:opacity-60">{aplicando ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={15} className="text-cyan" />} Aplicar roteiro padrão em todos</button>
               </div>
@@ -286,6 +288,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
             </div>)}
         </div>
 
+        {ligarWa && <ClientWhatsLinks clients={clients} onClose={() => setLigarWa(false)} />}
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} onClose={() => setPadrao(false)} />}
         <div className={`grid gap-4 ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
           <section className={vista === "cards" ? "" : "glass overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
@@ -912,6 +915,6 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
   const href = normWhatsappUrl(url ?? "");
   if (!href) return onAdd ? <button type="button" onClick={onAdd} data-testid="cliente-add-whatsapp" className="rounded-full border border-dashed border-emerald/50 px-2.5 py-0.5 text-[0.68rem] text-emerald transition hover:bg-emerald/10">+ Grupo do WhatsApp</button> : null;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={`Abrir o grupo de ${name} no WhatsApp`} aria-label={`Abrir o grupo de ${name} no WhatsApp`} data-testid="cliente-whatsapp-abrir"
+    <a href={whatsappAppUrl(href) || href} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={`Abrir o grupo de ${name} no WhatsApp`} aria-label={`Abrir o grupo de ${name} no WhatsApp`} data-testid="cliente-whatsapp-abrir"
       className="grid h-6 w-6 place-items-center rounded-full border border-emerald/50 bg-emerald/10 text-emerald transition hover:scale-110 hover:bg-emerald/20"><MessagesSquare size={12} /></a>);
 }
