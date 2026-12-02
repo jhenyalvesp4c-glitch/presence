@@ -64,10 +64,11 @@ describe("card do cliente", () => {
 describe("posição dos clientes na lista", () => {
   const T = (client_id: string, due_date: string | null, due_time: string | null = null, done = false) => ({ client_id, due_date, due_time, done });
   const hoje = "2026-12-02";
-  it("urgente = tarefa aberta vencida ou de hoje; a mais cedo manda", () => {
+  it("conta a tarefa aberta com data mais próxima, inclusive reunião marcada para amanhã; a mais cedo manda", () => {
     expect(urgentKey([T("a", "2026-12-02", "11:30"), T("a", "2026-12-02", "10:45")], "a", hoje)).toBe("2026-12-02T10:45");
     expect(urgentKey([T("a", "2026-12-01"), T("a", "2026-12-02", "09:00")], "a", hoje)).toBe("2026-12-01T23:59");
-    expect(urgentKey([T("a", "2026-12-03"), T("a", null), T("a", "2026-12-02", null, true)], "a", hoje)).toBeNull();
+    expect(urgentKey([T("a", "2026-12-03", "16:00"), T("a", null)], "a", hoje)).toBe("2026-12-03T16:00");
+    expect(urgentKey([T("a", null), T("a", "2026-12-02", null, true)], "a", hoje)).toBeNull();
   });
   it("10h45 vem antes de 11h30; sem urgência fica em ordem alfabética e não muda com a quantidade de pendentes", () => {
     const rows = [{ name: "Osasco", key: "2026-12-02T11:30" }, { name: "Rudge", key: "2026-12-02T10:45" }, { name: "Bia", key: null }, { name: "Ana", key: null }];

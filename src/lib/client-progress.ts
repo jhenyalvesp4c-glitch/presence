@@ -16,17 +16,17 @@ export function clientTaskStats(tasks: T[], clientId: string, todayIso: string):
 /** O cliente entra neste filtro de atenção? */
 export const matchesAttention = (s: TaskStats, a: Attention): boolean =>
   a === "todos" || (a === "atrasadas" ? s.overdue > 0 : a === "hoje" ? s.today > 0 : a === "pendentes" ? s.pending > 0 : a === "sem" ? s.total === 0 : s.total > 0 && s.pending === 0);
-/** Momento da tarefa aberta mais urgente do cliente que já venceu ou é de hoje ("AAAA-MM-DDTHH:MM"; sem hora vale o fim do dia); null se não há. */
-export function urgentKey(tasks: (T & { due_time?: string | null | undefined })[], clientId: string, todayIso: string): string | null {
+/** Momento da tarefa aberta com data mais próxima do cliente: vencida, de hoje ou futura, reuniões e treinamentos marcados incluídos ("AAAA-MM-DDTHH:MM"; sem hora vale o fim do dia); null se nenhuma tarefa aberta tem data. */
+export function urgentKey(tasks: (T & { due_time?: string | null | undefined })[], clientId: string, _todayIso?: string): string | null {
   let best: string | null = null;
   for (const t of tasks) {
-    if (t.client_id !== clientId || t.done || !t.due_date || t.due_date > todayIso) continue;
+    if (t.client_id !== clientId || t.done || !t.due_date) continue;
     const k = `${t.due_date}T${t.due_time ? t.due_time.slice(0, 5) : "23:59"}`;
     if (best === null || k < best) best = k;
   }
   return best;
 }
-/** Ordem da lista de clientes: no começo, quem tem tarefa vencida ou de hoje, da mais cedo para a mais tarde (10h45 antes de 11h30); depois todos os outros em ordem alfabética.
+/** Ordem da lista de clientes: no começo, quem tem tarefa, reunião ou treinamento com data (atrasadas primeiro, depois hoje, amanhã…), da mais cedo para a mais tarde (10h45 antes de 11h30); depois todos os outros em ordem alfabética.
  *  Criar ou concluir tarefa sem data, ou mudar a quantidade de pendentes, não muda a posição de ninguém. */
 export const byUrgentThenName = (a: { key: string | null; name: string }, b: { key: string | null; name: string }): number =>
   (a.key === null ? 1 : 0) - (b.key === null ? 1 : 0) || (a.key !== null && b.key !== null ? a.key.localeCompare(b.key) : 0) || a.name.localeCompare(b.name, "pt-BR");
