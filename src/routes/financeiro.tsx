@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CalendarRange, CreditCard, Gauge, Handshake, Layers, LayoutDashboard, MoreHorizontal, Plus, Receipt, Repeat, Sparkles, Target } from "lucide-react";
+import { ArrowLeft, CalendarRange, CreditCard, Gauge, Handshake, Layers, LayoutDashboard, MoreHorizontal, PiggyBank, Plus, Receipt, Repeat, Sparkles, Target } from "lucide-react";
 import { Briefing } from "@/components/finance/Briefing";
 import { AccountsView, type Sel } from "@/components/finance/Accounts";
 import { Dashboard } from "@/components/finance/Dashboard";
@@ -10,6 +10,7 @@ import { QuickAddModal } from "@/components/finance/QuickAdd";
 import { TransactionsView } from "@/components/finance/Transactions";
 import { SubscriptionsView } from "@/components/finance/Subscriptions";
 import { MonthsView } from "@/components/finance/Months";
+import { PotsView } from "@/components/finance/Pots";
 import { SettleView } from "@/components/finance/Settle";
 import { FinanceAssistant } from "@/components/finance/Assistant";
 import { ConfirmDelete, btn } from "@/components/finance/ui";
@@ -18,10 +19,10 @@ import { monthName, ymOf } from "@/lib/finance/calc";
 import type { Draft } from "@/lib/finance/parse";
 import { FinanceProvider, useFinance } from "@/lib/finance/store";
 
-const TABS = ["visao", "contas", "parcelas", "meses", "movimentacoes", "assinaturas", "acerto", "metas"] as const;
+const TABS = ["visao", "contas", "cofrinhos", "parcelas", "meses", "movimentacoes", "assinaturas", "acerto", "metas"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_META: Record<Tab, { label: string; icon: typeof Gauge }> = {
-  visao: { label: "Visão geral", icon: LayoutDashboard }, contas: { label: "Contas e cartões", icon: CreditCard }, parcelas: { label: "Parcelas", icon: Layers }, meses: { label: "Próximos meses", icon: CalendarRange },
+  visao: { label: "Visão geral", icon: LayoutDashboard }, contas: { label: "Contas e cartões", icon: CreditCard }, cofrinhos: { label: "Cofrinhos", icon: PiggyBank }, parcelas: { label: "Parcelas", icon: Layers }, meses: { label: "Próximos meses", icon: CalendarRange },
   movimentacoes: { label: "Movimentações", icon: Receipt }, assinaturas: { label: "Contas fixas e assinaturas", icon: Repeat }, acerto: { label: "Acerto de contas", icon: Handshake }, metas: { label: "Metas", icon: Target },
 };
 
@@ -102,6 +103,7 @@ function FinancePage() {
           <div key={tab + (item ?? "")} style={{ animation: "fin-rise .5s both" }}>
             {tab === "visao" && <Dashboard onOpenCard={(id) => go("contas", `card:${id}`)} onOpenAccount={(id) => go("contas", `acc:${id}`)} onAdd={() => open()} onTab={(t) => go(t as Tab)} onDraft={(d) => open(d)} />}
             {tab === "contas" && <AccountsView sel={sel} onSel={(s) => go("contas", s ? `${s.type}:${s.id}` : undefined)} />}
+            {tab === "cofrinhos" && <PotsView />}
             {tab === "parcelas" && <InstallmentsView />}
             {tab === "meses" && <MonthsView />}
             {tab === "movimentacoes" && <TransactionsView onAdd={() => open()} />}

@@ -134,3 +134,12 @@ Em Visão geral → "ver detalhes", tocar numa fatura abre as compras, parcelas 
 ### Sobra até o próximo salário
 
 Na Visão geral, o botão **"Sobra até: o fim do mês | o próximo salário (29/12)"** (padrão: próximo salário) escolhe até quando a sobra vale. Com "o próximo salário", a sobra desconta também as **assinaturas e contas fixas do mês seguinte que caem antes do dia do salário** (salário dia 30 → de 1/12 a 29/12; `nextCycle` em `calc.ts`; o dia do salário é o da maior receita fixa ativa). Não entram: parcelas, compras novas, o acerto de contas e o que cai no dia do salário ou depois (sai do salário seguinte). Assinaturas pausadas no mês seguinte ficam de fora. O detalhe da sobra ganha o grupo "Até o próximo salário".
+
+## Cofrinhos (aba "Cofrinhos")
+
+Dinheiro separado para o que vai sair ao longo dos meses (Nubank, Mercado Pago…). Tabelas `fin_pots` e `fin_pot_entries` (migração `20261211000100`, RLS só do dono, sem `anon`); lógica pura em `src/lib/finance/pots.ts` (testes em `src/test/pots.test.ts`), nuvem em `pots-data.ts`, tela em `components/finance/Pots.tsx`.
+- Cada cofrinho tem movimentos: **depósito** (entrou: de uma conta, rendimento ou valor que já estava guardado), **conta** (o que sai num mês; "reservado" até clicar em *Paguei*; pagar antes do mês aparece como antecipado) e **previsto** (ainda vai entrar, ex.: o que o marido vai transferir; *Recebi* vira depósito).
+- **Guardar dinheiro** escolhendo uma conta tira o valor do saldo dela (`balanceBase`); excluir a entrada devolve. Sem conta = "já estava separado" (não mexe no saldo).
+- Tipos: *quitar parcelas* (valor por mês até bater o total; o último mês leva os centavos), *conta do mês* e *livre*. Cada mês mostra Pago / Reservado / Falta dinheiro.
+- **Fatura**: cofrinho ligado a um cartão mostra, na fatura do mês (Contas e cartões → fatura), "reservado nos cofrinhos" e quanto fica do saldo, separado do que já foi pago. Ainda não entra nas contas de caixa, em Próximos meses nem na Visão geral.
+- "Começar com os meus cofrinhos" cria os cinco combinados (Pix no crédito, contas de casa, Kindle do marido, cílios, Kindle dela) com os valores informados; tudo editável.

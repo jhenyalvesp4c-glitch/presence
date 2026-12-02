@@ -39,3 +39,11 @@ describe("organizar tarefas pendentes por propósito", () => {
   });
   it("a chave muda quando entra tarefa nova", () => { expect(titlesKey(["a", "b"])).toBe(titlesKey(["b", "a"])); expect(titlesKey(["a", "b"])).not.toBe(titlesKey(["a", "b", "c"])); });
 });
+
+import { readFileSync } from "node:fs";
+describe("ata de entrevista", () => {
+  const src = readFileSync("src/lib/meetings.functions.ts", "utf8");
+  it("pede vaga, híbrido (quantos dias), salário e benefícios, perguntas e respostas e o que faltou saber", () => {
+    for (const t of ["QUANTOS dias", "Remuneração e benefícios", "Perguntas e respostas", "Faltou saber", "escopo da vaga"]) expect(src).toContain(t);
+  });
+});

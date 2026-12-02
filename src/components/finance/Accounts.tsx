@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Landmark, Pencil, Plus, Receipt, Trash2 } from "lucide-react";
+import { usePots } from "@/lib/finance/pots-data";
+import { reservedForInvoice } from "@/lib/finance/pots";
 import { sum, accountBalance, addMonths, brl, cardAvailable, closingDateOf, closingYmOf, dateBR, cashOut, invoiceFor, invAmount, linesIn, type CofView, type Invoice, invoiceLabel, invoiceMonthOf, isoOf, monthEntries, monthLabel, monthName, openInvoice, parseIso, total, upcomingInvoices, withDeclaredTotal, ymOf, expensesOf, incomeOf } from "@/lib/finance/calc";
 import { catOf } from "@/lib/finance/categories";
 import { useFinance } from "@/lib/finance/store";
@@ -202,6 +204,18 @@ function CardStats({ card }: { card: Card }) {
   );
 }
 
+/** Cofrinhos ligados a este cartão: o que já está separado para esta fatura (ainda não pago) e o que já foi pago, e quanto sobra para o saldo. */
+function PotsOnInvoice({ cardId, ym, total }: { cardId: string; ym: string; total: number }) {
+  const q = usePots(); if (!q.data) return null;
+  const r = reservedForInvoice(q.data.pots, q.data.byPot, cardId, ym);
+  if (r.reserved <= 0 && r.paid <= 0) return null;
+  return (
+    <div className="mb-3 rounded-2xl border border-emerald/25 bg-emerald/[0.05] p-3" data-testid="fin-fatura-cofrinhos">
+      <p className="text-sm">Fatura do banco <b className="tabular-nums">{brl(total)}</b>{r.reserved > 0 && <> · reservado nos cofrinhos <b className="tabular-nums text-emerald">{brl(r.reserved)}</b> · <b className="tabular-nums">{brl(Math.max(0, total - r.reserved - r.paid))}</b> do seu saldo</>}{r.paid > 0 && <> · já pago pelos cofrinhos <b className="tabular-nums text-emerald">{brl(r.paid)}</b></>}</p>
+      <p className="mt-1 text-[0.7rem] text-muted-foreground">{r.pots.map((x) => `${x.name}: ${x.reserved > 0 ? `${brl(x.reserved)} reservado` : ""}${x.reserved > 0 && x.paid > 0 ? " · " : ""}${x.paid > 0 ? `${brl(x.paid)} pago` : ""}`).join(" · ")}. Reservado ainda não saiu do cofrinho: só conta como pago quando você marca “Paguei”.</p>
+    </div>);
+}
+
 /** Faturas mês a mês: navegue pelos meses, veja o que entra em cada uma e informe o total que o banco mostra. */
 function InvoiceView({ card }: { card: Card }) {
   const f = useFinance(), { state, today } = f, open = invoiceMonthOf(card, isoOf(today)), [ym, setYm] = useState(open), [detail, setDetail] = useState(false), [onlyMine, setOnlyMine] = useState(() => { try { return localStorage.getItem("fin.fatura.minha") === "1"; } catch { return false; } });
@@ -243,6 +257,7 @@ function InvoiceView({ card }: { card: Card }) {
             <p className="mt-1.5 text-[0.7rem] text-muted-foreground">Você paga o valor do banco; a parte dos outros entra como receita a receber.</p>
           </div>
         )}
+        <PotsOnInvoice cardId={card.id} ym={inv.ym} total={inv.total} />
         {hasFund && (
           <div className="mb-3 rounded-2xl border border-cyan/25 bg-cyan/[0.05] p-3" data-testid="fin-fatura-cofrinho">
             <div className="flex flex-wrap items-center justify-between gap-2">
