@@ -152,3 +152,7 @@ Cada cliente tem o campo **Grupo do WhatsApp (link de convite)** (`clients.whats
 ## Entregar até (limite)
 
 Tarefas e frentes ganham o campo **até** ao lado da hora (e **Entregar até** na edição): a hora combinada continua em `due_time`; o limite fica em `end_time`. Com limite, o prazo que vale é ele: o card mostra "faltam 1 h" (`frontTone`/`limitChip` em `src/lib/fronts.ts`), fica âmbar quando falta menos de 6 h ou já passou da hora combinada, e vermelho "passou do limite há X" depois. Exige a data da tarefa.
+
+## Posição dos clientes na lista
+
+A ordem não depende mais da quantidade de pendentes: só quem tem tarefa **atrasada** (data vencida) ou **para hoje** sobe para o começo (atrasadas primeiro, depois hoje); todos os outros ficam em ordem alfabética, sem se mover quando você cria ou conclui tarefas (`attentionRank` em `src/lib/client-progress.ts`). O filtro "Pendentes" continua mostrando só quem tem pendência.

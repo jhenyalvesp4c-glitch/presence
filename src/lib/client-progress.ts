@@ -16,8 +16,10 @@ export function clientTaskStats(tasks: T[], clientId: string, todayIso: string):
 /** O cliente entra neste filtro de atenção? */
 export const matchesAttention = (s: TaskStats, a: Attention): boolean =>
   a === "todos" || (a === "atrasadas" ? s.overdue > 0 : a === "hoje" ? s.today > 0 : a === "pendentes" ? s.pending > 0 : a === "sem" ? s.total === 0 : s.total > 0 && s.pending === 0);
-/** Quem precisa mais de você vem primeiro: mais atrasadas, depois vencendo hoje, depois mais pendentes. */
-export const byAttention = (a: TaskStats, b: TaskStats): number => b.overdue - a.overdue || b.today - a.today || b.pending - a.pending;
+/** Só quem tem tarefa com data vencida ou para hoje sobe para o começo (atrasadas, depois hoje). Os demais empatam e ficam onde estão:
+ *  criar ou concluir tarefa sem data não muda a posição de ninguém (a contagem de pendentes não entra na ordem). */
+export const attentionRank = (s: TaskStats): number => (s.overdue > 0 ? 0 : s.today > 0 ? 1 : 2);
+export const byAttention = (a: TaskStats, b: TaskStats): number => attentionRank(a) - attentionRank(b);
 
 export type Step = { id: string; title: string; done: boolean; due?: string | null | undefined };
 export type ClientSteps = { steps: Step[]; total: number; done: number; /** posição (1…n) da etapa atual; 0 se não há etapas ou tudo foi feito. */ current: number; next: Step | null; missing: Step[] };

@@ -61,3 +61,12 @@ describe("card do cliente", () => {
   });
   it("resume as pessoas", () => { expect(peopleLabel(["A", "B"])).toBe("A, B"); expect(peopleLabel(["A", "B", "C", "D"])).toBe("A, B +2"); });
 });
+
+describe("posição dos clientes na lista", () => {
+  const st = (o: Partial<ReturnType<typeof clientTaskStats>>) => ({ total: 5, done: 0, pending: 5, overdue: 0, today: 0, pct: 0, ...o });
+  it("criar ou concluir tarefa sem data não muda a posição; só atrasada/hoje sobe", () => {
+    const names = ["Ana", "Bia", "Caio", "Dani"], by = (m: Record<string, ReturnType<typeof st>>) => [...names].sort((x, y) => byAttention(m[x]!, m[y]!) || x.localeCompare(y, "pt-BR"));
+    expect(by({ Ana: st({ pending: 1 }), Bia: st({ pending: 9 }), Caio: st({ pending: 3 }), Dani: st({ pending: 0 }) })).toEqual(["Ana", "Bia", "Caio", "Dani"]);
+    expect(by({ Ana: st({}), Bia: st({}), Caio: st({ today: 1 }), Dani: st({ overdue: 2 }) })).toEqual(["Dani", "Caio", "Ana", "Bia"]);
+  });
+});
