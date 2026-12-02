@@ -23,6 +23,7 @@ import {
 import { importAppointments, unlinkDossierAppointments, useDeleteCalendarItem, useSaveAppointment } from "@/lib/data/appointments";
 import { addDemandAsTask, useCategories, useDemandTasks, useTasks, useToggleTask } from "@/lib/data/tasks";
 import { useQueryClient } from "@tanstack/react-query";
+import { useProfilePhoto, useProfilePhotoActions } from "@/lib/data/profile-photo";
 import { FinBackdrop, Tilt } from "@/components/finance/fx";
 import { applyMerges, findMergeGroups, mergeGroup, type MergeGroup } from "@/lib/demand-merge";
 import type { CheckItem } from "@/lib/demands";
@@ -879,14 +880,20 @@ function BgFx() {
 }
 
 function HexLogo() {
+  const q = useProfilePhoto(), { save, remove } = useProfilePhotoActions(), photo = q.data ?? null;
+  const pick = (f: File | undefined) => { if (f) save.mutate(f, { onSuccess: () => toast.success("Foto atualizada"), onError: (e) => toast.error((e as Error).message) }); };
   return (
-    <div className="relative grid h-20 w-20 place-items-center">
+    <div className="group/foto relative grid h-20 w-20 place-items-center" data-testid="foto-perfil">
       <Hexagon size={84} strokeWidth={0.8} className="absolute text-cyan/50 animate-[spin_24s_linear_infinite]" />
       <Hexagon size={70} strokeWidth={0.6} className="absolute text-violet/50 animate-[spin_18s_linear_infinite_reverse]" />
       <span aria-hidden className="absolute h-14 w-14 rounded-2xl border border-cyan/40" style={{ animation: "demand-ping 2.6s ease-out infinite" }} />
-      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-[0_0_40px_-4px_var(--cyan)] animate-float">
-        <Layers size={20} />
-      </div>
+      <label className="relative grid h-14 w-14 cursor-pointer place-items-center overflow-hidden rounded-2xl bg-gradient-brand text-primary-foreground shadow-[0_0_40px_-4px_var(--cyan)] transition hover:scale-105" title={photo ? "Trocar minha foto" : "Colocar minha foto"} aria-label={photo ? "Trocar minha foto" : "Colocar minha foto"}>
+        {photo ? <img src={photo} alt="Minha foto" className="h-full w-full object-cover" /> : <span className="animate-float"><Layers size={20} /></span>}
+        {save.isPending && <span className="absolute inset-0 grid place-items-center bg-black/55 text-[0.6rem] font-medium text-white">Enviando…</span>}
+        <input type="file" accept="image/*" className="sr-only" data-testid="foto-perfil-arquivo" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {!photo && <span className="pointer-events-none absolute -bottom-3 whitespace-nowrap text-[0.58rem] text-muted-foreground opacity-0 transition group-hover/foto:opacity-100">Colocar minha foto</span>}
+      {photo && <button type="button" onClick={() => { if (window.confirm("Tirar a sua foto daqui?")) remove.mutate(undefined, { onSuccess: () => toast.success("Foto removida"), onError: (e) => toast.error((e as Error).message) }); }} aria-label="Remover minha foto" title="Remover minha foto" className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-white/20 bg-background/90 text-muted-foreground opacity-0 transition hover:text-destructive group-hover/foto:opacity-100"><X size={11} /></button>}
     </div>
   );
 }

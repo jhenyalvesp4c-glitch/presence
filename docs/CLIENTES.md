@@ -156,3 +156,7 @@ Tarefas e frentes ganham o campo **até** ao lado da hora (e **Entregar até** n
 ## Posição dos clientes na lista
 
 No começo ficam os clientes com tarefa, reunião ou treinamento **com data** (vencida, de hoje, de amanhã ou futura), da mais cedo para a mais tarde (atrasadas primeiro; 10h45 antes de 11h30; sem hora vale o fim do dia); depois vêm todos os outros em **ordem alfabética fixa** (`urgentKey` e `byUrgentThenName` em `src/lib/client-progress.ts`). Criar ou concluir tarefa sem data, ou mudar a quantidade de pendentes, não move ninguém. Quem já apareceu num filtro (ex.: Pendentes) continua aparecendo, mesmo depois de concluir a última tarefa, até recarregar a página ou trocar o filtro.
+
+## Foto de perfil nas Demandas
+
+No topo das Demandas, o ícone do hexágono é clicável: **Colocar minha foto** abre o seletor de imagem (`src/lib/data/profile-photo.ts`). A foto é recortada em quadrado e reduzida a 512 px (JPEG) no navegador e guardada no Storage privado em `<id da conta>/perfil/foto.jpg`; a mesma foto vale em todos os aparelhos. Passe o mouse sobre ela para trocar ou remover (✕). Só aparece no computador (o topo some no celular).
