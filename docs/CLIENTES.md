@@ -160,3 +160,7 @@ No começo ficam os clientes com tarefa, reunião ou treinamento **com data** (v
 ## Foto de perfil nas Demandas
 
 No topo das Demandas, o ícone do hexágono é clicável: **Colocar minha foto** abre o seletor de imagem (`src/lib/data/profile-photo.ts`). A foto é recortada em quadrado e reduzida a 512 px (JPEG) no navegador e guardada no Storage privado em `<id da conta>/perfil/foto.jpg`; a mesma foto vale em todos os aparelhos. Passe o mouse sobre ela para trocar ou remover (✕). Só aparece no computador (o topo some no celular).
+
+## Foto do cliente
+
+Cada cliente pode ter uma foto no lugar das iniciais ("MD" etc.) no card e na ficha: na **ficha**, clique no ícone grande do topo para colocar ou trocar (o ✕, ao passar o mouse, tira). A imagem é recortada em quadrado (384 px, JPEG) e guardada no Storage privado em `<conta>/clientes/<id>/foto.jpg` (`src/lib/data/client-photos.ts`); os endereços temporários de todos os clientes vêm numa só chamada.

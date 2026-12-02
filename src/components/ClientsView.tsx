@@ -41,6 +41,7 @@ import { askClientsAI, groupTasksAI } from "@/lib/clients-ai.functions";
 import { buildClientsSnapshot, groupPending, normalizeGroups, titlesKey, type ClientsAnswer, type TaskGroup } from "@/lib/clients-ai";
 import { avisoWhen } from "@/lib/aviso-time";
 import { createPortal } from "react-dom";
+import { useClientPhotoActions, useClientPhotos } from "@/lib/data/client-photos";
 import { ClientWhatsLinks } from "@/components/ClientWhatsLinks";
 import { normWhatsappUrl, whatsappAppUrl } from "@/lib/whatsapp-link";
 import { groupEtapas } from "@/lib/etapa-groups";
@@ -108,6 +109,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
   const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
+  const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
@@ -314,7 +316,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                     <Tilt max={9}>
                       <div role="button" tabIndex={0} onClick={() => { setSelId(c.id); setTab("tar"); }} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelId(c.id); setTab("tar"); } }} data-testid={`cliente-${c.id}`} className={`ex-card block w-full cursor-pointer p-4 text-left ${selId === c.id ? "ring-1 ring-cyan/60" : ""}`} style={{ "--rail": cssColor(tone) } as CSSProperties}>
                         <div className="flex items-start gap-3">
-                          <span className="icon-tile h-11 w-11 shrink-0 !rounded-2xl text-sm font-bold shadow-[0_0_20px_-6px_var(--glow)]" style={tint(tone)}>{ini(c.name)}</span>
+                          <span className="icon-tile h-11 w-11 shrink-0 overflow-hidden !rounded-2xl text-sm font-bold shadow-[0_0_20px_-6px_var(--glow)]" style={tint(tone)}>{photos[c.id] ? <img src={photos[c.id]} alt="" className="h-full w-full object-cover" /> : ini(c.name)}</span>
                           <div className="min-w-0 flex-1"><p className="truncate font-display text-base font-semibold">{c.name}</p><p className="truncate text-xs text-muted-foreground">{c.contactName || "sem contato"}{c.segment && ` · ${c.segment}`}</p><div className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} />{dossierName(c.dossierId) && <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />{dossierName(c.dossierId)}</span>}</div></div>
                           <span title={taskProg(c.id).total ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={taskProg(c.id).pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{taskProg(c.id).total ? `${taskProg(c.id).pct}%` : "—"}</span></Ring></span>
                         </div>
@@ -378,7 +380,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
           {sel && (
             <div className="max-xl:fixed max-xl:inset-0 max-xl:z-[60] max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:bg-background/85 max-xl:px-3 max-xl:pb-24 max-xl:backdrop-blur-md xl:contents" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
-              <Ficha key={sel.id} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} onClose={() => setSelId(null)} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
+              <Ficha key={sel.id} photo={photos[sel.id]} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} onClose={() => setSelId(null)} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
             onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />
             </div>)}
         </div>
@@ -431,7 +433,7 @@ function Radar({ clients, onPick }: { clients: Client[]; onPick: (id: string) =>
 }
 
 type Acts = ReturnType<typeof useClientActions>;
-function Ficha({ client: c, links, projectId: _pid, tab, setTab, onClose, onEdit, onDelete, dossierName, acts, extras, err }: { links: import("@/lib/data/clients").ClientLinks | undefined; projectId: string; client: Client; tab: Tab; setTab: (t: Tab) => void; onClose: () => void; onEdit: () => void; onDelete: () => void; dossierName: string | undefined; acts: Acts; extras: ReturnType<typeof useClientExtras>["data"]; err: (e: unknown) => void }) {
+function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose, onEdit, onDelete, dossierName, acts, extras, err }: { photo?: string | undefined; links: import("@/lib/data/clients").ClientLinks | undefined; projectId: string; client: Client; tab: Tab; setTab: (t: Tab) => void; onClose: () => void; onEdit: () => void; onDelete: () => void; dossierName: string | undefined; acts: Acts; extras: ReturnType<typeof useClientExtras>["data"]; err: (e: unknown) => void }) {
   const docs = (extras?.docs ?? []).filter((d) => d.clientId === c.id), log = (extras?.log ?? []).filter((l) => l.clientId === c.id), access = (extras?.access ?? []).filter((a) => a.clientId === c.id);
   const ownMeets = (extras?.meetings ?? []).filter((m) => m.clientId === c.id);
   const meets = [...ownMeets, ...(links?.meetings ?? []).filter((m) => !ownMeets.some((x) => x.id === m.id)).map((m) => ({ id: m.id, clientId: c.id, title: m.title, happenedOn: m.happenedOn, summary: m.summary || "do polo" }))];
@@ -451,7 +453,7 @@ function Ficha({ client: c, links, projectId: _pid, tab, setTab, onClose, onEdit
   return (
     <aside className="glass scroll-thin space-y-4 rounded-3xl p-5 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain" data-testid="cliente-ficha">
       <div className="flex items-start gap-4">
-        <span className="icon-tile h-16 w-16 shrink-0 !rounded-3xl shadow-[0_0_34px_-4px_var(--glow)]" style={tint(tone)}><Building2 size={26} /></span>
+        <ClientPhoto id={c.id} name={c.name} url={photo} tone={tint(tone)} />
         <div className="min-w-0 flex-1"><h3 className="break-words font-display text-xl font-semibold leading-tight">{c.name}</h3><div className="mt-2 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} onAdd={onEdit} />{dossierName ? <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />Dossiê {dossierName}</span> : <button onClick={onEdit} data-testid="cliente-vincular-dossie" className="rounded-full border border-dashed border-violet/50 px-2.5 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10">+ Vincular a um dossiê</button>}</div></div>
         <div className="flex shrink-0 gap-1.5">
           <button onClick={onEdit} aria-label="Editar cliente" data-testid="cliente-editar" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:border-cyan/40 hover:text-foreground"><Pencil size={14} /></button>
@@ -966,4 +968,21 @@ function WhatsLink({ url, name, onAdd }: { url?: string | null | undefined; name
           </div>
         </div>, document.body)}
     </>);
+}
+
+
+/** Foto do cliente na ficha: clique para colocar ou trocar; o ✕ (ao passar o mouse) tira. Sem foto, o ícone de sempre. */
+function ClientPhoto({ id, name, url, tone }: { id: string; name: string; url?: string | undefined; tone: CSSProperties }) {
+  const { save, remove } = useClientPhotoActions();
+  const pick = (f: File | undefined) => { if (f) save.mutate({ id, file: f }, { onSuccess: () => toast.success("Foto atualizada"), onError: (e) => toast.error((e as Error).message) }); };
+  return (
+    <div className="group/foto relative shrink-0" data-testid="cliente-foto">
+      <label className="icon-tile relative grid h-16 w-16 cursor-pointer place-items-center overflow-hidden !rounded-3xl shadow-[0_0_34px_-4px_var(--glow)] transition hover:scale-105" style={tone} title={url ? `Trocar a foto de ${name}` : `Colocar uma foto em ${name}`} aria-label={url ? `Trocar a foto de ${name}` : `Colocar uma foto em ${name}`}>
+        {url ? <img src={url} alt={`Foto de ${name}`} className="h-full w-full object-cover" /> : <Building2 size={26} />}
+        {save.isPending && <span className="absolute inset-0 grid place-items-center bg-black/55 text-[0.6rem] font-medium text-white">Enviando…</span>}
+        <input type="file" accept="image/*" className="sr-only" data-testid="cliente-foto-arquivo" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {url && <button type="button" onClick={() => { if (window.confirm(`Tirar a foto de ${name}?`)) remove.mutate(id, { onSuccess: () => toast.success("Foto removida"), onError: (e) => toast.error((e as Error).message) }); }} aria-label="Remover a foto" title="Remover a foto" className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-white/20 bg-background/90 text-muted-foreground opacity-0 transition hover:text-destructive group-hover/foto:opacity-100"><X size={11} /></button>}
+    </div>
+  );
 }
