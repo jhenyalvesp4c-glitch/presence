@@ -21,7 +21,7 @@ import { createTaskRow, ensureClientCategory, nextClientOrder, saveClientOrder, 
 import { TaskEditDialog } from "@/components/TaskEditDialog";
 import { ApplyDefaultDialog, DefaultTasksDialog } from "@/components/DefaultTasksDialog";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
-import { byAttention, clientSteps, clientTaskProgress, clientTaskStats, matchesAttention, moveItem, nextDated, orderClientTasks, peopleLabel, type Attention } from "@/lib/client-progress";
+import { byUrgentThenName, urgentKey, clientSteps, clientTaskProgress, clientTaskStats, matchesAttention, moveItem, nextDated, orderClientTasks, peopleLabel, type Attention } from "@/lib/client-progress";
 import { RemindPicker } from "@/components/RemindPicker";
 import { TaskFilePicker, TaskThumbs, useTaskFiles } from "@/components/TaskFiles";
 import { beforeWords } from "@/lib/reminders";
@@ -112,7 +112,20 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
   const atencaoCount = (a: Attention) => baseList(filtro).filter((c) => matchesAttention(stats.get(c.id)!, a)).length;
-  const shown = useMemo(() => { const n = norm(q.trim()); const only = idsFilter ? new Set(idsFilter.ids) : null; const list = clients.filter((c) => (only ? only.has(c.id) : matchesAttention(stats.get(c.id)!, atencao)) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n))); return atencao === "todos" || only ? list : [...list].sort((a, b) => byAttention(stats.get(a.id)!, stats.get(b.id)!) || a.name.localeCompare(b.name, "pt-BR")); }, [clients, filtro, q, docs, atencao, stats, idsFilter]);
+  // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
+  const latch = useRef<{ f: string; ids: Set<string> }>({ f: "", ids: new Set() });
+  const shown = useMemo(() => {
+    const n = norm(q.trim()); const only = idsFilter ? new Set(idsFilter.ids) : null;
+    if (latch.current.f !== atencao) latch.current = { f: atencao, ids: new Set() };
+    const keep = latch.current.ids;
+    const list = clients.filter((c) => {
+      const hit = only ? only.has(c.id) : matchesAttention(stats.get(c.id)!, atencao);
+      if (hit && !only) keep.add(c.id);
+      return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
+    });
+    const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
+    return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
+  }, [clients, filtro, q, docs, atencao, stats, idsFilter, allTasks, hoje]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };

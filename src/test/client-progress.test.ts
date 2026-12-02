@@ -10,7 +10,7 @@ describe("Porcentagem do cliente pelas tarefas", () => {
   it("sem tarefas não há porcentagem", () => { expect(clientTaskProgress(tasks, "c")).toEqual({ total: 0, done: 0, pct: 0 }); });
 });
 
-import { byAttention, clientSteps, clientTaskStats, matchesAttention } from "@/lib/client-progress";
+import { byUrgentThenName, urgentKey, clientSteps, clientTaskStats, matchesAttention } from "@/lib/client-progress";
 
 describe("Etapa atual de cada cliente e filtro de atenção", () => {
   const t = (id: string, title: string, created: string, done: boolean, due?: string) => ({ id, title, client_id: "a", done, due_date: due ?? null, created_at: created });
@@ -31,7 +31,6 @@ describe("Etapa atual de cada cliente e filtro de atenção", () => {
     expect(matchesAttention(a, "atrasadas")).toBe(true); expect(matchesAttention(b, "atrasadas")).toBe(false);
     expect(matchesAttention(z, "sem")).toBe(true); expect(matchesAttention(a, "pendentes")).toBe(true);
     expect(matchesAttention(clientTaskStats(tasks.map((x) => ({ ...x, done: true })), "a", "2026-11-26"), "emdia")).toBe(true);
-    expect([b, a, z].sort(byAttention)).toEqual([a, b, z]);
   });
 });
 
@@ -63,10 +62,15 @@ describe("card do cliente", () => {
 });
 
 describe("posição dos clientes na lista", () => {
-  const st = (o: Partial<ReturnType<typeof clientTaskStats>>) => ({ total: 5, done: 0, pending: 5, overdue: 0, today: 0, pct: 0, ...o });
-  it("criar ou concluir tarefa sem data não muda a posição; só atrasada/hoje sobe", () => {
-    const names = ["Ana", "Bia", "Caio", "Dani"], by = (m: Record<string, ReturnType<typeof st>>) => [...names].sort((x, y) => byAttention(m[x]!, m[y]!) || x.localeCompare(y, "pt-BR"));
-    expect(by({ Ana: st({ pending: 1 }), Bia: st({ pending: 9 }), Caio: st({ pending: 3 }), Dani: st({ pending: 0 }) })).toEqual(["Ana", "Bia", "Caio", "Dani"]);
-    expect(by({ Ana: st({}), Bia: st({}), Caio: st({ today: 1 }), Dani: st({ overdue: 2 }) })).toEqual(["Dani", "Caio", "Ana", "Bia"]);
+  const T = (client_id: string, due_date: string | null, due_time: string | null = null, done = false) => ({ client_id, due_date, due_time, done });
+  const hoje = "2026-12-02";
+  it("urgente = tarefa aberta vencida ou de hoje; a mais cedo manda", () => {
+    expect(urgentKey([T("a", "2026-12-02", "11:30"), T("a", "2026-12-02", "10:45")], "a", hoje)).toBe("2026-12-02T10:45");
+    expect(urgentKey([T("a", "2026-12-01"), T("a", "2026-12-02", "09:00")], "a", hoje)).toBe("2026-12-01T23:59");
+    expect(urgentKey([T("a", "2026-12-03"), T("a", null), T("a", "2026-12-02", null, true)], "a", hoje)).toBeNull();
+  });
+  it("10h45 vem antes de 11h30; sem urgência fica em ordem alfabética e não muda com a quantidade de pendentes", () => {
+    const rows = [{ name: "Osasco", key: "2026-12-02T11:30" }, { name: "Rudge", key: "2026-12-02T10:45" }, { name: "Bia", key: null }, { name: "Ana", key: null }];
+    expect([...rows].sort(byUrgentThenName).map((r) => r.name)).toEqual(["Rudge", "Osasco", "Ana", "Bia"]);
   });
 });

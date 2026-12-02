@@ -155,4 +155,4 @@ Tarefas e frentes ganham o campo **até** ao lado da hora (e **Entregar até** n
 
 ## Posição dos clientes na lista
 
-A ordem não depende mais da quantidade de pendentes: só quem tem tarefa **atrasada** (data vencida) ou **para hoje** sobe para o começo (atrasadas primeiro, depois hoje); todos os outros ficam em ordem alfabética, sem se mover quando você cria ou conclui tarefas (`attentionRank` em `src/lib/client-progress.ts`). O filtro "Pendentes" continua mostrando só quem tem pendência.
+No começo ficam os clientes com tarefa **vencida ou de hoje**, da mais cedo para a mais tarde (10h45 antes de 11h30; sem hora vale o fim do dia); depois vêm todos os outros em **ordem alfabética fixa** (`urgentKey` e `byUrgentThenName` em `src/lib/client-progress.ts`). Criar ou concluir tarefa sem data, ou mudar a quantidade de pendentes, não move ninguém. Quem já apareceu num filtro (ex.: Pendentes) continua aparecendo, mesmo depois de concluir a última tarefa, até recarregar a página ou trocar o filtro.
