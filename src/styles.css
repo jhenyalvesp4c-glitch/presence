@@ -635,6 +635,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 .ai-shimmer { background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--cyan) 30%, transparent), transparent); background-size: 200% 100%; animation: ai-shimmer 1.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ai-border::before, .ai-shimmer { animation: none; } }
+/* abas de projeto: no celular são pílulas, sem a borda de luz girando */
+@media (max-width: 767px) { .tile-nav.ai-border::before { display: none; } }
 
 /* Área de toque ampliada (ver TouchTargets.tsx): invisível, só em aparelhos de toque. */
 @media (pointer: coarse) {

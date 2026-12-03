@@ -164,3 +164,7 @@ No topo das Demandas, o ícone do hexágono é clicável: **Colocar minha foto**
 ## Foto do cliente
 
 Cada cliente pode ter uma foto no lugar das iniciais ("MD" etc.) no card e na ficha: na **ficha**, clique no ícone grande do topo para colocar ou trocar (o ✕, ao passar o mouse, tira). A imagem é recortada em quadrado (384 px, JPEG) e guardada no Storage privado em `<conta>/clientes/<id>/foto.jpg` (`src/lib/data/client-photos.ts`); os endereços temporários de todos os clientes vêm numa só chamada.
+
+## Abas do projeto (Demandas)
+
+As seis abas (Clientes, Calendário, Dossiês, Documentação, Reuniões, Demandas antigas) são cartões de vidro (`ex-card ex-glass card-sheen`) com a cor de cada uma: ícone-marca-d'água grande no canto, brilho no canto que acende ao passar o mouse, número grande na cor da aba (conta de 0 até o valor), entrada em cascata (`fin-rise`) e, na aba ativa, a borda de luz girando (`ai-border`) com pulso no ícone. No celular continuam sendo pílulas roláveis, sem a borda girando.

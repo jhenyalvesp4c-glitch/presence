@@ -419,19 +419,28 @@ function Demandas() {
 
         {/* abas de tipo */}
         <nav className="mt-4 animate-rise max-md:order-first max-md:-mb-2 max-md:-mt-5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:gap-2 max-md:overflow-x-auto max-md:px-4 max-md:py-6 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:grid md:grid-cols-3 md:gap-3" style={{ animationDelay: ".05s" }} data-testid="abas-demandas">
-          {tabs.map((t) => {
+          {tabs.map((t, idx) => {
             const on = tab === t.k;
             return (
-              <button key={t.k} onClick={(e) => { setTab(t.k); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} style={tint(t.color)}
-                className={`accent-card card-sheen group flex items-center gap-3 !rounded-2xl p-3 text-left max-md:shrink-0 max-md:snap-center max-md:gap-2 max-md:!rounded-full max-md:!py-2 max-md:!pl-2 max-md:!pr-3 ${on ? "!border-[color-mix(in_oklab,var(--glow)_70%,transparent)] shadow-[0_0_40px_-12px_var(--glow)]" : "opacity-80 hover:opacity-100"}`}>
-                <span className={`icon-tile h-10 w-10 shrink-0 !rounded-full transition max-md:!h-8 max-md:!w-8 group-hover:rotate-12 ${on ? "shadow-[0_0_20px_-4px_var(--glow)]" : ""}`}><t.icon size={18} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold max-md:whitespace-nowrap">{t.label}</span>
-                  <span className="block truncate text-[0.65rem] text-muted-foreground max-md:hidden">{t.sub}</span>
-                </span>
-                <CountTag n={t.n} />
-                {on && <span className="absolute inset-x-6 bottom-0 h-px bg-[var(--glow)] shadow-[0_0_12px_var(--glow)]" />}
-              </button>
+              <div key={t.k} className={`tile-nav group/tile relative max-md:shrink-0 max-md:snap-center ${on ? "ai-border !rounded-2xl" : ""}`} style={{ ...tint(t.color), animation: `fin-rise .55s ${0.05 + idx * 0.06}s both` }}>
+                <button onClick={(e) => { setTab(t.k); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} aria-pressed={on} data-testid={`aba-${t.k}`} style={{ "--rail": "var(--glow)" } as CSSProperties}
+                  className={`ex-card ex-glass card-sheen group relative flex w-full items-center gap-3 overflow-hidden !rounded-2xl p-3.5 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_44px_-22px_var(--glow)] active:scale-[0.985] max-md:gap-2 max-md:!rounded-full max-md:!py-2 max-md:!pl-2 max-md:!pr-3 md:p-4 ${on ? "shadow-[0_0_46px_-14px_var(--glow)]" : "opacity-85 hover:opacity-100"}`}>
+                  <t.icon aria-hidden size={92} strokeWidth={1} className="pointer-events-none absolute -bottom-5 -right-4 text-[var(--glow)] opacity-[0.06] transition duration-500 group-hover:rotate-6 group-hover:scale-110 group-hover:opacity-[0.15] max-md:hidden" />
+                  <span aria-hidden className="pointer-events-none absolute -left-8 -top-10 h-24 w-24 rounded-full bg-[var(--glow)] opacity-[0.12] blur-2xl transition duration-500 group-hover:opacity-[0.3] max-md:hidden" />
+                  <span className="relative grid shrink-0 place-items-center">
+                    {on && <span aria-hidden className="absolute h-14 w-14 rounded-full border border-[var(--glow)]/60 max-md:hidden" style={{ animation: "demand-ping 2.6s ease-out infinite" }} />}
+                    <span className={`icon-tile h-11 w-11 shrink-0 !rounded-full transition duration-300 max-md:!h-8 max-md:!w-8 group-hover:rotate-12 group-hover:scale-110 ${on ? "shadow-[0_0_24px_-2px_var(--glow)]" : ""}`}><t.icon size={19} /></span>
+                  </span>
+                  <span className="relative min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold max-md:whitespace-nowrap">{t.label}</span>
+                    <span className="mono-caps block truncate !text-[0.58rem] !tracking-[0.14em] max-md:hidden">{t.sub}</span>
+                  </span>
+                  <span className="relative text-right max-md:text-left">
+                    <span className="block font-display text-2xl font-semibold leading-none tabular-nums max-md:text-sm" style={{ color: "var(--glow)", textShadow: on ? "0 0 18px var(--glow)" : undefined }}><CountNum n={t.n} /></span>
+                  </span>
+                  <span aria-hidden className={`absolute inset-x-5 bottom-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent transition-opacity duration-300 ${on ? "opacity-100" : "opacity-0 group-hover:opacity-60"}`} />
+                </button>
+              </div>
             );
           })}
         </nav>
@@ -859,6 +868,7 @@ function Kpi({ v, l, c, p, i }: { v: number; l: string; c: string; p: number; i:
     </div></Tilt>
   );
 }
+function CountNum({ n }: { n: number }) { return <>{Math.round(useCountUp(n, 700))}</>; }
 function CountTag({ n }: { n: number }) { return <span className="tag !text-[0.65rem] !tracking-normal tabular-nums">{Math.round(useCountUp(n, 700))}</span>; }
 
 function BgFx() {
