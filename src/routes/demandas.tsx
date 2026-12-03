@@ -200,7 +200,13 @@ function Demandas() {
     if (!window.confirm(`Excluir ${a.kind === "compromisso" ? "o compromisso" : "a tarefa"} "${a.title}"?`)) return;
     delTask.mutate(a.id, { onError: (e) => toast.error(`Não consegui excluir: ${e.message}`) });
   };
-  const toggleAppt = (a: CalItem) => toggleTask.mutate({ id: a.id, done: !a.done }, { onError: (e) => toast.error(e.message) });
+  // Concluir/reabrir no calendário vale para a tarefa em todo o sistema (Tarefas, Clientes, Meu dia). Se a mesma reunião existir duas vezes
+  // (ex.: uma tarefa com data e um compromisso agendado no mesmo dia e horário, no mesmo dossiê), as duas ficam em sincronia.
+  const toggleAppt = (a: CalItem) => {
+    const done = !a.done, twins = a.time ? appts.filter((x) => x.id !== a.id && x.date === a.date && x.time === a.time && (x.dossierId ?? "") === (a.dossierId ?? "") && x.done !== done) : [];
+    for (const t of [a, ...twins]) toggleTask.mutate({ id: t.id, done }, { onError: (e) => toast.error(e.message) });
+    toast.success(done ? "Concluído" : "Reaberto", { description: twins.length ? `Também ${done ? "concluí" : "reabri"} "${twins.map((t) => t.title).join('", "')}" (mesmo dia e horário).` : a.title });
+  };
   const noteProps = { notes, dossiers: ds.dossiers, onNew: () => setNoteEdit("new" as const), onEdit: setNoteEdit, onDelete: removeNote };
 
   const sel = items.find((i) => i.id === selId) ?? null;

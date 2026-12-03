@@ -4,7 +4,7 @@ import { Linkified } from "@/components/Linkified";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { backdropProps } from "@/lib/backdrop";
 import {
-  CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, ListChecks, MapPin, Pencil, Plus, Sparkles, Trash2, X,
+  CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, ListChecks, MapPin, Pencil, Plus, Sparkles, Trash2, X,
 } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import {
@@ -41,6 +41,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
   const [sel, setSel] = useState("");
   const [dir, setDir] = useState<1 | -1>(1);
   const [f, setF] = useState("todos");
+  const [hideDone, setHideDone] = useState(false);
   const [edit, setEdit] = useState<CalItem | { date: string } | null>(null);
   useEffect(() => {
     const now = new Date();
@@ -51,12 +52,12 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
 
   const dossierName = (id?: string) => (id && dossiers.find((d) => d.id === id)?.name) || null;
   const shown = useMemo(() => items.filter((a) => {
-    if (a.kind === "tarefa" && a.done) return false; // tarefa feita some do calendário
+    if (hideDone && a.done) return false; // por padrão o concluído continua visível (riscado); o botão "Ocultar concluídos" esconde
     const linked = dossierName(a.dossierId) ? a.dossierId : undefined;
     if (f === "comp") return a.kind === "compromisso";
     if (f === "tarefas") return a.kind === "tarefa";
     return f === "todos" || (f === "geral" ? !linked : linked === f);
-  }), [items, f, dossiers]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [items, f, hideDone, dossiers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grid = monthGrid(cursor.y, cursor.m);
   const go = (delta: number) => {
@@ -69,7 +70,8 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
     setCursor({ y: now.getFullYear(), m: now.getMonth() });
     setSel(isoDay(now));
   };
-  const monthCount = shown.filter((a) => a.date.startsWith(`${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`)).length;
+  const inMonthList = shown.filter((a) => a.date.startsWith(`${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`));
+  const monthCount = inMonthList.length, monthDone = inMonthList.filter((a) => a.done).length;
   const dayList = sel ? appointmentsOn(shown, sel) : [];
   const upcoming = todayIso
     ? [...shown].filter((a) => !a.done && a.date >= todayIso && a.date !== sel).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "")).slice(0, 4)
@@ -91,9 +93,13 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                 <h2 className="font-display text-3xl font-extrabold tracking-tight text-gradient sm:text-4xl" data-testid="cal-mes">{MONTHS[cursor.m]}</h2>
                 <span className="font-mono text-sm glow-text" style={tint("cyan")}>{cursor.y}</span>
               </div>
-              <p className="text-xs text-muted-foreground">{monthCount ? `${monthCount} compromisso${monthCount === 1 ? "" : "s"} neste mês` : "Nenhum compromisso neste mês"}</p>
+              <p className="text-xs text-muted-foreground">{monthCount ? `${monthCount} item${monthCount === 1 ? "" : "s"} neste mês${monthDone ? ` · ${monthDone} concluído${monthDone === 1 ? "" : "s"}` : ""}` : "Nada neste mês"}</p>
             </div>
           </div>
+          <button type="button" onClick={() => setHideDone((v) => !v)} aria-pressed={hideDone} data-testid="cal-ocultar-concluidos"
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs transition ${hideDone ? "border-emerald/60 bg-emerald/15 text-emerald" : "border-border bg-secondary/40 text-muted-foreground hover:border-emerald/40 hover:text-foreground"}`}>
+            {hideDone ? <EyeOff size={13} /> : <Eye size={13} />} {hideDone ? "Concluídos ocultos" : "Ocultar concluídos"}
+          </button>
           <select value={f} onChange={(e) => setF(e.target.value)} aria-label="Filtrar compromissos"
             className="rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs outline-none transition hover:border-cyan/40 focus:border-cyan/60 [&>option]:bg-popover">
             <option value="todos">Compromissos e tarefas</option>
@@ -135,7 +141,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                 <div key={iso} role="button" tabIndex={0} onClick={() => setSel(iso)} onDoubleClick={() => setEdit({ date: iso })}
                   onKeyDown={(e) => { if (e.key === "Enter") setSel(iso); }} data-testid={`dia-${iso}`} aria-label={longDay(iso)}
                   style={{ animationDelay: `${(i % 7) * 25 + Math.floor(i / 7) * 35}ms` }}
-                  className={`group/day relative flex min-h-[68px] cursor-pointer flex-col rounded-2xl border p-1.5 text-left outline-none transition duration-300 animate-in fade-in zoom-in-95 fill-mode-both focus-visible:ring-2 focus-visible:ring-cyan/50 sm:min-h-[80px] sm:p-1.5
+                  className={`group/day relative flex min-h-[68px] cursor-pointer flex-col rounded-2xl border p-1.5 text-left outline-none transition duration-300 animate-in fade-in zoom-in-95 fill-mode-both focus-visible:ring-2 focus-visible:ring-cyan/50 sm:min-h-[128px] sm:p-2
                     ${isSel ? "border-cyan/70 bg-cyan/[0.08] shadow-[0_0_34px_-10px_var(--cyan),inset_0_0_24px_-14px_var(--cyan)]" : `border-border/70 ${weekend ? "bg-violet/[0.07]" : "bg-secondary/30"} hover:-translate-y-1 hover:border-cyan/35 hover:bg-secondary/40 hover:shadow-[0_14px_30px_-18px_var(--cyan)]`}
                     ${inMonth ? "" : "opacity-40"}`}>
                   <span className="flex items-center justify-between">
@@ -157,12 +163,12 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                     {list.slice(0, 4).map((a) => <span key={a.id} className="h-1.5 w-1.5 rounded-full" style={{ background: `var(--${a.color})`, boxShadow: `0 0 6px var(--${a.color})` }} />)}
                   </span>
                   {/* computador: cartõezinhos legíveis */}
-                  <span className="mt-1 hidden min-w-0 flex-col gap-0.5 sm:flex">
-                    {list.slice(0, 2).map((a, k) => (
-                      <ApptChip key={a.id} a={a} dossier={dossierName(a.dossierId)} delay={k * 60} onOpen={() => { setSel(iso); if (a.kind === "compromisso") setEdit(a); else onToggle(a); }} />
+                  <span className="mt-1 hidden min-w-0 flex-col gap-1 sm:flex">
+                    {list.slice(0, 3).map((a, k) => (
+                      <ApptChip key={a.id} a={a} dossier={dossierName(a.dossierId)} delay={k * 60} onToggle={() => onToggle(a)} onOpen={() => { setSel(iso); if (a.kind === "compromisso") setEdit(a); }} />
                     ))}
-                    {list.length > 2 && (
-                      <span className="px-1 text-[0.62rem] font-medium leading-none text-muted-foreground transition group-hover/day:text-cyan">+{list.length - 2} mais</span>
+                    {list.length > 3 && (
+                      <span className="px-1 text-[0.62rem] font-medium leading-none text-muted-foreground transition group-hover/day:text-cyan">+{list.length - 3} mais</span>
                     )}
                   </span>
                 </div>
@@ -256,26 +262,26 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
 }
 
 /** Item dentro do dia: horário + nome em até 3 linhas; ao passar o mouse mostra tudo. Tarefas têm caixinha. */
-function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string | null; delay: number; onOpen: () => void }) {
+function ApptChip({ a, dossier, delay, onOpen, onToggle }: { a: CalItem; dossier: string | null; delay: number; onOpen: () => void; onToggle: () => void }) {
   const task = a.kind === "tarefa";
   return (
     <HoverCard openDelay={150} closeDelay={80}>
       <HoverCardTrigger asChild>
         <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} onDoubleClick={(e) => e.stopPropagation()}
           style={{ ...tint(a.color), animationDelay: `${delay + 120}ms` }} data-testid={task ? "chip-tarefa" : "chip-compromisso"}
-          className={`group/chip relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-0.5 pl-2.5 pr-1.5 text-left transition duration-200 animate-in fade-in slide-in-from-left-1 fill-mode-both hover:translate-x-0.5 hover:border-[color-mix(in_oklab,var(--glow)_65%,transparent)] hover:shadow-[0_0_18px_-6px_var(--glow)]
+          className={`group/chip relative flex w-full min-w-0 flex-col items-stretch gap-0.5 overflow-hidden rounded-md border py-1 pl-2.5 pr-1.5 text-left transition duration-200 animate-in fade-in slide-in-from-left-1 fill-mode-both hover:translate-x-0.5 hover:border-[color-mix(in_oklab,var(--glow)_65%,transparent)] hover:shadow-[0_0_18px_-6px_var(--glow)]
             ${task ? "border-dashed border-[color-mix(in_oklab,var(--glow)_35%,transparent)] bg-secondary/30 hover:bg-secondary/60" : "border-[color-mix(in_oklab,var(--glow)_30%,transparent)] bg-[color-mix(in_oklab,var(--glow)_13%,transparent)] hover:bg-[color-mix(in_oklab,var(--glow)_22%,transparent)]"}
-            ${a.done ? "opacity-55" : ""}`}>
+            ${a.done ? "opacity-60" : ""}`}>
           {!task && <span className="absolute inset-y-1 left-0.5 w-[3px] rounded-full bg-[var(--glow)] shadow-[0_0_8px_var(--glow)]" />}
           <span className="flex shrink-0 items-center gap-1 font-mono text-[0.58rem] leading-none text-[var(--glow)]">
-            {task && (
-              <span className={`-ml-1 grid h-3 w-3 shrink-0 place-items-center rounded-[4px] border transition ${a.done ? "border-[var(--glow)] bg-[var(--glow)] text-background" : "border-[var(--glow)]/70 group-hover/chip:bg-[color-mix(in_oklab,var(--glow)_25%,transparent)]"}`}>
-                {a.done && <Check size={9} strokeWidth={3.5} />}
-              </span>
-            )}
+            <span role="checkbox" tabIndex={0} aria-checked={a.done} aria-label={a.done ? `Reabrir ${a.title}` : `Concluir ${a.title}`} data-testid="chip-concluir"
+              onClick={(e) => { e.stopPropagation(); onToggle(); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onToggle(); } }}
+              className={`-ml-1 grid h-3.5 w-3.5 shrink-0 cursor-pointer place-items-center rounded-[5px] border transition hover:scale-125 ${a.done ? "border-[var(--glow)] bg-[var(--glow)] text-background shadow-[0_0_8px_var(--glow)]" : "border-[var(--glow)]/70 hover:bg-[color-mix(in_oklab,var(--glow)_30%,transparent)]"}`}>
+              {a.done && <Check size={10} strokeWidth={3.5} />}
+            </span>
             {a.time ?? (task ? "Tarefa" : "Dia todo")}
           </span>
-          <span className={`min-w-0 flex-1 truncate text-[0.68rem] font-medium leading-snug text-foreground ${a.done ? "line-through decoration-[var(--glow)]" : ""}`}>{a.title}</span>
+          <span className={`min-w-0 flex-1 break-words text-[0.7rem] font-medium leading-snug text-foreground [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3] overflow-hidden ${a.done ? "line-through decoration-[var(--glow)]" : ""}`}>{a.title}</span>
         </button>
       </HoverCardTrigger>
       <HoverCardContent side="top" style={tint(a.color)}
@@ -290,8 +296,8 @@ function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string |
           {a.place && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin size={12} className="mt-0.5 shrink-0" /> <Linkified text={a.place} className="min-w-0 break-words" /></p>}
           {a.notes && <p className="whitespace-pre-wrap text-xs text-muted-foreground"><Linkified text={a.notes} /></p>}
           <div className="flex items-center justify-between pt-1">
-            <span className="tag !text-[0.6rem] !tracking-normal" style={tint(task ? "cyan" : dossier ? "violet" : "cyan")}>{task ? (a.done ? "Feita" : "Pendente") : (dossier ?? "Geral")}</span>
-            <span className="text-[0.6rem] text-muted-foreground">{task ? (a.done ? "Clique para reabrir" : "Clique para marcar como feita") : "Clique para editar"}</span>
+            <span className="tag !text-[0.6rem] !tracking-normal" style={tint(task ? "cyan" : dossier ? "violet" : "cyan")}>{a.done ? "Concluído" : task ? "Pendente" : (dossier ?? "Geral")}</span>
+            <button type="button" onClick={onToggle} className="inline-flex items-center gap-1 rounded-full border border-[var(--glow)]/60 px-2.5 py-1 text-[0.62rem] font-semibold text-[var(--glow)] transition hover:bg-[color-mix(in_oklab,var(--glow)_18%,transparent)]"><Check size={11} /> {a.done ? "Reabrir" : "Concluir"}</button>
           </div>
         </div>
       </HoverCardContent>
@@ -302,7 +308,7 @@ function ApptChip({ a, dossier, delay, onOpen }: { a: CalItem; dossier: string |
 function AppointmentRow({ a, dossier, delay, onEdit, onDelete, onToggle }: { a: CalItem; dossier: string | null; delay: number; onEdit: () => void; onDelete: () => void; onToggle: () => void }) {
   const task = a.kind === "tarefa";
   return (
-    <div onClick={task ? onToggle : onEdit} style={{ ...tint(a.color), animationDelay: `${delay}ms` }} data-testid={task ? "tarefa" : "compromisso"}
+    <div onClick={task ? onToggle : onEdit} style={{ ...tint(a.color), animationDelay: `${delay}ms` }} data-testid={task ? "tarefa" : "compromisso"} data-done={a.done ? "1" : "0"}
       className={`group/row relative flex cursor-pointer gap-3 overflow-hidden rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--glow)_50%,transparent)] hover:shadow-[0_10px_30px_-16px_var(--glow)] animate-in fade-in slide-in-from-right-2 fill-mode-both ${task ? "border-dashed border-border bg-secondary/10" : "border-border/60 bg-secondary/20"} ${a.done ? "opacity-60" : ""}`}>
       {!task && <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[var(--glow)] shadow-[0_0_10px_var(--glow)]" />}
       {task ? (
@@ -321,7 +327,14 @@ function AppointmentRow({ a, dossier, delay, onEdit, onDelete, onToggle }: { a: 
         <span className={`block break-words text-sm font-medium ${a.done ? "line-through" : ""}`}>{a.title}</span>
         {a.place && <span className="mt-0.5 flex items-center gap-1 truncate text-[0.65rem] text-muted-foreground"><MapPin size={10} /> {a.place}</span>}
         {a.notes && <span className="mt-0.5 line-clamp-2 block text-[0.65rem] text-muted-foreground">{a.notes}</span>}
-        <span className="tag mt-1.5 !text-[0.6rem] !tracking-normal" style={tint(task ? "cyan" : dossier ? "violet" : "cyan")}>{task ? `Tarefa${a.time ? ` · ${a.time}` : ""}` : (dossier ?? "Geral")}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-2">
+          <span className="tag !text-[0.6rem] !tracking-normal" style={tint(task ? "cyan" : dossier ? "violet" : "cyan")}>{task ? `Tarefa${a.time ? ` · ${a.time}` : ""}` : (dossier ?? "Geral")}</span>
+          <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(); }} aria-pressed={a.done} data-testid="concluir-item"
+            className={`group/done relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1 text-[0.68rem] font-semibold transition duration-300 active:scale-95 ${a.done ? "border-emerald/60 bg-emerald/15 text-emerald shadow-[0_0_16px_-4px_var(--emerald)]" : "border-[var(--glow)]/60 text-[var(--glow)] hover:-translate-y-0.5 hover:bg-[color-mix(in_oklab,var(--glow)_16%,transparent)] hover:shadow-[0_0_18px_-6px_var(--glow)]"}`}>
+            <span className={`grid h-4 w-4 place-items-center rounded-full border transition ${a.done ? "scale-110 border-emerald bg-emerald text-background" : "border-current"}`}>{a.done && <Check size={10} strokeWidth={3.5} className="animate-in zoom-in-50" />}</span>
+            {a.done ? "Concluído · reabrir" : "Concluir"}
+          </button>
+        </span>
       </span>
       <span className="flex flex-col gap-0.5 opacity-100 transition md:translate-x-2 md:opacity-0 md:group-hover/row:translate-x-0 md:group-hover/row:opacity-100">
         {!task && <button onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label={`Editar ${a.title}`} className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-cyan"><Pencil size={12} /></button>}
