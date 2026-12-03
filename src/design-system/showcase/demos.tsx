@@ -23,6 +23,8 @@ import { categories, type Category } from "../data/lab-data";
 import { AmbientBackground } from "../effects/ambient-background";
 import { EdgeCard } from "../effects/edge-card";
 import { FlipCard } from "../effects/flip-card";
+import { EnergyPortalInteraction } from "../effects/energy-portal";
+import { DigitalRebuildInteraction } from "../effects/digital-rebuild";
 import { FloatingSquare } from "../effects/floating-square";
 import { GlowToggleButton } from "../effects/glow-toggle-button";
 import { KineticText } from "../effects/kinetic-text";
@@ -115,6 +117,9 @@ const Flip = (_: DemoProps) => {
     </div></Stage>
   );
 };
+
+const Portal = (_: DemoProps) => <Stage className="ds-preview-grid"><EnergyPortalInteraction /></Stage>;
+const Rebuild = (_: DemoProps) => <Stage className="ds-ambient-preview"><DigitalRebuildInteraction /></Stage>;
 
 /* ───── Botões e microinterações ───── */
 const Magnetic = (_: DemoProps) => <Stage className="ds-preview-grid"><MagneticButton>Explorar possibilidades</MagneticButton></Stage>;
@@ -222,6 +227,8 @@ export const DEMO_COMPONENTS: Record<string, DemoDef> = {
   "EFFECT-014": D(LibraryCardDemo, { height: 330, controls: [{ key: "accent", label: "Acento da borda", type: "choice", options: ["glass", "buttons", "aurora"], default: "aurora" }, { key: "tilt", label: "Inclinação", type: "toggle", default: true }] }),
   "EFFECT-015": D(Edge), "EFFECT-016": D(Perspective, { controls: [{ key: "tilt", label: "Inclinação", type: "toggle", default: true }] }),
   "EFFECT-017": D(Flip),
+  "EFFECT-060": D(Portal, { height: 300, hint: "Clique no card para abrir e fechar o portal." }),
+  "EFFECT-061": D(Rebuild, { height: 300, hint: "Clique: o card se fragmenta e se reconstrói." }),
   "EFFECT-018": D(LibraryCardDemo, { combined: "EFFECT-014", height: 330, hint: "A prévia do card sobe 5 px no hover." }),
   "EFFECT-019": D(Magnetic), "EFFECT-020": D(Ripple),
   "EFFECT-021": D(ButtonVariant("neon", "Publicar experiência")),

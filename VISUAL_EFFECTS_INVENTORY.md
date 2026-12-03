@@ -4,10 +4,10 @@
 
 ## Resumo
 
-- Demonstrações originais identificadas: **40**
-- Efeitos individuais extraídos e catalogados: **59**
-- Efeitos por estado: Testado (só renderização): 37 · Testado: 22
-- Demonstrações por estado: Testado (parcial): 18 · Testado (só renderização): 12 · Testado: 10
+- Demonstrações originais identificadas: **42**
+- Efeitos individuais extraídos e catalogados: **61**
+- Efeitos por estado: Testado (só renderização): 37 · Testado: 24
+- Demonstrações por estado: Testado (parcial): 18 · Testado (só renderização): 12 · Testado: 12
 
 ## Efeitos
 
@@ -72,6 +72,8 @@
 | EFFECT-057 | Tokens de ritmo e movimento | `src/components/lab/documentation.tsx`, `src/lib/lab-data.ts` | Design Tokens | `components/token-explorer.tsx` | sim | [sim](./src/design-system/documentation/effects/EFFECT-057.md) | sim (`/efeitos#EFFECT-057`) | renderização ✓ | Testado (só renderização) |
 | EFFECT-058 | Sistema de movimento reduzido | `src/hooks/use-lab-reduced-motion.ts`, `src/components/lab/lab-context.tsx` | Accessibility & Performance | `hooks/use-reduced-motion.ts`, `hooks/ds-provider.tsx` | sim | [sim](./src/design-system/documentation/effects/EFFECT-058.md) | sim (`/efeitos#EFFECT-058`) | renderização ✓; interruptor liga/desliga o movimento ✓ | Testado |
 | EFFECT-059 | Visualizador de código com copiar | `src/components/lab/code-dialog.tsx`, `src/lib/lab-data.ts` | Microinteractions | `components/code-dialog.tsx`, `data/lab-data.ts` | sim | [sim](./src/design-system/documentation/effects/EFFECT-059.md) | sim (`/efeitos#EFFECT-059`) | renderização ✓; abre o código e copia ✓ | Testado |
+| EFFECT-060 | Portal de energia (card de clique) | `src/components/lab/futuristic-interactions.tsx`, `src/styles.css` | Cards | `effects/energy-portal.tsx` | sim | [sim](./src/design-system/documentation/effects/EFFECT-060.md) | sim (`/efeitos#EFFECT-060`) | renderização ✓; clique abre o portal (aria-pressed, "Núcleo sincronizado") ✓; clique fecha ("Portal em espera") ✓ | Testado |
+| EFFECT-061 | Reconstrução digital (card que se fragmenta) | `src/components/lab/futuristic-interactions.tsx`, `src/styles.css` | Cards | `effects/digital-rebuild.tsx` | sim | [sim](./src/design-system/documentation/effects/EFFECT-061.md) | sim (`/efeitos#EFFECT-061`) | renderização ✓; clique gera 22 fragmentos ✓; reconstrói ("Nova frequência") e restaura ("Matéria digital") ✓ | Testado |
 
 ## Demonstrações originais (Premium UI Lab)
 
@@ -117,10 +119,12 @@
 | DEMO-38 | Shell · Transição de página e rodapé | Shell | `src/components/lab/lab-shell.tsx` | EFFECT-037, EFFECT-051 | Testado |
 | DEMO-39 | Atmosfera viva do fundo da página | Shell | `src/components/lab/atmosphere.tsx` | EFFECT-001, EFFECT-002, EFFECT-006 | Testado (só renderização) |
 | DEMO-40 | Janela de código com copiar | Shell | `src/components/lab/code-dialog.tsx` | EFFECT-059 | Testado |
+| DEMO-41 | Cards · Portal de energia | Cards & superfícies | `src/components/lab/category-demos.tsx` | EFFECT-060 | Testado |
+| DEMO-42 | Cards · Reconstrução digital | Cards & superfícies | `src/components/lab/category-demos.tsx` | EFFECT-061 | Testado |
 
 ## Conferência de cobertura
 
-- Efeitos no catálogo: 59; documentos de efeito gerados: 59.
+- Efeitos no catálogo: 61; documentos de efeito gerados: 61.
 - Demonstrações sem nenhum efeito associado: 0.
 - Efeitos que não aparecem em nenhuma demonstração original: nenhum.
 - Arquivos citados no catálogo que não existem: nenhum.

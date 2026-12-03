@@ -39,7 +39,7 @@ const O = {
   effects: "src/components/lab/effects.tsx", atmosphere: "src/components/lab/atmosphere.tsx", sculpture: "src/components/lab/sculpture-scene.tsx",
   previews: "src/components/lab/previews.tsx", cat: "src/components/lab/category-demos.tsx", saas: "src/components/lab/saas-demos.tsx", overview: "src/components/lab/overview.tsx",
   shell: "src/components/lab/lab-shell.tsx", doc: "src/components/lab/documentation.tsx", code: "src/components/lab/code-dialog.tsx", css: "src/styles.css", data: "src/lib/lab-data.ts",
-  hook: "src/hooks/use-lab-reduced-motion.ts", ctx: "src/components/lab/lab-context.tsx", button: "src/components/ui/button.tsx",
+  futuristic: "src/components/lab/futuristic-interactions.tsx", hook: "src/hooks/use-lab-reduced-motion.ts", ctx: "src/components/lab/lab-context.tsx", button: "src/components/ui/button.tsx",
 };
 
 export const EFFECTS: EffectMeta[] = [
@@ -361,6 +361,18 @@ export const EFFECTS: EffectMeta[] = [
     description: "Janela com o exemplo da coleção e botão de copiar com retorno.", behavior: "Clipboard API com toast de sucesso/erro e ícone que muda.", tech: ["Radix Dialog", "Clipboard API"], libraries: ["@radix-ui/react-dialog", "sonner"], files: ["components/code-dialog.tsx", "data/lab-data.ts", STYLES("documentation")], origin: [O.code, O.data], params: [{ name: "category", type: "Category", default: "—", description: "Coleção do exemplo." }],
     usage: `<CodeDialog category="cards" open={open} onOpenChange={setOpen} />`, performance: "—", limitations: "—", related: ["EFFECT-055"], demos: ["DEMO-40"],
   },
+  {
+    id: "EFFECT-060", name: "Portal de energia (card de clique)", category: "cards",
+    description: "Card futurista que abre como um portal: anéis giram, uma linha de varredura percorre o card e o núcleo sincroniza.", behavior: "Clique alterna aberto/fechado (aria-pressed). Anel tracejado gira 9 s e o secundário 5 s ao contrário; aberto: halo cresce 1,14×, núcleo vira ciano com ícone Check, linha de varredura (2,8 s) e texto troca com blur (AnimatePresence, 0,24 s). Toque encolhe a 0,98.", tech: ["Motion (AnimatePresence)", "CSS animation", "CSS gradients"], libraries: ["motion", "lucide-react"],
+    files: ["effects/energy-portal.tsx", STYLES("futuristic")], origin: [O.futuristic, `${O.css} (.energy-portal, .portal-*, @keyframes portal-spin/portal-scan)`], params: [],
+    usage: `<EnergyPortalInteraction />`, performance: "Só transform/opacity; animações CSS leves.", limitations: "Tamanho fixo (270×210 px); textos em português dentro do componente.", related: ["EFFECT-061", "EFFECT-017", "EFFECT-015"], demos: ["DEMO-41"],
+  },
+  {
+    id: "EFFECT-061", name: "Reconstrução digital (card que se fragmenta)", category: "cards",
+    description: "Card que se desfaz em 22 fragmentos luminosos ao clique e se reconstrói em outra composição.", behavior: "Fases idle→out→in→idle (340 ms + 440 ms): fragmentos ciano/violeta/magenta se espalham e voltam; o conteúdo troca com blur e escala; borda fica magenta durante a troca; botão desabilitado (aria-busy) até terminar. Sem movimento, apenas troca o estado.", tech: ["Motion (AnimatePresence)", "CSS"], libraries: ["motion", "lucide-react"],
+    files: ["effects/digital-rebuild.tsx", STYLES("futuristic")], origin: [O.futuristic, `${O.css} (.digital-rebuild, .rebuild-*)`], params: [],
+    usage: `<DigitalRebuildInteraction />`, performance: "22 elementos só durante a transição (~0,8 s).", limitations: "Tamanho fixo (270×210 px).", related: ["EFFECT-060", "EFFECT-033", "EFFECT-017"], demos: ["DEMO-42"],
+  },
 ];
 
 export interface DemoMeta { id: string; name: string; origin: string; collection: string; effects: string[] }
@@ -406,4 +418,6 @@ export const DEMOS: DemoMeta[] = [
   { id: "DEMO-38", name: "Shell · Transição de página e rodapé", origin: O.shell, collection: "Shell", effects: ["EFFECT-037", "EFFECT-051"] },
   { id: "DEMO-39", name: "Atmosfera viva do fundo da página", origin: O.atmosphere, collection: "Shell", effects: ["EFFECT-001", "EFFECT-002", "EFFECT-006"] },
   { id: "DEMO-40", name: "Janela de código com copiar", origin: O.code, collection: "Shell", effects: ["EFFECT-059"] },
+  { id: "DEMO-41", name: "Cards · Portal de energia", origin: O.cat, collection: "Cards & superfícies", effects: ["EFFECT-060"] },
+  { id: "DEMO-42", name: "Cards · Reconstrução digital", origin: O.cat, collection: "Cards & superfícies", effects: ["EFFECT-061"] },
 ];

@@ -1,6 +1,6 @@
 # VISUAL_EFFECTS_LIBRARY — Biblioteca visual do Orion (extraída do Premium UI Lab)
 
-> Gerado por `node scripts/build-effects-docs.mjs` a partir do código real e do catálogo (`src/design-system/registry/effects-meta.ts`). **Não edite à mão**: rode o script. 59 efeitos · 40 demonstrações originais.
+> Gerado por `node scripts/build-effects-docs.mjs` a partir do código real e do catálogo (`src/design-system/registry/effects-meta.ts`). **Não edite à mão**: rode o script. 61 efeitos · 42 demonstrações originais.
 
 ## Como funciona
 
@@ -87,6 +87,8 @@ import { TiltSurface } from "@/design-system/effects/tilt-surface";
 | EFFECT-057 | Tokens de ritmo e movimento | Design Tokens | `components/token-explorer.tsx` | [EFFECT-057.md](./src/design-system/documentation/effects/EFFECT-057.md) |
 | EFFECT-058 | Sistema de movimento reduzido | Accessibility & Performance | `hooks/use-reduced-motion.ts`, `hooks/ds-provider.tsx` | [EFFECT-058.md](./src/design-system/documentation/effects/EFFECT-058.md) |
 | EFFECT-059 | Visualizador de código com copiar | Microinteractions | `components/code-dialog.tsx`, `data/lab-data.ts` | [EFFECT-059.md](./src/design-system/documentation/effects/EFFECT-059.md) |
+| EFFECT-060 | Portal de energia (card de clique) | Cards | `effects/energy-portal.tsx` | [EFFECT-060.md](./src/design-system/documentation/effects/EFFECT-060.md) |
+| EFFECT-061 | Reconstrução digital (card que se fragmenta) | Cards | `effects/digital-rebuild.tsx` | [EFFECT-061.md](./src/design-system/documentation/effects/EFFECT-061.md) |
 
 ## Por categoria
 
@@ -199,6 +201,8 @@ import { TiltSurface } from "@/design-system/effects/tilt-surface";
 - [EFFECT-050](./src/design-system/documentation/effects/EFFECT-050.md) · Dashboard de demonstração
 - [EFFECT-053](./src/design-system/documentation/effects/EFFECT-053.md) · Faixa de números (stat strip)
 - [EFFECT-054](./src/design-system/documentation/effects/EFFECT-054.md) · Galeria com filtros e favoritos
+- [EFFECT-060](./src/design-system/documentation/effects/EFFECT-060.md) · Portal de energia (card de clique)
+- [EFFECT-061](./src/design-system/documentation/effects/EFFECT-061.md) · Reconstrução digital (card que se fragmenta)
 
 ### Design Tokens
 

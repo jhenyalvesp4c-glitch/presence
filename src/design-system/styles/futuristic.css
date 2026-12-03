@@ -1,0 +1,330 @@
+/* Premium UI Lab → design-system: futuristic (portal de energia e reconstrução digital). Extraído de screenshot-match/src/styles.css (commit e182327); classes ds-, variáveis --ds-. */
+.ds-energy-portal,
+.ds-digital-rebuild {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 270px);
+  height: 210px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--ds-violet) 38%, var(--ds-border));
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      color-mix(in oklch, var(--ds-violet) 13%, transparent),
+      transparent 52%
+    ),
+    color-mix(in oklch, var(--ds-card) 92%, var(--ds-background));
+  color: var(--ds-foreground);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--ds-foreground) 5%, transparent),
+    0 18px 45px color-mix(in oklch, var(--ds-shadow) 55%, transparent);
+  text-align: left;
+  transition:
+    border-color 0.35s,
+    box-shadow 0.35s,
+    background 0.35s;
+}
+.ds-energy-portal:hover,
+.ds-digital-rebuild:hover:not(:disabled) {
+  border-color: color-mix(in oklch, var(--ds-cyan) 58%, var(--ds-border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--ds-foreground) 7%, transparent),
+    0 20px 50px color-mix(in oklch, var(--ds-violet) 12%, transparent);
+}
+.ds-portal-grid,
+.ds-rebuild-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--ds-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ds-grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(circle at center, var(--ds-foreground), transparent 78%);
+  opacity: 0.65;
+}
+.ds-interaction-topline,
+.ds-interaction-footer {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ds-muted-foreground);
+  pointer-events: none;
+}
+.ds-interaction-topline {
+  top: 14px;
+}
+.ds-interaction-topline > svg {
+  color: var(--ds-cyan);
+  opacity: 0.75;
+}
+.ds-interaction-footer {
+  bottom: 12px;
+  font-family: var(--ds-font-mono);
+  font-size: 6.5px;
+  line-height: 1.4;
+}
+.ds-interaction-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-interaction-status .ds-status-dot {
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+}
+.ds-portal-display {
+  position: absolute;
+  inset: 43px 16px 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ds-portal-halo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+}
+.ds-portal-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ds-portal-ring-primary {
+  inset: 0;
+  border: 1px dashed color-mix(in oklch, var(--ds-cyan) 65%, transparent);
+  box-shadow:
+    0 0 18px color-mix(in oklch, var(--ds-cyan) 12%, transparent),
+    inset 0 0 18px color-mix(in oklch, var(--ds-violet) 10%, transparent);
+  animation: ds-portal-spin 9s linear infinite;
+}
+.ds-portal-ring-primary::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ds-cyan);
+  box-shadow: 0 0 10px var(--ds-cyan);
+}
+.ds-portal-ring-secondary {
+  inset: 8px;
+  border: 1px solid color-mix(in oklch, var(--ds-violet) 58%, transparent);
+  border-left-color: transparent;
+  animation: ds-portal-spin 5s linear infinite reverse;
+}
+.ds-portal-core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in oklch, var(--ds-primary) 58%, transparent);
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--ds-primary) 14%, var(--ds-card));
+  color: var(--ds-primary);
+  box-shadow: 0 0 20px color-mix(in oklch, var(--ds-primary) 18%, transparent);
+  transition:
+    color 0.35s,
+    background 0.35s,
+    box-shadow 0.35s;
+}
+.ds-portal-core svg {
+  width: 19px;
+  height: 19px;
+}
+.ds-portal-copy {
+  display: block;
+  margin-top: 11px;
+  text-align: center;
+}
+.ds-portal-copy strong,
+.ds-rebuild-content strong {
+  display: block;
+  font-family: var(--ds-font-display);
+  font-size: 12px;
+  font-weight: 650;
+}
+.ds-portal-copy > span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ds-muted-foreground);
+  font-family: var(--ds-font-mono);
+  font-size: 7px;
+}
+.ds-portal-scan {
+  position: absolute;
+  z-index: 1;
+  left: 8%;
+  right: 8%;
+  top: 30%;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--ds-cyan), transparent);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--ds-cyan) 45%, transparent);
+}
+.ds-energy-portal.ds-is-open {
+  border-color: color-mix(in oklch, var(--ds-cyan) 58%, var(--ds-border));
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      color-mix(in oklch, var(--ds-cyan) 15%, transparent),
+      transparent 55%
+    ),
+    color-mix(in oklch, var(--ds-card) 90%, var(--ds-background));
+  box-shadow:
+    inset 0 0 30px color-mix(in oklch, var(--ds-cyan) 5%, transparent),
+    0 18px 50px color-mix(in oklch, var(--ds-violet) 16%, transparent);
+}
+.ds-energy-portal.ds-is-open .ds-portal-core {
+  color: var(--ds-cyan);
+  background: color-mix(in oklch, var(--ds-cyan) 13%, var(--ds-card));
+  box-shadow: 0 0 25px color-mix(in oklch, var(--ds-cyan) 24%, transparent);
+}
+.ds-energy-portal.ds-is-open .ds-portal-scan {
+  opacity: 0.6;
+  animation: ds-portal-scan 2.8s ease-in-out infinite;
+}
+.ds-energy-portal.ds-is-open .ds-status-dot {
+  background: var(--ds-cyan);
+  box-shadow: 0 0 9px color-mix(in oklch, var(--ds-cyan) 55%, transparent);
+}
+.ds-digital-rebuild {
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in oklch, var(--ds-magenta) 10%, transparent),
+      transparent 55%
+    ),
+    color-mix(in oklch, var(--ds-card) 92%, var(--ds-background));
+}
+.ds-digital-rebuild:disabled {
+  cursor: wait;
+  opacity: 1;
+}
+.ds-rebuild-display {
+  position: absolute;
+  inset: 43px 18px 34px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.ds-rebuild-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ds-rebuild-glyph {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  margin-bottom: 13px;
+  border: 1px solid color-mix(in oklch, var(--ds-magenta) 60%, transparent);
+  border-radius: 9px;
+  background: color-mix(in oklch, var(--ds-magenta) 11%, var(--ds-card));
+  color: var(--ds-magenta);
+  box-shadow: 0 0 24px color-mix(in oklch, var(--ds-magenta) 14%, transparent);
+  transform: rotate(45deg);
+  transition:
+    color 0.35s,
+    border-color 0.35s,
+    background 0.35s;
+}
+.ds-rebuild-glyph svg {
+  width: 19px;
+  height: 19px;
+  transform: rotate(-45deg);
+}
+.ds-rebuild-content strong {
+  font-size: 15px;
+}
+.ds-rebuild-content > span:last-child {
+  max-width: 195px;
+  margin-top: 7px;
+  color: var(--ds-muted-foreground);
+  font-size: 8px;
+  line-height: 1.5;
+}
+.ds-rebuild-fragments {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ds-rebuild-fragments > span {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--ds-cyan);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--ds-cyan) 70%, transparent);
+}
+.ds-rebuild-fragments > span:nth-child(3n) {
+  width: 3px;
+  height: 7px;
+  background: var(--ds-violet);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--ds-violet) 70%, transparent);
+}
+.ds-rebuild-fragments > span:nth-child(4n) {
+  background: var(--ds-magenta);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--ds-magenta) 70%, transparent);
+}
+.ds-digital-rebuild.ds-is-shifted {
+  border-color: color-mix(in oklch, var(--ds-cyan) 48%, var(--ds-border));
+}
+.ds-digital-rebuild.ds-is-shifted .ds-rebuild-glyph {
+  color: var(--ds-cyan);
+  border-color: color-mix(in oklch, var(--ds-cyan) 62%, transparent);
+  background: color-mix(in oklch, var(--ds-cyan) 10%, var(--ds-card));
+  box-shadow: 0 0 24px color-mix(in oklch, var(--ds-cyan) 16%, transparent);
+}
+.ds-digital-rebuild.ds-is-out,
+.ds-digital-rebuild.ds-is-in {
+  border-color: color-mix(in oklch, var(--ds-magenta) 65%, var(--ds-border));
+}
+@keyframes ds-portal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ds-portal-scan {
+  0%,
+  100% {
+    top: 29%;
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 0.6;
+  }
+  50% {
+    top: 72%;
+  }
+}
+@media (max-width: 520px) {
+  .ds-energy-portal,
+  .ds-digital-rebuild {
+    width: min(100%, 290px);
+  }
+}

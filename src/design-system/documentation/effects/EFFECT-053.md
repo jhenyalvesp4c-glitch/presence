@@ -272,6 +272,21 @@ export function OverviewHero({ onNavigate }: { onNavigate?: (category: Category)
 }
 ```
 
+### CSS do efeito · `src/design-system/styles/futuristic.css` (regras usadas por este efeito)
+
+```css
+.ds-interaction-status .ds-status-dot {
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+}
+
+.ds-energy-portal.ds-is-open .ds-status-dot {
+  background: var(--ds-cyan);
+  box-shadow: 0 0 9px color-mix(in oklch, var(--ds-cyan) 55%, transparent);
+}
+```
+
 ### CSS do efeito · `src/design-system/styles/motion.css` (regras usadas por este efeito)
 
 ```css

@@ -605,6 +605,44 @@
      "detalhe": "import { TiltSurface } from '@/design-system/effects/tilt-surface';"
     }
    ]
+  },
+  "EFFECT-060": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 60
+   },
+   "interacoes": [
+    {
+     "teste": "clique abre o portal (aria-pressed, \"Núcleo sincronizado\")",
+     "ok": true,
+     "detalhe": "texto trocou"
+    },
+    {
+     "teste": "clique fecha (\"Portal em espera\")",
+     "ok": true,
+     "detalhe": "voltou ao estado inicial"
+    }
+   ]
+  },
+  "EFFECT-061": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 60
+   },
+   "interacoes": [
+    {
+     "teste": "clique gera 22 fragmentos",
+     "ok": true,
+     "detalhe": "22 elementos durante a transição"
+    },
+    {
+     "teste": "reconstrói (\"Nova frequência\") e restaura (\"Matéria digital\")",
+     "ok": true,
+     "detalhe": "ida e volta"
+    }
+   ]
   }
  },
  "showcase": [
