@@ -168,3 +168,5 @@ Cada cliente pode ter uma foto no lugar das iniciais ("MD" etc.) no card e na fi
 ## Abas do projeto (Demandas)
 
 As seis abas (Clientes, Calendário, Dossiês, Documentação, Reuniões, Demandas antigas) são cartões de vidro (`ex-card ex-glass card-sheen`) com a cor de cada uma: ícone-marca-d'água grande no canto, brilho no canto que acende ao passar o mouse, número grande na cor da aba (conta de 0 até o valor), entrada em cascata (`fin-rise`) e, na aba ativa, a borda de luz girando (`ai-border`) com pulso no ícone. No celular continuam sendo pílulas roláveis, sem a borda girando.
+
+**Fundo das Demandas (`BgFx`)**: os fios pontilhados foram trocados por duas luzes suaves que derivam (`fin-aurora`) e dois fios de luz contínuos em gradiente (ciano→violeta) com uma partícula brilhante que percorre cada curva. Some no celular e respeita "reduzir movimento".

@@ -871,20 +871,32 @@ function Kpi({ v, l, c, p, i }: { v: number; l: string; c: string; p: number; i:
 function CountNum({ n }: { n: number }) { return <>{Math.round(useCountUp(n, 700))}</>; }
 function CountTag({ n }: { n: number }) { return <span className="tag !text-[0.65rem] !tracking-normal tabular-nums">{Math.round(useCountUp(n, 700))}</span>; }
 
+/** Fundo vivo das Demandas: luzes suaves que derivam (aurora) e dois fios de luz com uma partícula que percorre a curva. Respeita "reduzir movimento". */
 function BgFx() {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => { try { setCalm(window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch { /* segue animado */ } }, []);
+  const curves = [
+    { d: "M0 84 C 160 18, 330 132, 600 58", a: "cyan", b: "violet", dur: 13, begin: 0 },
+    { d: "M0 70 C 190 128, 360 6, 600 90", a: "violet", b: "cyan", dur: 17, begin: 3 },
+  ];
   return (
-    <div className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
-      <svg className="absolute left-1/3 top-10 h-48 w-[60%] opacity-40" viewBox="0 0 600 120" preserveAspectRatio="none">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <path key={i} d={`M0 ${60 + i * 4} C 150 ${10 + i * 12}, 300 ${110 - i * 10}, 600 ${50 + i * 6}`} fill="none" stroke={`var(--${i % 2 ? "violet" : "cyan"})`} strokeWidth=".6" strokeDasharray="4 6">
-            <animate attributeName="stroke-dashoffset" from="0" to={i % 2 ? "-200" : "200"} dur={`${8 + i * 2}s`} repeatCount="indefinite" />
-          </path>
-        ))}
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
+      <span className="absolute -right-24 top-24 h-72 w-72 rounded-full bg-[var(--violet)] opacity-[0.11] blur-3xl" style={{ animation: calm ? undefined : "fin-aurora 16s ease-in-out infinite" }} />
+      <span className="absolute left-1/4 top-44 h-64 w-64 rounded-full bg-[var(--cyan)] opacity-[0.09] blur-3xl" style={{ animation: calm ? undefined : "fin-aurora 21s ease-in-out infinite reverse" }} />
+      <svg className="absolute left-[22%] top-8 h-52 w-[66%] max-md:hidden" viewBox="0 0 600 150" preserveAspectRatio="none">
+        <defs>{curves.map((c, i) => (
+          <linearGradient key={i} id={`bgfx-g${i}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor={`var(--${c.a})`} stopOpacity="0" /><stop offset=".45" stopColor={`var(--${c.a})`} stopOpacity=".55" /><stop offset=".8" stopColor={`var(--${c.b})`} stopOpacity=".5" /><stop offset="1" stopColor={`var(--${c.b})`} stopOpacity="0" /></linearGradient>))}
+        </defs>
+        {curves.map((c, i) => (
+          <g key={i}>
+            <path d={c.d} fill="none" stroke={`url(#bgfx-g${i})`} strokeWidth="1.1" vectorEffect="non-scaling-stroke" />
+            {!calm && (
+              <circle r="2.6" fill={`var(--${c.a})`} style={{ filter: `drop-shadow(0 0 5px var(--${c.a})) drop-shadow(0 0 12px var(--${c.a}))` }}>
+                <animateMotion path={c.d} dur={`${c.dur}s`} begin={`${c.begin}s`} repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur={`${c.dur}s`} begin={`${c.begin}s`} repeatCount="indefinite" />
+              </circle>)}
+          </g>))}
       </svg>
-      {Array.from({ length: 22 }).map((_, i) => (
-        <span key={i} className="absolute h-0.5 w-0.5 animate-pulse-ring rounded-full bg-cyan shadow-[0_0_6px_var(--cyan)]"
-          style={{ left: `${(i * 47) % 100}%`, top: `${(i * 31) % 100}%`, animationDelay: `${(i % 7) * 0.4}s` }} />
-      ))}
     </div>
   );
 }
