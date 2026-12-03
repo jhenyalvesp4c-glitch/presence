@@ -442,21 +442,22 @@ function Library({ projectId }: { projectId: string }) {
                 const on = d.id === selId;
                 return (
                   <div key={d.id} role="button" tabIndex={0} onClick={() => setSelId(d.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelId(d.id); } }} style={{ ...tint(d.color), "--rail": `var(--${d.color})`, animationDelay: `${i * 0.05}s` } as CSSProperties}
-                    className={`ex-card ex-glass group relative flex cursor-pointer items-start gap-3 p-4 text-left animate-rise ${on ? "!border-[color-mix(in_oklab,var(--cyan)_60%,transparent)] shadow-[0_0_40px_-12px_var(--cyan)]" : ""}`}>
-                    <span className="icon-tile h-11 w-11 shrink-0 transition group-hover:scale-110 group-hover:rotate-3">{d.login ? <KeyRound size={18} /> : <FileText size={18} />}</span>
+                    className={`ex-card ex-glass group relative flex cursor-pointer items-start gap-2.5 !p-3 text-left animate-rise ${on ? "!border-[color-mix(in_oklab,var(--cyan)_60%,transparent)] shadow-[0_0_40px_-12px_var(--cyan)]" : ""}`}>
+                    <span className="icon-tile h-9 w-9 shrink-0 transition group-hover:scale-110 group-hover:rotate-3">{d.login ? <KeyRound size={15} /> : <FileText size={15} />}</span>
                     <span className="min-w-0 flex-1 overflow-hidden">
-                      <span className="line-clamp-2 break-words text-sm font-semibold">{d.title}</span>
-                      <span className={`mt-1 text-[0.72rem] leading-snug text-muted-foreground [overflow-wrap:anywhere] ${grid ? "line-clamp-3" : "block truncate"}`}>{d.desc}</span>
-                      <span className="tag mt-2 inline-block">{d.kind}</span>
+                      <span className="line-clamp-2 break-words text-[0.82rem] font-semibold leading-tight">{d.title}</span>
+                      <span className={`mt-0.5 text-[0.68rem] leading-snug text-muted-foreground [overflow-wrap:anywhere] ${grid ? "line-clamp-1" : "block truncate"}`}>{d.desc}</span>
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><span className="tag !px-2 !py-0.5 !text-[0.62rem]">{d.kind}</span>
                       {d.kind === "Treinamento" && !!d.steps?.length && (
-                        <span className="mt-2 flex flex-wrap gap-1.5" data-testid="card-links">
+                        <span className="contents" data-testid="card-links">
                           {d.steps.slice(0, 3).map((l) => { const { label, url, drive } = parseTrainingLink(l); return url ? (
-                            <ExternalAnchor key={l} href={url} className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold transition hover:-translate-y-0.5 ${drive ? "border-white/25 bg-white/10 text-foreground hover:bg-white/15 hover:shadow-[0_0_20px_-6px_#2684fc]" : "border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20 hover:shadow-[0_0_18px_-6px_var(--emerald)]"}`}>
-                              {drive ? <DriveLogo size={13} /> : <ExternalLink size={11} className="shrink-0" />}<span className="truncate">{label}</span>
+                            <ExternalAnchor key={l} href={url} className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[0.68rem] font-semibold transition hover:-translate-y-0.5 ${drive ? "border-white/25 bg-white/10 text-foreground hover:bg-white/15 hover:shadow-[0_0_20px_-6px_#2684fc]" : "border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20 hover:shadow-[0_0_18px_-6px_var(--emerald)]"}`}>
+                              {drive ? <DriveLogo size={12} /> : <ExternalLink size={10} className="shrink-0" />}<span className="truncate">{label}</span>
                             </ExternalAnchor>) : null; })}
                           {d.steps.length > 3 && <span className="self-center text-[0.68rem] text-muted-foreground">+{d.steps.length - 3}</span>}
                         </span>
                       )}
+                      </span>
                     </span>
                     <span role="button" onClick={(e) => { e.stopPropagation(); toggleFav(d.id); }} className="transition hover:scale-125">
                       <Star size={15} className={d.fav ? "fill-amber text-amber drop-shadow-[0_0_6px_var(--amber)]" : "text-muted-foreground"} />
