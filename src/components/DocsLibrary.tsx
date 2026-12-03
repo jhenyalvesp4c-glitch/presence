@@ -436,24 +436,33 @@ function Library({ projectId }: { projectId: string }) {
                 onOpenDoc={(id) => setSelId(id)} onOpenLogin={(id) => { setCur("log"); setOpen((o) => ({ ...o, log: true })); setSelId(id); }} /></div>;
             })()}
 
-            <div className={`mt-4 grid gap-3 ${grid ? "sm:grid-cols-2" : ""}`}>
-              {shown.length === 0 && <div className="sm:col-span-2"><p className="py-6 text-center text-sm text-muted-foreground">Pasta vazia. Crie o primeiro documento ✦</p>{!q && folder.id !== "log" && <DocAi create folderName={folder.name} defaultKind={defaultKindOf(folder.name)} onApply={async (d) => createFromDictation(d)} />}</div>}
+            <div className={`mt-4 grid gap-3 ${grid ? "grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]" : ""}`}>
+              {shown.length === 0 && <div className="col-span-full"><p className="py-6 text-center text-sm text-muted-foreground">Pasta vazia. Crie o primeiro documento ✦</p>{!q && folder.id !== "log" && <DocAi create folderName={folder.name} defaultKind={defaultKindOf(folder.name)} onApply={async (d) => createFromDictation(d)} />}</div>}
               {shown.map((d, i) => {
                 const on = d.id === selId;
                 return (
-                  <button key={d.id} onClick={() => setSelId(d.id)} style={{ ...tint(d.color), "--rail": `var(--${d.color})`, animationDelay: `${i * 0.05}s` } as CSSProperties}
-                    className={`ex-card ex-glass group relative flex items-start gap-3 p-4 text-left animate-rise ${on ? "!border-[color-mix(in_oklab,var(--cyan)_60%,transparent)] shadow-[0_0_40px_-12px_var(--cyan)]" : ""}`}>
+                  <div key={d.id} role="button" tabIndex={0} onClick={() => setSelId(d.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelId(d.id); } }} style={{ ...tint(d.color), "--rail": `var(--${d.color})`, animationDelay: `${i * 0.05}s` } as CSSProperties}
+                    className={`ex-card ex-glass group relative flex cursor-pointer items-start gap-3 p-4 text-left animate-rise ${on ? "!border-[color-mix(in_oklab,var(--cyan)_60%,transparent)] shadow-[0_0_40px_-12px_var(--cyan)]" : ""}`}>
                     <span className="icon-tile h-11 w-11 shrink-0 transition group-hover:scale-110 group-hover:rotate-3">{d.login ? <KeyRound size={18} /> : <FileText size={18} />}</span>
                     <span className="min-w-0 flex-1 overflow-hidden">
                       <span className="line-clamp-2 break-words text-sm font-semibold">{d.title}</span>
                       <span className={`mt-1 text-[0.72rem] leading-snug text-muted-foreground [overflow-wrap:anywhere] ${grid ? "line-clamp-3" : "block truncate"}`}>{d.desc}</span>
                       <span className="tag mt-2 inline-block">{d.kind}</span>
+                      {d.kind === "Treinamento" && !!d.steps?.length && (
+                        <span className="mt-2 flex flex-wrap gap-1.5" data-testid="card-links">
+                          {d.steps.slice(0, 3).map((l) => { const { label, url } = parseTrainingLink(l); return url ? (
+                            <ExternalAnchor key={l} href={url} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[0.7rem] font-medium text-emerald transition hover:-translate-y-0.5 hover:bg-emerald/20 hover:shadow-[0_0_18px_-6px_var(--emerald)]">
+                              <ExternalLink size={11} className="shrink-0" /><span className="truncate">{label}</span>
+                            </ExternalAnchor>) : null; })}
+                          {d.steps.length > 3 && <span className="self-center text-[0.68rem] text-muted-foreground">+{d.steps.length - 3}</span>}
+                        </span>
+                      )}
                     </span>
                     <span role="button" onClick={(e) => { e.stopPropagation(); toggleFav(d.id); }} className="transition hover:scale-125">
                       <Star size={15} className={d.fav ? "fill-amber text-amber drop-shadow-[0_0_6px_var(--amber)]" : "text-muted-foreground"} />
                     </span>
                     {d.login && <HoverActions onEdit={() => setEditing(d)} onDelete={() => removeLogin(d)} className="bottom-3 right-3" />}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -522,6 +531,13 @@ function Library({ projectId }: { projectId: string }) {
   );
 }
 
+/** Uma linha "Nome | link" (ou só o link) de um Treinamento. */
+function parseTrainingLink(l: string): { label: string; url?: string } {
+  const [a, ...b] = l.split("|"); const raw = b.length ? b.join("|").trim() : a!.trim(); const name = b.length ? a!.trim() : "";
+  const url = splitLinks(raw).find((p) => p.url)?.url;
+  return { label: name || (url ? url.replace(/^https?:\/\//, "").slice(0, 48) : l), ...(url ? { url } : {}) };
+}
+
 /** Links de um Treinamento ("Nome | link", um por linha): viram botões que abrem o Drive/vídeo. */
 function TrainingLinks({ lines }: { lines: string[] }) {
   return (
@@ -529,9 +545,7 @@ function TrainingLinks({ lines }: { lines: string[] }) {
       <h4 className="font-semibold">Links do treinamento</h4>
       <ul className="mt-2 space-y-2">
         {lines.map((l) => {
-          const [a, ...b] = l.split("|"); const raw = b.length ? b.join("|").trim() : a!.trim(); const name = b.length ? a!.trim() : "";
-          const url = splitLinks(raw).find((p) => p.url)?.url;
-          const label = name || (url ? url.replace(/^https?:\/\//, "").slice(0, 48) : l);
+          const { label, url } = parseTrainingLink(l);
           return (
             <li key={l}>
               {url ? (
