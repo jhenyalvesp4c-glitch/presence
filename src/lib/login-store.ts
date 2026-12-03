@@ -1,12 +1,16 @@
 /** Logins e senhas: ficam SÓ neste navegador (localStorage), nunca no banco, na IA ou no segundo cérebro. A ficha do cliente e a Documentação ("Logins dos Dossiês") leem e gravam o mesmo lugar. */
 export const LOGINS_KEY = "presence.logins.v1";
+/** Cada projeto tem a sua lista de logins (o projeto padrão mantém a chave antiga). A tela de Demandas define o projeto ativo. */
+let scope: string | null = null;
+export const setLoginScope = (projectId: string | null) => { scope = projectId; };
+export const loginsKey = () => (scope ? `${LOGINS_KEY}.${scope}` : LOGINS_KEY);
 export type StoredLogin = { id: string; title: string; desc: string; kind: string; color: string; updated: string; fav?: boolean; login?: { user: string; pass: string; owner: string; dossier?: string } };
 
 export function readLoginDocs(): StoredLogin[] {
-  try { const v = JSON.parse(localStorage.getItem(LOGINS_KEY) ?? "null"); return Array.isArray(v) ? (v as StoredLogin[]) : []; } catch { return []; }
+  try { const v = JSON.parse(localStorage.getItem(loginsKey()) ?? "null"); return Array.isArray(v) ? (v as StoredLogin[]) : []; } catch { return []; }
 }
 export function writeLoginDocs(list: StoredLogin[]) {
-  try { localStorage.setItem(LOGINS_KEY, JSON.stringify(list)); window.dispatchEvent(new Event("orion:logins")); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(loginsKey(), JSON.stringify(list)); window.dispatchEvent(new Event("orion:logins")); } catch { /* sem armazenamento */ }
 }
 /** O login criado a partir de um acesso da ficha do cliente (id estável: dá para achar, atualizar e apagar junto). */
 export const accessLoginId = (accessId: string) => `a-${accessId}`;

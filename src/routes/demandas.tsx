@@ -4,6 +4,7 @@ import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
+import { setLoginScope } from "@/lib/login-store";
 import { DossierBoard } from "@/components/dossier-board";
 import { loadLibraryRows } from "@/lib/data/library";
 import { useClients } from "@/lib/data/clients";
@@ -136,6 +137,7 @@ function Demandas() {
   }, []);
   const pid: string | null = known === null ? null : projeto && known.some((p) => p.id === projeto) ? projeto : known.length === 0 || known.some((p) => p.id === defaultProjectId()) ? defaultProjectId() : known[0]!.id;
   const project = known?.find((x) => x.id === pid);
+  setLoginScope(pid && pid !== defaultProjectId() ? pid : null); // logins (só no navegador) separados por projeto
   // Quantidade de documentos do projeto (o padrão tem os 19 exemplos do app; os outros começam zerados).
   const [docN, setDocN] = useState(0);
   useEffect(() => {
