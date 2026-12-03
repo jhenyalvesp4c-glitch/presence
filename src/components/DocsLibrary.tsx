@@ -10,8 +10,11 @@ import { backdropProps } from "@/lib/backdrop";
 import {
   BookOpen, Check, ChevronDown, ChevronRight, ClipboardList, Copy, Download, Link2, Rocket, Eye, EyeOff, FileText, FileVideo, Folder,
   FolderOpen, FolderPlus, GraduationCap, KeyRound, LayoutGrid, Lightbulb, List, MoreHorizontal, Plus, Search, Send,
-  Sparkles, Star, Trash2, User, Users, X, LayoutTemplate, Files, Paperclip, ArrowRight, Pencil, ClipboardCopy,
+  Sparkles, Star, Trash2, User, Users, X, LayoutTemplate, Files, Paperclip, ArrowRight, Pencil, ClipboardCopy, MonitorPlay, ExternalLink,
 } from "lucide-react";
+import { Linkified } from "@/components/Linkified";
+import { ExternalAnchor } from "@/components/ExternalLink";
+import { splitLinks } from "@/lib/linkify";
 import { TrainingScripts } from "@/components/TrainingScripts";
 import { ClientsView } from "@/components/ClientsView";
 import { DossierHub } from "@/components/DossierHub";
@@ -139,7 +142,7 @@ function applyRows(base: FolderT[], rows: { docs: DocRow[]; folders: FolderRow[]
   return out;
 }
 
-const defaultKindOf = (name: string) => (/tutor/i.test(name) ? "Tutorial" : /process/i.test(name) ? "Processo" : "Tutorial");
+const defaultKindOf = (name: string) => (/treinam/i.test(name) ? "Treinamento" : /tutor/i.test(name) ? "Tutorial" : /process/i.test(name) ? "Processo" : "Tutorial");
 const allDocs = (fs: FolderT[]): (Doc & { folder: string })[] =>
   fs.flatMap((f) => [...f.docs.map((d) => ({ ...d, folder: f.name })), ...allDocs(f.subs ?? []).map((d) => d)]);
 const countDocs = (f: FolderT): number => f.docs.length + (f.subs ?? []).reduce((a, s) => a + countDocs(s), 0);
@@ -273,7 +276,7 @@ function Library({ projectId }: { projectId: string }) {
   };
   const addDoc = () => {
     if (cur === "log" && !q) { setEditing({ preset: "" }); return; }
-    setEditDoc({ doc: mk(`n${Date.now().toString(36)}`, "", "", "Documento", "cyan", { updated: todayLabel() }), isNew: true, folderId: folder.id });
+    setEditDoc({ doc: mk(`n${Date.now().toString(36)}`, "", "", /treinam/i.test(folder.name) ? "Treinamento" : "Documento", /treinam/i.test(folder.name) ? "emerald" : "cyan", { updated: todayLabel() }), isNew: true, folderId: folder.id });
   };
   const editExisting = (id: string) => {
     const d = docs.find((x) => x.id === id); if (!d) return;
@@ -307,7 +310,7 @@ function Library({ projectId }: { projectId: string }) {
   };
   /** Tutorial organizado a partir da fala/escrita: vira documento novo na pasta aberta. */
   const createFromDictation = async (d: DictationDoc) => {
-    const doc: Doc = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, title: d.titulo.trim().slice(0, 200), desc: descOf(d), kind: d.kind, color: ({ Tutorial: "violet", Processo: "emerald", Guia: "cyan", Checklist: "emerald", Manual: "amber" } as Record<string, string>)[d.kind] ?? "violet", updated: todayLabel(), ...(d.antes.length ? { rules: d.antes } : {}), steps: d.passos };
+    const doc: Doc = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, title: d.titulo.trim().slice(0, 200), desc: descOf(d), kind: d.kind, color: ({ Tutorial: "violet", Processo: "emerald", Guia: "cyan", Checklist: "emerald", Manual: "amber", Treinamento: "emerald" } as Record<string, string>)[d.kind] ?? "violet", updated: todayLabel(), ...(d.antes.length ? { rules: d.antes } : {}), steps: d.passos };
     await saveDocRow(docToRow(doc, folder.id));
     setTouched((t) => new Set(t).add(doc.id));
     setFolders((fs) => mapFolders(fs, folder.id, (f) => ({ ...f, docs: [doc, ...f.docs] })));
@@ -518,6 +521,33 @@ function Library({ projectId }: { projectId: string }) {
   );
 }
 
+/** Links de um Treinamento ("Nome | link", um por linha): viram botões que abrem o Drive/vídeo. */
+function TrainingLinks({ lines }: { lines: string[] }) {
+  return (
+    <div className="mt-4" data-testid="treinamento-links">
+      <h4 className="font-semibold">Links do treinamento</h4>
+      <ul className="mt-2 space-y-2">
+        {lines.map((l) => {
+          const [a, ...b] = l.split("|"); const raw = b.length ? b.join("|").trim() : a!.trim(); const name = b.length ? a!.trim() : "";
+          const url = splitLinks(raw).find((p) => p.url)?.url;
+          const label = name || (url ? url.replace(/^https?:\/\//, "").slice(0, 48) : l);
+          return (
+            <li key={l}>
+              {url ? (
+                <ExternalAnchor href={url} className="group/lk flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/5 p-3 text-[0.82rem] transition hover:-translate-y-0.5 hover:border-emerald/70 hover:bg-emerald/10 hover:shadow-[0_0_28px_-10px_var(--emerald)]">
+                  <span className="icon-tile h-9 w-9 shrink-0 !rounded-xl" style={{ "--glow": "var(--emerald)" } as CSSProperties}><MonitorPlay size={15} /></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{label}</span><span className="block truncate font-mono text-[0.62rem] text-muted-foreground">{url}</span></span>
+                  <ExternalLink size={14} className="text-emerald transition group-hover/lk:translate-x-0.5" />
+                </ExternalAnchor>
+              ) : <span className="block rounded-xl border border-border bg-secondary/25 px-3 py-2 text-[0.8rem]">{l}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function TreeNode({ f, depth, open, setOpen, cur, selId, onFolder, onDoc }: {
   f: FolderT; depth: number; open: Record<string, boolean>; setOpen: (fn: (o: Record<string, boolean>) => Record<string, boolean>) => void;
   cur: string; selId: string; onFolder: (id: string) => void; onDoc: (id: string) => void;
@@ -625,7 +655,9 @@ function DocDetail({ d, onFav, onDelete, onEditLogin, onEdit, onAi, urls }: { d?
 
       {!d.login && <DocAi folderName={d.folder} docTitle={d.title} hasSteps={!!d.steps?.length} defaultKind={d.kind} onApply={onAi} />}
       <h4 className="mt-4 font-semibold">Descrição</h4>
-      <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{d.desc}</p>
+      <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"><Linkified text={d.desc} /></p>
+
+      {d.kind === "Treinamento" && !!d.steps?.length && <TrainingLinks lines={d.steps} />}
 
       {d.login && (
         <div className="mt-4 space-y-1">
@@ -640,7 +672,7 @@ function DocDetail({ d, onFav, onDelete, onEditLogin, onEdit, onAi, urls }: { d?
         </div>
       )}
 
-      {d.steps && (
+      {d.steps && d.kind !== "Treinamento" && (
         <>
           <h4 className="mt-4 font-semibold">{fieldsOf(d.kind).steps?.label ?? "Passo a passo"}</h4>
           {d.kind === "FAQ" ? (

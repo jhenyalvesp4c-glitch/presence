@@ -6,7 +6,7 @@ const s = (v: unknown) => String(v ?? "").trim();
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(s).filter(Boolean) : s(v) ? [s(v)] : []);
 /** Pastas que já vêm no app (ficam no código, não no banco). "Logins dos Dossiês" não é oferecida: senhas não vão para o banco. */
 const SEED_FOLDERS = [{ id: "tut", name: "Tutoriais e Processos" }, { id: "reg", name: "Registros e Execuções" }, { id: "tpl", name: "Templates" }, { id: "tre", name: "Materiais de Treinamento" }, { id: "ger", name: "Documentos Gerais" }];
-const COLOR: Record<string, string> = { Tutorial: "violet", Processo: "emerald", Guia: "cyan", Checklist: "emerald", Manual: "amber", Documento: "cyan" };
+const COLOR: Record<string, string> = { Tutorial: "violet", Processo: "emerald", Guia: "cyan", Checklist: "emerald", Manual: "amber", Documento: "cyan", Treinamento: "emerald" };
 const KINDS = Object.keys(COLOR);
 const kindOf = (v: unknown) => KINDS.find((k) => k.toLowerCase() === s(v).toLowerCase()) ?? "Documento";
 const todayLabel = () => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date());

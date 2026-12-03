@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   BarChart3, BookOpen, Check, ChevronDown, ClipboardList, Compass, FileText, GraduationCap, HelpCircle, ImageIcon, LayoutTemplate, ListChecks, Loader2, MessageSquareText,
-  NotebookPen, Paperclip, PencilLine, PlayCircle, Save, Scale, ShieldCheck, Users, Workflow, X, FileSignature, Handshake, IdCard, ScrollText, type LucideIcon,
+  MonitorPlay, NotebookPen, Paperclip, PencilLine, PlayCircle, Save, Scale, ShieldCheck, Users, Workflow, X, FileSignature, Handshake, IdCard, ScrollText, type LucideIcon,
 } from "lucide-react";
 
 import { backdropProps } from "@/lib/backdrop";
@@ -19,6 +19,7 @@ export const DOC_KINDS: DocKind[] = [
   { kind: "Manual", color: "amber", Icon: BookOpen, group: "Ensinar", what: "Referência completa de uma ferramenta ou área.", example: "Manual da plataforma de atendimento" },
   { kind: "FAQ", color: "cyan", Icon: HelpCircle, group: "Ensinar", what: "Dúvidas que se repetem, com as respostas prontas.", example: "Perguntas frequentes dos coordenadores" },
   { kind: "Curso", color: "pink", Icon: GraduationCap, group: "Ensinar", what: "Conteúdo de treinamento organizado em módulos.", example: "Curso de atendimento em 5 módulos" },
+  { kind: "Treinamento", color: "emerald", Icon: MonitorPlay, group: "Ensinar", what: "Treinamento recebido: links (Drive, vídeo), descrição e observações.", example: "Treinamento de pré-implantação" },
   { kind: "Processo", color: "emerald", Icon: Workflow, group: "Fazer", what: "Sequência fixa de etapas, com quem faz o quê.", example: "Implantação de um novo polo" },
   { kind: "Checklist", color: "emerald", Icon: ListChecks, group: "Fazer", what: "Lista para conferir antes ou depois de fazer algo.", example: "Antes de disparar: o que conferir" },
   { kind: "Política", color: "amber", Icon: ShieldCheck, group: "Fazer", what: "O que pode e o que não pode, as regras da casa.", example: "Regras de uso do número" },
