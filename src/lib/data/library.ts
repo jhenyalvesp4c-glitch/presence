@@ -1,23 +1,38 @@
 /** Documentação (Biblioteca): documentos e pastas editáveis, salvos no banco (library_docs / library_folders). */
 import { must, supabase, ownerId } from "./db";
 import { BUCKET, type Attachment } from "./brain";
+import { defaultProjectId } from "../dossiers";
 
 export type DocRow = {
   id: string; folder_id: string; title: string; description: string; kind: string; color: string; fav: boolean;
   rules: string[]; steps: string[]; attachments: Attachment[]; ai_summary: string; deleted: boolean; updated_label: string;
 };
-export type FolderRow = { id: string; name: string; color: string; position: number; dossier_id?: string | null };
+export type FolderRow = { id: string; name: string; color: string; position: number; dossier_id?: string | null; /** Projeto da pasta; vazio = projeto padrão. */ project_id?: string | null };
 const DOC_COLS = "id, folder_id, title, description, kind, color, fav, rules, steps, attachments, ai_summary, deleted, updated_label";
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-export async function loadLibraryRows(): Promise<{ docs: DocRow[]; folders: FolderRow[] }> {
+/** Pasta "Geral" de um projeto que não é o padrão (nasce vazia; o projeto padrão usa as pastas de exemplo do app). */
+export const generalFolderId = (projectId: string) => `g-${projectId}`;
+
+/** Sem `projectId` devolve tudo (assistente de voz, busca); com ele, só a Documentação daquele projeto. */
+export async function loadLibraryRows(projectId?: string): Promise<{ docs: DocRow[]; folders: FolderRow[] }> {
   const [d, f] = await Promise.all([
     supabase.from("library_docs").select(DOC_COLS).order("created_at"),
-    supabase.from("library_folders").select("id, name, color, position, dossier_id").order("position").order("created_at"),
+    supabase.from("library_folders").select("id, name, color, position, dossier_id, project_id").order("position").order("created_at"),
   ]);
   const docs = (must(d) as DocRow[]).map((r) => ({ ...r, rules: arr<string>(r.rules), steps: arr<string>(r.steps), attachments: arr<Attachment>(r.attachments) }));
-  return { docs, folders: must(f) as FolderRow[] };
+  const folders = must(f) as FolderRow[];
+  if (!projectId) return { docs, folders };
+  const isDefault = projectId === defaultProjectId();
+  const mine = folders.filter((x) => (isDefault ? !x.project_id || x.project_id === projectId : x.project_id === projectId));
+  const mineIds = new Set(mine.map((x) => x.id));
+  const otherIds = new Set(folders.filter((x) => !mineIds.has(x.id)).map((x) => x.id));
+  return {
+    folders: mine,
+    // projeto padrão: também os documentos das pastas de exemplo; os demais: só os das pastas do próprio projeto
+    docs: docs.filter((d) => (isDefault ? !otherIds.has(d.folder_id) : mineIds.has(d.folder_id) || d.folder_id === generalFolderId(projectId))),
+  };
 }
 
 export async function saveDocRow(row: DocRow) {

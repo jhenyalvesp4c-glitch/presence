@@ -11,8 +11,8 @@ const TONES: Playbook["tone"][] = ["cyan", "violet", "emerald", "amber"];
 const fld = "w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-cyan/50 focus:bg-white/[0.05]";
 const lines = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
 
-export function PlaybookEditor({ playbook, onClose }: { playbook: Playbook | null; onClose: () => void }) {
-  const acts = usePlaybookActions(), builtin = !!playbook && PLAYBOOKS.some((b) => b.id === playbook.id);
+export function PlaybookEditor({ playbook, projectId, onClose }: { playbook: Playbook | null; projectId: string; onClose: () => void }) {
+  const acts = usePlaybookActions(projectId), builtin = !!playbook && PLAYBOOKS.some((b) => b.id === playbook.id);
   const [name, setName] = useState(playbook?.name ?? ""), [tagline, setTagline] = useState(playbook?.tagline ?? ""), [tone, setTone] = useState<Playbook["tone"]>(playbook?.tone ?? "cyan");
   const [steps, setSteps] = useState<PlaybookStep[]>(playbook?.steps ?? []), [docs, setDocs] = useState<StarterDoc[]>(playbook?.docs ?? []), [check, setCheck] = useState((playbook?.checklist ?? []).join("\n"));
   const busy = acts.save.isPending || acts.remove.isPending || acts.restore.isPending;

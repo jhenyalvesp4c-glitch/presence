@@ -845,3 +845,13 @@ html[data-lock="1"] { height: 100%; overflow-x: hidden; }
 .db-back-actions .db-del:hover { color: var(--destructive); border-color: color-mix(in oklab, var(--destructive) 55%, transparent); }
 .db-empty { display: grid; justify-items: center; gap: .5rem; text-align: center; padding: 2rem 1rem; border-radius: 1.5rem; }
 @media (prefers-reduced-motion: reduce) { .db-cell, .db-hero, .db-panel, .db-edge { animation: none !important; } .db-edge.ds-edge-sample::before { animation: none !important; } .db-sheen { display: none; } }
+
+/* filtro por projeto do calendário */
+.cal-proj.ds-segmented { width: 100%; flex-wrap: wrap; padding: 4px; gap: 4px; border-radius: 1rem; background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.09); backdrop-filter: blur(8px); margin-bottom: .9rem; }
+.cal-proj.ds-segmented button { position: relative; height: 36px; padding: 0 .85rem; border-radius: .75rem; font-size: .76rem; background: transparent !important; box-shadow: none !important; color: rgba(255,255,255,.62); transition: color .25s, transform .15s; }
+.cal-proj.ds-segmented button:hover { color: #fff; }
+.cal-proj.ds-segmented button:active { transform: scale(.96); }
+.cal-proj.ds-segmented button.ds-active { color: #fff; font-weight: 600; }
+.cal-proj-pill { position: absolute; inset: 0; border-radius: .75rem; background: linear-gradient(120deg, color-mix(in oklab, var(--glow) 80%, var(--violet)), color-mix(in oklab, var(--glow) 55%, transparent)); box-shadow: 0 0 22px -4px var(--glow), inset 0 1px 0 rgba(255,255,255,.3); opacity: .85; }
+.cal-proj-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--glow); box-shadow: 0 0 9px var(--glow); }
+.cal-proj-n { font: 500 .62rem var(--font-mono, monospace); padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.12); }

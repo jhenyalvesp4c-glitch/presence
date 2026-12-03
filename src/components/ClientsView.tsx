@@ -313,7 +313,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
         </div>
 
         {ligarWa && <ClientWhatsLinks clients={clients} onClose={() => setLigarWa(false)} />}
-        {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} onClose={() => setPadrao(false)} />}
+        {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
         <div className={`grid gap-4 ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
           <section className={vista === "cards" ? "" : "glass overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (

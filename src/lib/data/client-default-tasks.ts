@@ -2,31 +2,38 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { cleanTemplate, missingTitles, SEED_DEFAULT_TASKS } from "../default-tasks";
+import { defaultProjectId } from "../dossiers";
 import { must, supabase } from "./db";
 import { createTaskRow, ensureClientCategory, nextClientOrder } from "./tasks";
 
 type Row = { id: string; kind: "task" | "off"; title: string; position: number };
 export type DefaultTemplate = { titles: string[]; auto: boolean; saved: boolean };
 
-export async function loadTemplate(): Promise<DefaultTemplate> {
-  const rows = must(await supabase.from("client_default_tasks").select("id, kind, title, position").order("position")) as Row[];
+/** Filtro do projeto: o padrão também enxerga as linhas antigas (sem projeto). */
+const inProject = (q: any, projectId: string) => (projectId === defaultProjectId() ? q.or(`project_id.is.null,project_id.eq.${projectId}`) : q.eq("project_id", projectId));
+
+export async function loadTemplate(projectId: string = defaultProjectId()): Promise<DefaultTemplate> {
+  const rows = must(await inProject(supabase.from("client_default_tasks").select("id, kind, title, position").order("position"), projectId)) as Row[];
   const tasks = rows.filter((r) => r.kind === "task").map((r) => r.title).filter(Boolean), off = rows.some((r) => r.kind === "off");
-  // sem nada salvo, vale o modelo que já vem com o Orion
-  return { titles: tasks.length || off ? tasks : SEED_DEFAULT_TASKS, auto: !off, saved: rows.length > 0 };
+  // sem nada salvo: o projeto padrão usa o modelo que já vem com o Orion; os outros começam sem tarefas (cada projeto monta o seu)
+  return { titles: tasks.length || off ? tasks : projectId === defaultProjectId() ? SEED_DEFAULT_TASKS : [], auto: !off, saved: rows.length > 0 };
 }
-export const useDefaultTemplate = () => useQuery({ queryKey: ["client-default-tasks"], queryFn: loadTemplate });
+export const useDefaultTemplate = (projectId: string = defaultProjectId()) => useQuery({ queryKey: ["client-default-tasks", projectId], queryFn: () => loadTemplate(projectId) });
 
 /** Grava o modelo (lista de títulos + criar automático ligado/desligado). */
-export async function saveTemplate(titles: string[], auto: boolean): Promise<void> {
+export async function saveTemplate(titles: string[], auto: boolean, projectId: string = defaultProjectId()): Promise<void> {
   const clean = cleanTemplate(titles);
-  must(await supabase.from("client_default_tasks").delete().not("id", "is", null).select("id"));
-  const rows = [...clean.map((title, position) => ({ kind: "task", title, position })), ...(auto ? [] : [{ kind: "off", title: "", position: 0 }])];
+  must(await inProject(supabase.from("client_default_tasks").delete().not("id", "is", null), projectId).select("id"));
+  const project_id = projectId === defaultProjectId() ? null : projectId;
+  const rows = [...clean.map((title, position) => ({ kind: "task", title, position, project_id })), ...(auto ? [] : [{ kind: "off", title: "", position: 0, project_id }])];
   if (rows.length) must(await supabase.from("client_default_tasks").insert(rows).select("id"));
 }
 
 /** Cria as tarefas do modelo para o cliente, uma depois da outra (a ordem de criação é a ordem das etapas). Não repete as que ele já tem. */
 export async function createDefaultTasks(clientId: string, opts: { force?: boolean } = {}): Promise<number> {
-  const tpl = await loadTemplate();
+  // o modelo é o do projeto do cliente
+  const proj = (must(await supabase.from("clients").select("project_id").eq("id", clientId).limit(1)) as { project_id: string }[])[0]?.project_id;
+  const tpl = await loadTemplate(proj);
   if (!tpl.titles.length || (!tpl.auto && !opts.force)) return 0;
   const have = must(await supabase.from("tasks").select("title").eq("client_id", clientId)) as { title: string }[];
   const todo = missingTitles(tpl.titles, have.map((h) => h.title));
@@ -46,9 +53,9 @@ export async function clientsWithoutTasks(ids: string[]): Promise<string[]> {
   return ids.filter((id) => !have.has(id));
 }
 
-export function useSaveDefaultTemplate() {
+export function useSaveDefaultTemplate(projectId: string = defaultProjectId()) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (v: { titles: string[]; auto: boolean }) => saveTemplate(v.titles, v.auto), onSuccess: () => qc.invalidateQueries({ queryKey: ["client-default-tasks"] }) });
+  return useMutation({ mutationFn: (v: { titles: string[]; auto: boolean }) => saveTemplate(v.titles, v.auto, projectId), onSuccess: () => qc.invalidateQueries({ queryKey: ["client-default-tasks"] }) });
 }
 
 /** Apaga uma tarefa (usado ao deixar um cliente igual ao padrão). */

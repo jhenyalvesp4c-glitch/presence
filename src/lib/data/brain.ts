@@ -133,8 +133,10 @@ export async function deleteMirrors(refIds: string[]) {
 
 const mirrorHash = new Map<string, string>();
 /** Deixa os espelhos iguais à Documentação: cria/atualiza o que mudou e apaga o que não existe mais. */
-export async function syncMirrors(list: Mirror[]) {
-  const existing = (must(await supabase.from("brain_entries").select("ref_id").eq("source", "documentacao")) as { ref_id: string | null }[]).map((r) => r.ref_id).filter((r): r is string => !!r);
+/** `scope`: refs de projetos que não são o padrão começam com `px:<projeto>:`; cada projeto só apaga os espelhos que são dele. */
+export async function syncMirrors(list: Mirror[], scope?: string) {
+  const mine = (r: string) => (scope ? r.startsWith(`px:${scope}:`) : !r.startsWith("px:"));
+  const existing = (must(await supabase.from("brain_entries").select("ref_id").eq("source", "documentacao")) as { ref_id: string | null }[]).map((r) => r.ref_id).filter((r): r is string => !!r && mine(r));
   const keep = new Set(list.map((m) => m.refId)), known = new Set(existing);
   const hash = (m: Mirror) => JSON.stringify([m.title, m.text, m.dossier ?? "", m.attachments ?? [], m.summary ?? ""]);
   const changed = list.filter((m) => !known.has(m.refId) || mirrorHash.get(m.refId) !== hash(m));

@@ -49,7 +49,7 @@ export async function runPlaybook(projectId: string, plan: Plan, input: RunInput
   else {
     const count = (must(await supabase.from("library_folders").select("id")) as unknown[]).length;
     folderId = `f${Date.now().toString(36)}${rid()}`;
-    await saveFolderRow({ id: folderId, name: plan.clientName.slice(0, 80), color: "cyan", position: count, dossier_id: dossier.id });
+    await saveFolderRow({ id: folderId, name: plan.clientName.slice(0, 80), color: "cyan", position: count, dossier_id: dossier.id, project_id: projectId });
     created.pasta = true;
   }
   const haveDocs = new Set((must(await supabase.from("library_docs").select("title").eq("folder_id", folderId)) as { title: string }[]).map((d) => norm(d.title)));

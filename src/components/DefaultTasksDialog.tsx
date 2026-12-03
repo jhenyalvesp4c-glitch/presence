@@ -8,8 +8,8 @@ import { cleanTemplate, planApply } from "@/lib/default-tasks";
 import { clientsWithoutTasks, createDefaultTasks, deleteTaskById, useDefaultTemplate, useSaveDefaultTemplate } from "@/lib/data/client-default-tasks";
 
 /** Tarefas que todo cliente novo ganha (e que dá para editar depois, cliente a cliente, como qualquer tarefa). */
-export function DefaultTasksDialog({ clientIds, onClose }: { clientIds: string[]; onClose: () => void }) {
-  const tpl = useDefaultTemplate(), save = useSaveDefaultTemplate(), qc = useQueryClient();
+export function DefaultTasksDialog({ clientIds, projectId, onClose }: { clientIds: string[]; projectId: string; onClose: () => void }) {
+  const tpl = useDefaultTemplate(projectId), save = useSaveDefaultTemplate(projectId), qc = useQueryClient();
   const [titles, setTitles] = useState<string[]>([]), [auto, setAuto] = useState(true), [ready, setReady] = useState(false), [applying, setApplying] = useState(false);
   useEffect(() => { if (tpl.data && !ready) { setTitles(tpl.data.titles); setAuto(tpl.data.auto); setReady(true); } }, [tpl.data, ready]);
   const set = (i: number, v: string) => setTitles((l) => l.map((x, k) => (k === i ? v : x)));
@@ -64,8 +64,8 @@ export function DefaultTasksDialog({ clientIds, onClose }: { clientIds: string[]
 }
 
 /** Aplica o padrão num cliente que já tem tarefas: cria as que faltam e deixa escolher quais das tarefas dele que não estão no padrão apagar. */
-export function ApplyDefaultDialog({ client, tasks, onClose }: { client: { id: string; name: string }; tasks: { id: string; title: string; done: boolean }[]; onClose: () => void }) {
-  const tpl = useDefaultTemplate(), qc = useQueryClient(), [drop, setDrop] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
+export function ApplyDefaultDialog({ client, tasks, onClose }: { client: { id: string; name: string; projectId?: string | undefined }; tasks: { id: string; title: string; done: boolean }[]; onClose: () => void }) {
+  const tpl = useDefaultTemplate(client.projectId), qc = useQueryClient(), [drop, setDrop] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
   if (!tpl.data) return null;
   const plan = planApply(tpl.data.titles, tasks);
   const toggle = (id: string) => setDrop((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });

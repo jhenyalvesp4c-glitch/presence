@@ -19,6 +19,8 @@ export type CalItem = {
   notes?: string | undefined;
   color: string;
   dossierId?: string | undefined;
+  /** Projeto da tarefa; vazio = pessoal (sem projeto). */
+  projectId?: string | undefined;
   done: boolean;
   priority: Priority;
 };
@@ -40,7 +42,7 @@ export function calendarItems(tasks: Task[], compId: string | undefined): CalIte
         id: t.id, kind: comp ? "compromisso" : "tarefa", title: t.title, date: t.due_date!,
         time: hm(t.due_time), end: hm(t.due_time) ? hm(t.end_time) : undefined,
         place: t.place || undefined, notes: t.description || undefined,
-        color: t.color || (comp ? "violet" : "cyan"), dossierId: t.dossier_id || undefined,
+        color: t.color || (comp ? "violet" : "cyan"), dossierId: t.dossier_id || undefined, projectId: t.project_id || undefined,
         done: t.done, priority: t.priority,
       };
     });

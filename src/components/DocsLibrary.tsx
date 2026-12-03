@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { signedUrls, syncMirrors, type Attachment, type Mirror } from "@/lib/data/brain";
-import { loadLibraryRows, removeDocRow, removeFiles, removeFolderRow, saveDocRow, saveFolderRow, type DocRow, type FolderRow } from "@/lib/data/library";
+import { defaultProjectId } from "@/lib/dossiers";
+import { generalFolderId, loadLibraryRows, removeDocRow, removeFiles, removeFolderRow, saveDocRow, saveFolderRow, type DocRow, type FolderRow } from "@/lib/data/library";
 import { DocEditor, type EditableDoc } from "@/components/library-doc-editor";
 import { fieldsOf } from "@/lib/library-doc-fields";
 import { toast } from "sonner";
@@ -130,7 +131,7 @@ function applyRows(base: FolderT[], rows: { docs: DocRow[]; folders: FolderRow[]
   for (const r of rows.docs) {
     const cur = allDocs(out).find((d) => d.id === r.id);
     if (r.deleted) { out = dropDoc(out, r.id); continue; }
-    const target = findFolder(out, r.folder_id) ? r.folder_id : "ger";
+    const target = findFolder(out, r.folder_id) ? r.folder_id : findFolder(out, "ger") ? "ger" : (out[0]?.id ?? "ger");
     const doc = rowToDoc(r, cur);
     if (cur && folderIdOf(out, r.id) === target) out = mapFolders(out, target, (f) => ({ ...f, docs: f.docs.map((d) => (d.id === r.id ? doc : d)) }));
     else out = mapFolders(dropDoc(out, r.id), target, (f) => ({ ...f, docs: [doc, ...f.docs] }));
@@ -163,15 +164,17 @@ export function DocsLibrary({ projectId, initialSection, onOpenClients }: { proj
           </button>
         ))}
       </div>
-      {section === "lib" ? <Library projectId={projectId} /> : section === "tre" ? <TrainingScripts projectId={projectId} /> : <PlaybooksView projectId={projectId} onOpenClients={() => onOpenClients?.()} onOpenLibrary={() => setSection("lib")} />}
+      {section === "lib" ? <Library key={projectId} projectId={projectId} /> : section === "tre" ? <TrainingScripts projectId={projectId} /> : <PlaybooksView projectId={projectId} onOpenClients={() => onOpenClients?.()} onOpenLibrary={() => setSection("lib")} />}
     </div>
   );
 }
 
 function Library({ projectId }: { projectId: string }) {
-  const [folders, setFolders] = useState(() => withoutHidden(seedFolders));
+  // Projeto padrão: pastas de exemplo do app. Outros projetos: começam só com a pasta "Geral", vazia.
+  const isDefault = projectId === defaultProjectId();
+  const [folders, setFolders] = useState<FolderT[]>(() => (isDefault ? withoutHidden(seedFolders) : [{ id: generalFolderId(projectId), name: "Geral", icon: Folder, color: "cyan", docs: [] }]));
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [cur, setCur] = useState("tut");
+  const [cur, setCur] = useState(isDefault ? "tut" : generalFolderId(projectId));
   const [selId, setSelId] = useState("d1");
   const [grid, setGrid] = useState(true);
   const [q, setQ] = useState("");
@@ -189,16 +192,16 @@ function Library({ projectId }: { projectId: string }) {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = loadLogins();
+    const saved = isDefault ? loadLogins() : null;
     if (saved) setFolders((fs) => mapFolders(fs, "log", (f) => ({ ...f, docs: saved })));
     setLoaded(true);
-    loadLibraryRows().then((rows) => {
-      setFolders((fs) => withoutHidden(applyRows(fs, rows)));
+    loadLibraryRows(projectId).then((rows) => {
+      setFolders((fs) => (isDefault ? withoutHidden(applyRows(fs, rows)) : applyRows(fs, rows)));
       setTouched(new Set(rows.docs.filter((d) => !d.deleted).map((d) => d.id)));
     }).catch((e: Error) => toast.error(`Não consegui carregar a Documentação: ${e.message}`));
     loadProjectState(projectId).then((st) => { setDossiers(st.ds.dossiers.map((d) => d.name)); setDossierList(st.ds.dossiers.map((d) => ({ id: d.id, name: d.name }))); }).catch(() => undefined);
   }, [projectId]);
-  useEffect(() => { if (loaded) saveLogins(findFolder(folders, "log")?.docs ?? []); }, [folders, loaded]);
+  useEffect(() => { if (loaded && isDefault) saveLogins(findFolder(folders, "log")?.docs ?? []); }, [folders, loaded, isDefault]);
   // acessos criados na ficha do cliente entram aqui na hora
   useEffect(() => {
     const h = () => { const saved = loadLogins(); if (saved) setFolders((fs) => mapFolders(fs, "log", (f) => ({ ...f, docs: saved }))); };
@@ -223,14 +226,14 @@ function Library({ projectId }: { projectId: string }) {
     for (const d of allDocs(folders)) {
       if (d.login || !touched.has(d.id)) continue; // só o que a usuária criou ou editou (os exemplos intactos não entram)
       list.push({
-        refId: `doc:${d.id}`, title: d.title, ...(dossierByFolder.get(d.folder) ? { dossier: dossierByFolder.get(d.folder)! } : {}),
+        refId: isDefault ? `doc:${d.id}` : `px:${projectId}:doc:${d.id}`, title: d.title, ...(dossierByFolder.get(d.folder) ? { dossier: dossierByFolder.get(d.folder)! } : {}),
         text: [`${d.kind} na pasta ${d.folder}.`, d.desc, d.rules?.length ? `${fieldsOf(d.kind).rules?.label ?? "Regras importantes"}:\n- ${d.rules.join("\n- ")}` : "", d.steps?.length ? `${fieldsOf(d.kind).steps?.label ?? "Passo a passo"}:\n${d.steps.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : ""].filter(Boolean).join("\n"),
         attachments: d.attachments ?? [], summary: d.summary ?? "",
       });
     }
-    const t = setTimeout(() => { syncMirrors(list).catch(() => undefined); }, 900);
+    const t = setTimeout(() => { syncMirrors(list, isDefault ? undefined : projectId).catch(() => undefined); }, 900);
     return () => clearTimeout(t);
-  }, [folders, loaded, touched, dossierList]);
+  }, [folders, loaded, touched, dossierList, isDefault, projectId]);
 
   const saveLogin = (d: Doc) => {
     setFolders((fs) => mapFolders(fs, "log", (f) => ({ ...f, docs: f.docs.some((x) => x.id === d.id) ? f.docs.map((x) => (x.id === d.id ? d : x)) : [d, ...f.docs] })));
@@ -326,7 +329,7 @@ function Library({ projectId }: { projectId: string }) {
     const id = `f${Date.now().toString(36)}`;
     const dossierId = newFolderDossier || null;
     setFolders((fs) => [...fs, { id, name: newFolder.trim(), icon: Folder, color: "cyan", docs: [], dossierId }]);
-    saveFolderRow({ id, name: newFolder.trim(), color: "cyan", position: folders.length, dossier_id: dossierId }).catch((e: Error) => toast.error(`Não consegui salvar a pasta: ${e.message}`));
+    saveFolderRow({ id, name: newFolder.trim(), color: "cyan", position: folders.length, dossier_id: dossierId, project_id: projectId }).catch((e: Error) => toast.error(`Não consegui salvar a pasta: ${e.message}`));
     setCur(id); setNewFolder(null); setNewFolderDossier("");
   };
   const deleteFolder = (f: FolderT) => {

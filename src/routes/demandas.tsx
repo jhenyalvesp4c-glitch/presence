@@ -5,6 +5,7 @@ import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
 import { DossierBoard } from "@/components/dossier-board";
+import { loadLibraryRows } from "@/lib/data/library";
 import { useClients } from "@/lib/data/clients";
 import type { Project } from "@/lib/projects";
 import { nextCode, type DType, type Demand, type Hist, type Priority, type PoloExec, type Status } from "@/lib/demands";
@@ -135,6 +136,19 @@ function Demandas() {
   }, []);
   const pid: string | null = known === null ? null : projeto && known.some((p) => p.id === projeto) ? projeto : known.length === 0 || known.some((p) => p.id === defaultProjectId()) ? defaultProjectId() : known[0]!.id;
   const project = known?.find((x) => x.id === pid);
+  // Quantidade de documentos do projeto (o padrão tem os 19 exemplos do app; os outros começam zerados).
+  const [docN, setDocN] = useState(0);
+  useEffect(() => {
+    if (!pid) return;
+    if (pid === defaultProjectId()) { setDocN(19); return; }
+    let alive = true;
+    loadLibraryRows(pid).then((r) => alive && setDocN(r.docs.filter((d) => !d.deleted).length)).catch(() => alive && setDocN(0));
+    return () => { alive = false; };
+  }, [pid]);
+  const calProjects = useMemo(() => [
+    { id: defaultProjectId(), name: defaultProjectId() === P4C_ID ? "P4C" : "Meu projeto", color: "cyan" },
+    ...(known ?? []).map((p, i) => ({ id: p.id, name: p.name, color: ["violet", "emerald", "amber", "pink"][i % 4]! })),
+  ], [known]);
   // Dossiês (polos no P4C) e notas do projeto: no banco.
   const [st, setSt, stReady] = useDbState<ProjectState>(
     pid, { ds: { label: DEFAULT_LABEL, dossiers: [] }, notes: [] },
@@ -374,7 +388,7 @@ function Demandas() {
     { k: "clientes" as const, label: "Clientes", sub: "Carteira e fichas", icon: Users, color: "amber", n: clientsQ.data?.length ?? 0 },
     { k: "agenda" as const, label: "Calendário", sub: "Compromissos", icon: Calendar, color: "emerald", n: appts.length },
     { k: "dossies" as const, label: L.plural, sub: "Cadastro", icon: Folder, color: "pink", n: ds.dossiers.length },
-    { k: "docs" as const, label: "Documentação", sub: "Biblioteca", icon: FolderOpen, color: "violet", n: 19 },
+    { k: "docs" as const, label: "Documentação", sub: "Biblioteca", icon: FolderOpen, color: "violet", n: docN },
     { k: "reunioes" as const, label: "Reuniões", sub: "Atas e decisões", icon: Mic, color: "violet", n: meetingCount },
     { k: "overview" as const, label: "Demandas antigas", sub: "Histórico e Kanban", icon: LayoutGrid, color: "cyan", n: items.length },
   ];
@@ -503,7 +517,7 @@ function Demandas() {
           ) : tab === "docs" ? (
             <DocsLibrary projectId={pid ?? defaultProjectId()} initialSection={secaoUrl as "lib" | "tre" | "cli" | "pla" | undefined} onOpenClients={() => setTab("clientes")} />
           ) : tab === "agenda" ? (
-            <DemandCalendar items={appts} dossiers={ds.dossiers} label={L} onSave={saveAppt} onDelete={removeAppt} onToggle={toggleAppt} saving={saveApptM.isPending} />
+            <DemandCalendar items={appts} projects={calProjects} dossiers={ds.dossiers} label={L} onSave={saveAppt} onDelete={removeAppt} onToggle={toggleAppt} saving={saveApptM.isPending} />
           ) : tab === "notas" ? (
             <NotesBoard {...noteProps} />
           ) : tab === "dossies" ? (

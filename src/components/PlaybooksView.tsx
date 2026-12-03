@@ -22,8 +22,8 @@ const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
 const BLANK: RunInput = { clientName: "", contactName: "", email: "", phone: "", monthlyValue: 0, contractEnd: null, start: todayBR() };
 
 export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { projectId: string; onOpenClients: () => void; onOpenLibrary: () => void }) {
-  const [run, setRun] = useState<Playbook | null>(null), [editTpl, setEditTpl] = useState(false), [editTasks, setEditTasks] = useState(false), tpl = useSetupTemplate(projectId), tasksTpl = useDefaultTemplate(), clients = useClients(projectId).data ?? [];
-  const pbs = usePlaybooks().data ?? [], [edit, setEdit] = useState<Playbook | "novo" | null>(null);
+  const [run, setRun] = useState<Playbook | null>(null), [editTpl, setEditTpl] = useState(false), [editTasks, setEditTasks] = useState(false), tpl = useSetupTemplate(projectId), tasksTpl = useDefaultTemplate(projectId), clients = useClients(projectId).data ?? [];
+  const pbs = usePlaybooks(projectId).data ?? [], [edit, setEdit] = useState<Playbook | "novo" | null>(null);
   const nPh = tpl.data?.phases.length ?? 7, nSt = (tpl.data?.phases ?? []).reduce((a, p) => a + p.steps.length, 0) || 29;
   return (
     <div className="relative space-y-5" data-testid="playbooks"><FinBackdrop />
@@ -61,9 +61,9 @@ export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { pro
         </Tilt>
         <button type="button" onClick={() => setEdit("novo")} data-testid="playbook-novo" className="group grid min-h-[12rem] place-items-center rounded-[1.25rem] border border-dashed border-white/15 p-5 text-center text-xs text-muted-foreground transition hover:-translate-y-0.5 hover:border-cyan/50 hover:text-foreground active:scale-[.99]"><span><span className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-full border border-white/15 text-cyan transition group-hover:scale-110 group-hover:shadow-[0_0_20px_-4px_var(--cyan)]"><Plus size={18} /></span><b className="block text-sm text-foreground">Novo playbook</b>Fechamento do mês, renovação, projeto… Monte o seu, ou diga o processo ao Orion.</span></button>
       </div>
-      {edit && <PlaybookEditor key={edit === "novo" ? "novo" : edit.id} playbook={edit === "novo" ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && <PlaybookEditor key={edit === "novo" ? "novo" : edit.id} playbook={edit === "novo" ? null : edit} projectId={projectId} onClose={() => setEdit(null)} />}
       {editTpl && <SetupTemplateEditor projectId={projectId} onClose={() => setEditTpl(false)} />}
-      {editTasks && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} onClose={() => setEditTasks(false)} />}
+      {editTasks && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setEditTasks(false)} />}
       {run && <RunDialog key={run.id} playbook={run} projectId={projectId} onClose={() => setRun(null)} onOpenClients={() => { setRun(null); onOpenClients(); }} onOpenLibrary={() => { setRun(null); onOpenLibrary(); }} />}
     </div>
   );

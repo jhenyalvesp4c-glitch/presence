@@ -1,6 +1,7 @@
 import { HeroPanel, LiveDot, OrbitArt } from "@/components/finance/fx";
 import { relDay } from "@/lib/rel-day";
 import { Linkified } from "@/components/Linkified";
+import { motion } from "motion/react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { backdropProps } from "@/lib/backdrop";
 import {
@@ -23,8 +24,11 @@ const dayCountLabel = (l: CalItem[]) => {
 };
 const timeLabel = (a: CalItem) => (a.time ? (a.end ? `${a.time} – ${a.end}` : a.time) : "Dia todo");
 
+export type CalProject = { id: string; name: string; color: string };
 type Props = {
   items: CalItem[];
+  /** Projetos para o filtro (os itens sem projeto aparecem como "Pessoal"). */
+  projects?: CalProject[];
   dossiers: Dossier[];
   label: DossierLabel;
   onSave: (d: AppointmentDraft, id?: string) => void;
@@ -34,7 +38,7 @@ type Props = {
   saving?: boolean;
 };
 
-export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onToggle, saving }: Props) {
+export function DemandCalendar({ items, projects = [], dossiers, label, onSave, onDelete, onToggle, saving }: Props) {
   // Começa vazio no servidor e assume "hoje" depois de abrir no navegador (evita diferença de fuso).
   const [todayIso, setTodayIso] = useState("");
   const [cursor, setCursor] = useState({ y: 2026, m: 0 });
@@ -42,6 +46,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
   const [dir, setDir] = useState<1 | -1>(1);
   const [f, setF] = useState("todos");
   const [hideDone, setHideDone] = useState(false);
+  const [pf, setPf] = useState("todos"); // filtro por projeto: todos | id do projeto | pessoal
   const [edit, setEdit] = useState<CalItem | { date: string } | null>(null);
   useEffect(() => {
     const now = new Date();
@@ -50,14 +55,20 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
     setCursor({ y: now.getFullYear(), m: now.getMonth() });
   }, []);
 
+  const knownIds = new Set(projects.map((p) => p.id));
+  const countOf = (id: string) => items.filter((a) => (id === "todos" ? true : id === "pessoal" ? !a.projectId || !knownIds.has(a.projectId) : a.projectId === id)).length;
+  const projChips = [{ id: "todos", name: "Todos", color: "cyan" }, ...projects, { id: "pessoal", name: "Pessoal", color: "pink" }];
+  const projName = (id?: string) => (id ? projects.find((p) => p.id === id)?.name : undefined) ?? "Pessoal";
+  const where = (a: CalItem) => [pf === "todos" && projects.length > 1 ? projName(a.projectId) : null, dossierName(a.dossierId)].filter(Boolean).join(" · ") || null;
   const dossierName = (id?: string) => (id && dossiers.find((d) => d.id === id)?.name) || null;
   const shown = useMemo(() => items.filter((a) => {
+    if (pf === "pessoal" ? !!a.projectId : pf !== "todos" && a.projectId !== pf) return false;
     if (hideDone && a.done) return false; // por padrão o concluído continua visível (riscado); o botão "Ocultar concluídos" esconde
     const linked = dossierName(a.dossierId) ? a.dossierId : undefined;
     if (f === "comp") return a.kind === "compromisso";
     if (f === "tarefas") return a.kind === "tarefa";
     return f === "todos" || (f === "geral" ? !linked : linked === f);
-  }), [items, f, hideDone, dossiers]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [items, f, hideDone, dossiers, pf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grid = monthGrid(cursor.y, cursor.m);
   const go = (delta: number) => {
@@ -118,6 +129,20 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
             <CalendarPlus size={14} /> Novo compromisso
           </button>
         </div>
+
+        {projects.length > 0 && (
+          <div className="ds-segmented cal-proj" role="radiogroup" aria-label="Filtrar por projeto" data-testid="cal-projetos">
+            {projChips.map((c) => {
+              const on = pf === c.id;
+              return (
+                <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => setPf(c.id)} className={on ? "ds-active" : ""} data-testid={`cal-proj-${c.id}`} style={tint(c.color)}>
+                  {on && <motion.span layoutId="cal-proj-pill" className="cal-proj-pill" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+                  <span className="relative flex items-center gap-1.5"><i className="cal-proj-dot" />{c.name}<b className="cal-proj-n">{countOf(c.id)}</b></span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="relative grid grid-cols-7 gap-1.5 sm:gap-1.5">
           {WEEK.map((w, i) => (
@@ -199,7 +224,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
 
           <div key={`list-${sel}-${f}`} className="mt-4 space-y-2">
             {dayList.map((a, i) => (
-              <AppointmentRow key={a.id} a={a} dossier={dossierName(a.dossierId)} delay={i * 50} onEdit={() => setEdit(a)} onDelete={() => onDelete(a)} onToggle={() => onToggle(a)} />
+              <AppointmentRow key={a.id} a={a} dossier={where(a)} delay={i * 50} onEdit={() => setEdit(a)} onDelete={() => onDelete(a)} onToggle={() => onToggle(a)} />
             ))}
             {!dayList.length && (
               <div className="grid place-items-center gap-1 py-2 text-center">
@@ -236,7 +261,7 @@ export function DemandCalendar({ items, dossiers, label, onSave, onDelete, onTog
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{a.title}</span>
-                            <span className="block truncate text-[0.68rem] text-muted-foreground">{timeLabel(a)}{dossierName(a.dossierId) ? ` · ${dossierName(a.dossierId)}` : ""}</span>
+                            <span className="block truncate text-[0.68rem] text-muted-foreground">{timeLabel(a)}{where(a) ? ` · ${where(a)}` : ""}</span>
                           </span>
                           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-wider ${pill}`} data-testid="proximo-quando">{rel.label}</span>
                         </button>
