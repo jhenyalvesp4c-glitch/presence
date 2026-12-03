@@ -450,9 +450,9 @@ function Library({ projectId }: { projectId: string }) {
                       <span className="tag mt-2 inline-block">{d.kind}</span>
                       {d.kind === "Treinamento" && !!d.steps?.length && (
                         <span className="mt-2 flex flex-wrap gap-1.5" data-testid="card-links">
-                          {d.steps.slice(0, 3).map((l) => { const { label, url } = parseTrainingLink(l); return url ? (
-                            <ExternalAnchor key={l} href={url} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[0.7rem] font-medium text-emerald transition hover:-translate-y-0.5 hover:bg-emerald/20 hover:shadow-[0_0_18px_-6px_var(--emerald)]">
-                              <ExternalLink size={11} className="shrink-0" /><span className="truncate">{label}</span>
+                          {d.steps.slice(0, 3).map((l) => { const { label, url, drive } = parseTrainingLink(l); return url ? (
+                            <ExternalAnchor key={l} href={url} className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold transition hover:-translate-y-0.5 ${drive ? "border-white/25 bg-white/10 text-foreground hover:bg-white/15 hover:shadow-[0_0_20px_-6px_#2684fc]" : "border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20 hover:shadow-[0_0_18px_-6px_var(--emerald)]"}`}>
+                              {drive ? <DriveLogo size={13} /> : <ExternalLink size={11} className="shrink-0" />}<span className="truncate">{label}</span>
                             </ExternalAnchor>) : null; })}
                           {d.steps.length > 3 && <span className="self-center text-[0.68rem] text-muted-foreground">+{d.steps.length - 3}</span>}
                         </span>
@@ -531,11 +531,27 @@ function Library({ projectId }: { projectId: string }) {
   );
 }
 
-/** Uma linha "Nome | link" (ou só o link) de um Treinamento. */
-function parseTrainingLink(l: string): { label: string; url?: string } {
+/** Logo do Google Drive (3 cores). */
+function DriveLogo({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 87.3 78" aria-hidden="true" className="shrink-0">
+      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
+      <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47" />
+      <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335" />
+      <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d" />
+      <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc" />
+      <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00" />
+    </svg>
+  );
+}
+const isDriveUrl = (u: string) => { try { const h = new URL(u).hostname; return h === "drive.google.com" || h === "docs.google.com" || h.endsWith(".googleusercontent.com"); } catch { return false; } };
+
+/** Uma linha "Nome | link" (ou só o link) de um Treinamento. Link do Google Drive sem nome vira "Google Drive". */
+function parseTrainingLink(l: string): { label: string; url?: string; drive: boolean } {
   const [a, ...b] = l.split("|"); const raw = b.length ? b.join("|").trim() : a!.trim(); const name = b.length ? a!.trim() : "";
   const url = splitLinks(raw).find((p) => p.url)?.url;
-  return { label: name || (url ? url.replace(/^https?:\/\//, "").slice(0, 48) : l), ...(url ? { url } : {}) };
+  const drive = !!url && isDriveUrl(url);
+  return { label: name || (drive ? "Google Drive" : url ? url.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : l), drive, ...(url ? { url } : {}) };
 }
 
 /** Links de um Treinamento ("Nome | link", um por linha): viram botões que abrem o Drive/vídeo. */
@@ -545,13 +561,13 @@ function TrainingLinks({ lines }: { lines: string[] }) {
       <h4 className="font-semibold">Links do treinamento</h4>
       <ul className="mt-2 space-y-2">
         {lines.map((l) => {
-          const { label, url } = parseTrainingLink(l);
+          const { label, url, drive } = parseTrainingLink(l);
           return (
             <li key={l}>
               {url ? (
                 <ExternalAnchor href={url} className="group/lk flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/5 p-3 text-[0.82rem] transition hover:-translate-y-0.5 hover:border-emerald/70 hover:bg-emerald/10 hover:shadow-[0_0_28px_-10px_var(--emerald)]">
-                  <span className="icon-tile h-9 w-9 shrink-0 !rounded-xl" style={{ "--glow": "var(--emerald)" } as CSSProperties}><MonitorPlay size={15} /></span>
-                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{label}</span><span className="block truncate font-mono text-[0.62rem] text-muted-foreground">{url}</span></span>
+                  <span className="icon-tile h-9 w-9 shrink-0 !rounded-xl" style={{ "--glow": "var(--emerald)" } as CSSProperties}>{drive ? <DriveLogo size={17} /> : <MonitorPlay size={15} />}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{drive ? `Abrir no ${label}` : label}</span><span className="block truncate text-[0.62rem] text-muted-foreground">{drive ? "Abre em outra aba" : url}</span></span>
                   <ExternalLink size={14} className="text-emerald transition group-hover/lk:translate-x-0.5" />
                 </ExternalAnchor>
               ) : <span className="block rounded-xl border border-border bg-secondary/25 px-3 py-2 text-[0.8rem]">{l}</span>}
