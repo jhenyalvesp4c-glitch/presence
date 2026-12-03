@@ -147,10 +147,6 @@ function Demandas() {
     loadLibraryRows(pid).then((r) => alive && setDocN(r.docs.filter((d) => !d.deleted).length)).catch(() => alive && setDocN(0));
     return () => { alive = false; };
   }, [pid]);
-  const calProjects = useMemo(() => [
-    { id: defaultProjectId(), name: defaultProjectId() === P4C_ID ? "P4C" : "Meu projeto", color: "cyan" },
-    ...(known ?? []).map((p, i) => ({ id: p.id, name: p.name, color: ["violet", "emerald", "amber", "pink"][i % 4]! })),
-  ], [known]);
   // Dossiês (polos no P4C) e notas do projeto: no banco.
   const [st, setSt, stReady] = useDbState<ProjectState>(
     pid, { ds: { label: DEFAULT_LABEL, dossiers: [] }, notes: [] },
@@ -200,6 +196,11 @@ function Demandas() {
   const catsQ = useCategories();
   const compId = (catsQ.data ?? []).find((c) => c.slug === "comp")?.id;
   const appts = useMemo(() => calendarItems(tasksQ.data ?? [], compId), [tasksQ.data, compId]);
+  // Filtro do calendário: os projetos cadastrados. O projeto padrão só entra se tiver itens (senão duplicaria o "P4C" cadastrado).
+  const calProjects = useMemo(() => [
+    ...(appts.some((a) => a.projectId === defaultProjectId()) || !(known ?? []).length ? [{ id: defaultProjectId(), name: defaultProjectId() === P4C_ID ? "P4C" : "Meu projeto", color: "cyan" }] : []),
+    ...(known ?? []).map((p, i) => ({ id: p.id, name: p.name, color: ["violet", "emerald", "amber", "pink"][i % 4]! })),
+  ], [known, appts]);
   const saveApptM = useSaveAppointment(compId, pid ?? defaultProjectId());
   const delTask = useDeleteCalendarItem();
   const toggleTask = useToggleTask();
