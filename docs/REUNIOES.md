@@ -35,3 +35,7 @@ Um clique em **Verificar agora** lê **todos os grupos e conversas privadas** do
 
 ## Tipos de gravação e resumo detalhado
 Antes de gerar, a pessoa escolhe o **tipo**: Reunião, Entrevista (vaga, salário, benefícios, processo), Treinamento (passo a passo, o que ficou de enviar) ou Livre (primeiro dia, aula, call longa). Em todos os tipos o Orion registra **todo** número, valor, data, nome, regra e combinado exatamente como dito: `fatos` (rótulo + valor, com `confirmar` quando ficou ambíguo), `secoes` (por tipo), `expectativas` ("o que esperam de você"), `lembrar` ("para não esquecer") e `perguntas` (sem resposta), além da ata longa (8–15 frases ou mais). O tipo fica em `analysis.tipo` (sem migração; análises antigas abrem como reunião). Prompt por tipo em `meetings.functions.ts` (`DETAIL` e `KIND_RULES`); exemplos sem IA em `meetings-demo.ts` (`demoByKind`).
+
+## Página de Reuniões (visual)
+
+Cabeçalho enxuto (esfera orbital pequena, título e uma frase); abas da área sublinhadas; o cartão de entrada usa `ex-card ex-glass` com: alternadores em pílula (Reunião/Resumir grupos e Colar texto/Gravar/WhatsApp), tipos como chips com a descrição só do escolhido (`KIND_TILES`), título e nome em linhas finas, campo de texto com brilho violeta ao focar, contador à esquerda e o botão **Gerar ata com o Orion** em gradiente à direita, e os exemplos recolhidos em "Ver exemplos". Todos os `data-testid` e a lógica continuam iguais.
