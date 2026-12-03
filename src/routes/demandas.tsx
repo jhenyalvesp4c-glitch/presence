@@ -4,6 +4,7 @@ import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
+import { DossierBoard } from "@/components/dossier-board";
 import { useClients } from "@/lib/data/clients";
 import type { Project } from "@/lib/projects";
 import { nextCode, type DType, type Demand, type Hist, type Priority, type PoloExec, type Status } from "@/lib/demands";
@@ -744,72 +745,8 @@ function DossierManager({ state, onChange, usage, onRename, onRemove }: {
   state: DossierState; onChange: (s: DossierState) => void; usage: (name: string) => number;
   onRename: (o: string, n: string) => void; onRemove: (name: string) => void;
 }) {
-  const L = state.label;
-  const { name, setName, desc, setDesc, err, setErr, edit, setEdit, add, save, del } = useDossierEditor({ state, onChange, usage, onRename, onRemove });
-  return (
-    <section className="glass space-y-5 rounded-3xl p-5 animate-rise" style={tint("pink")}>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="icon-tile h-11 w-11 !rounded-full"><Folder size={20} /></span>
-        <div className="flex-1">
-          <h2 className="font-display text-lg font-semibold">{L.plural} ({state.dossiers.length})</h2>
-          <p className="text-xs text-muted-foreground">Cadastro de {L.plural.toLowerCase()} deste projeto. Eles aparecem ao criar uma demanda.</p>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-border bg-secondary/25 p-4">
-        <p className="mono-caps">Como chamar os dossiês neste projeto</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {LABEL_PRESETS.map((p) => (
-            <button key={p.plural} type="button" onClick={() => onChange({ ...state, label: p })} style={tint("cyan")}
-              className={`tag ${L.plural === p.plural ? "!border-[var(--glow)] !bg-[color-mix(in_oklab,var(--glow)_18%,transparent)]" : "opacity-70"}`}>{p.plural}</button>
-          ))}
-        </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <label className="text-xs text-muted-foreground">Singular
-            <input value={L.singular} onChange={(e) => onChange({ ...state, label: { ...L, singular: e.target.value } })} className="mt-1 w-full rounded-lg border border-border bg-secondary/40 px-2 py-1.5 text-sm text-foreground outline-none" />
-          </label>
-          <label className="text-xs text-muted-foreground">Plural
-            <input value={L.plural} onChange={(e) => onChange({ ...state, label: { ...L, plural: e.target.value } })} className="mt-1 w-full rounded-lg border border-border bg-secondary/40 px-2 py-1.5 text-sm text-foreground outline-none" />
-          </label>
-        </div>
-      </div>
-
-      <form onSubmit={(e) => { e.preventDefault(); add(); }} className="rounded-2xl border border-border bg-secondary/25 p-4">
-        <p className="mono-caps">Adicionar {L.singular.toLowerCase()}</p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-          <input value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="Nome" data-testid="dossie-nome" className="rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm outline-none focus:border-cyan/60" />
-          <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Descrição (opcional)" className="rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm outline-none focus:border-cyan/60" />
-          <button disabled={!name.trim()} data-testid="dossie-add" className="flex items-center justify-center gap-1.5 rounded-lg border border-cyan/60 bg-cyan/10 px-4 py-2 text-sm text-cyan transition hover:bg-cyan/20 disabled:opacity-40"><Plus size={14} /> Adicionar</button>
-        </div>
-        {err && <p className="mt-2 text-xs text-destructive">{err}</p>}
-      </form>
-
-      <div className="divide-y divide-border rounded-2xl border border-border">
-        {state.dossiers.map((x) => (
-          <div key={x.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-            {edit?.id === x.id ? (
-              <>
-                <input autoFocus value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} className="min-w-[120px] flex-1 rounded-lg border border-border bg-secondary/40 px-2 py-1 text-sm outline-none" />
-                <input value={edit.desc} onChange={(e) => setEdit({ ...edit, desc: e.target.value })} placeholder="Descrição" className="min-w-[160px] flex-[2] rounded-lg border border-border bg-secondary/40 px-2 py-1 text-sm outline-none" />
-                <button onClick={save} className="rounded-lg border border-emerald/50 px-2 py-1 text-xs text-emerald" aria-label="Salvar"><Check size={13} /></button>
-                <button onClick={() => { setEdit(null); setErr(""); }} className="rounded-lg border border-border px-2 py-1 text-xs" aria-label="Cancelar"><X size={13} /></button>
-              </>
-            ) : (
-              <>
-                <FolderOpen size={15} className="text-[var(--glow)]" />
-                <span className="min-w-[120px] font-medium">{x.name}</span>
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{x.desc || "—"}</span>
-                <span className="font-mono text-[0.6rem] text-muted-foreground">{usage(x.name)} demanda{usage(x.name) === 1 ? "" : "s"}</span>
-                <button onClick={() => setEdit({ id: x.id, name: x.name, desc: x.desc })} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-cyan" aria-label={`Editar ${x.name}`}><Pencil size={14} /></button>
-                <button onClick={() => del(x)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive" aria-label={`Excluir ${x.name}`}><Trash2 size={14} /></button>
-              </>
-            )}
-          </div>
-        ))}
-        {!state.dossiers.length && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum cadastrado. Adicione o primeiro acima.</p>}
-      </div>
-    </section>
-  );
+  const ed = useDossierEditor({ state, onChange, usage, onRename, onRemove });
+  return <DossierBoard state={state} onChange={onChange} usage={usage} ed={ed} />;
 }
 
 /* ---------------- matriz ---------------- */
