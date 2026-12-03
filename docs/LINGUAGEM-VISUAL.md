@@ -40,3 +40,6 @@ Painéis da voz usam `HudPanel` (`src/components/voice/HudPanel.tsx`): cartões 
 - Todo aviso (`sonner`) segue a identidade do Orion por CSS global (`[data-sonner-toast]` em `styles.css`): vidro escuro azul-violeta, borda e brilho na cor do tipo (ciano padrão, esmeralda sucesso, rosa erro, âmbar aviso, **verde WhatsApp** com `className: "orion-toast-wa"`), linha de luz animada e barra lateral. Nunca estilize um toast à mão: use `toast(...)`.
 - Notificações do sistema (`new Notification`) levam o ícone da esfera (`/icons/icon-192.png`).
 - O HUD da voz escurece e desfoca o fundo só um pouco (profundidade 3D) e some quando o Orion abre outra página.
+
+## Biblioteca visual (Premium UI Lab)
+Os efeitos do Premium UI Lab (vidro, aurora, holograma, tilt 3D, botões magnéticos, borda viva, cena Three.js, atmosfera em canvas, shell de vidro…) foram extraídos para `src/design-system/` com documentação individual, e podem ser experimentados ao vivo em **`/efeitos`** (Visual Effects Showcase). Antes de criar um efeito novo, procure no catálogo (`src/design-system/registry/effects-meta.ts`, manual `VISUAL_EFFECTS_LIBRARY.md`). Os tokens `--ds-*` e as classes `ds-` convivem com os do Orion e não os substituem.

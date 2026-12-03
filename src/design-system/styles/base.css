@@ -1,0 +1,38 @@
+/* Premium UI Lab → design-system: base. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-root[data-ds-motion="off"] *,
+.ds-root[data-ds-motion="off"] *::before,
+.ds-root[data-ds-motion="off"] *::after {
+  animation-play-state: paused !important;
+}
+.ds-root[data-ds-motion="off"] .ds-chart-line {
+  stroke-dashoffset: 0;
+}
+.ds-root[data-ds-motion="off"] .ds-tilt-surface,
+.ds-root[data-ds-motion="off"] .ds-stat-item,
+.ds-root[data-ds-motion="off"] .ds-metric,
+.ds-root[data-ds-motion="off"] .ds-kanban-task,
+.ds-root[data-ds-motion="off"] .ds-card-preview > *,
+.ds-root[data-ds-motion="off"] .ds-nav-item svg,
+.ds-root[data-ds-motion="off"] .ds-icon-control svg {
+  translate: none;
+  transform: none;
+}
+.ds-root[data-ds-motion="off"] .ds-sidebar,
+.ds-root[data-ds-motion="off"] .ds-main {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-root *,
+  .ds-root *::before,
+  .ds-root *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .ds-chart-line {
+    stroke-dashoffset: 0;
+  }
+  .ds-card:hover .ds-card-preview > * {
+    translate: none;
+  }
+}

@@ -1,0 +1,30 @@
+/* Premium UI Lab → design-system: borders. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-edge-sample {
+  position: relative;
+  padding: 1px;
+  width: 210px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ds-edge-sample::before {
+  content: "";
+  position: absolute;
+  width: 160%;
+  aspect-ratio: 1;
+  left: -30%;
+  top: -50%;
+  background: conic-gradient(
+    transparent 15%,
+    var(--ds-primary),
+    transparent 50%,
+    var(--ds-violet),
+    transparent 85%
+  );
+  animation: ds-edge-spin 6s linear infinite;
+}
+.ds-edge-content {
+  position: relative;
+  background: var(--ds-card);
+  border-radius: 7px;
+  padding: 28px 24px;
+}

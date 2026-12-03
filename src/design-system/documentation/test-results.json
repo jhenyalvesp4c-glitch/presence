@@ -1,0 +1,652 @@
+{
+ "geradoEm": "2026-12-03",
+ "ambiente": "Chromium headless (Playwright) contra o servidor de desenvolvimento do Orion, com a rota /efeitos e dados de exemplo; sem GPU real, sem toque, sem Safari/Firefox.",
+ "efeitos": {
+  "EFFECT-001": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 7
+   },
+   "interacoes": []
+  },
+  "EFFECT-002": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 7
+   },
+   "interacoes": []
+  },
+  "EFFECT-003": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": []
+  },
+  "EFFECT-004": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": []
+  },
+  "EFFECT-005": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": []
+  },
+  "EFFECT-006": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 7
+   },
+   "interacoes": []
+  },
+  "EFFECT-007": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": [
+    {
+     "teste": "luz segue o cursor",
+     "ok": true,
+     "detalhe": "120px"
+    }
+   ]
+  },
+  "EFFECT-008": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-009": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-010": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 17
+   },
+   "interacoes": []
+  },
+  "EFFECT-011": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 17
+   },
+   "interacoes": []
+  },
+  "EFFECT-012": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 9
+   },
+   "interacoes": [
+    {
+     "teste": "inclina com o mouse",
+     "ok": true,
+     "detalhe": "matrix3d(0.997117, -0.00526299, 0.075691"
+    }
+   ]
+  },
+  "EFFECT-013": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 16
+   },
+   "interacoes": []
+  },
+  "EFFECT-014": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 16
+   },
+   "interacoes": []
+  },
+  "EFFECT-015": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 8
+   },
+   "interacoes": []
+  },
+  "EFFECT-016": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 10
+   },
+   "interacoes": []
+  },
+  "EFFECT-017": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 9
+   },
+   "interacoes": [
+    {
+     "teste": "vira o card",
+     "ok": true,
+     "detalhe": "FRONT → BACK"
+    }
+   ]
+  },
+  "EFFECT-018": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 16
+   },
+   "interacoes": []
+  },
+  "EFFECT-019": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": [
+    {
+     "teste": "é atraído pelo ponteiro",
+     "ok": true,
+     "detalhe": "matrix(1, 0, 0, 1, 15.933, -0.0021138)"
+    }
+   ]
+  },
+  "EFFECT-020": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 5
+   },
+   "interacoes": [
+    {
+     "teste": "cria a onda no clique",
+     "ok": true,
+     "detalhe": "1 onda(s)"
+    }
+   ]
+  },
+  "EFFECT-021": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-022": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-023": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-024": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 3
+   },
+   "interacoes": []
+  },
+  "EFFECT-025": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 6
+   },
+   "interacoes": [
+    {
+     "teste": "carregando → concluído",
+     "ok": true,
+     "detalhe": "Publicando... → Publicado · testar novamente"
+    }
+   ]
+  },
+  "EFFECT-026": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 5
+   },
+   "interacoes": [
+    {
+     "teste": "alterna aria-pressed",
+     "ok": true,
+     "detalhe": "false → true"
+    }
+   ]
+  },
+  "EFFECT-027": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 27
+   },
+   "interacoes": []
+  },
+  "EFFECT-028": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 6
+   },
+   "interacoes": [
+    {
+     "teste": "troca o item ativo",
+     "ok": true,
+     "detalhe": "ds-active aplicado"
+    }
+   ]
+  },
+  "EFFECT-029": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 8
+   },
+   "interacoes": []
+  },
+  "EFFECT-030": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 9
+   },
+   "interacoes": []
+  },
+  "EFFECT-031": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 6
+   },
+   "interacoes": [
+    {
+     "teste": "repete a entrada",
+     "ok": true,
+     "detalhe": "Make it move."
+    }
+   ]
+  },
+  "EFFECT-032": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 6
+   },
+   "interacoes": [
+    {
+     "teste": "conta até 1.284",
+     "ok": true,
+     "detalhe": "1.284"
+    }
+   ]
+  },
+  "EFFECT-033": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 9
+   },
+   "interacoes": [
+    {
+     "teste": "troca de estado",
+     "ok": true,
+     "detalhe": "Ideias em movimento. → Tudo em sincronia."
+    }
+   ]
+  },
+  "EFFECT-034": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 12
+   },
+   "interacoes": []
+  },
+  "EFFECT-035": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 11
+   },
+   "interacoes": []
+  },
+  "EFFECT-036": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 8
+   },
+   "interacoes": []
+  },
+  "EFFECT-037": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 10
+   },
+   "interacoes": [
+    {
+     "teste": "troca de página",
+     "ok": true,
+     "detalhe": "Página B"
+    }
+   ]
+  },
+  "EFFECT-038": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 62
+   },
+   "interacoes": [
+    {
+     "teste": "indicador muda de item",
+     "ok": true,
+     "detalhe": "item ativo com luz"
+    }
+   ]
+  },
+  "EFFECT-039": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 62
+   },
+   "interacoes": []
+  },
+  "EFFECT-040": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": []
+  },
+  "EFFECT-041": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 62
+   },
+   "interacoes": []
+  },
+  "EFFECT-042": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 7
+   },
+   "interacoes": []
+  },
+  "EFFECT-043": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 16
+   },
+   "interacoes": []
+  },
+  "EFFECT-044": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 12
+   },
+   "interacoes": []
+  },
+  "EFFECT-045": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 54
+   },
+   "interacoes": [
+    {
+     "teste": "avança uma tarefa",
+     "ok": true,
+     "detalhe": "2 → 1"
+    }
+   ]
+  },
+  "EFFECT-046": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 18
+   },
+   "interacoes": [
+    {
+     "teste": "envia mensagem",
+     "ok": true,
+     "detalhe": "mensagem no log"
+    }
+   ]
+  },
+  "EFFECT-047": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 17
+   },
+   "interacoes": [
+    {
+     "teste": "confirma o convite",
+     "ok": true,
+     "detalhe": "confirmação exibida"
+    }
+   ]
+  },
+  "EFFECT-048": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 4
+   },
+   "interacoes": []
+  },
+  "EFFECT-049": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 64
+   },
+   "interacoes": []
+  },
+  "EFFECT-050": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 106
+   },
+   "interacoes": [
+    {
+     "teste": "alterna período",
+     "ok": true,
+     "detalhe": "R$ 24.580 → R$ 8.720"
+    }
+   ]
+  },
+  "EFFECT-051": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 160
+   },
+   "interacoes": [
+    {
+     "teste": "recolhe a sidebar",
+     "ok": true,
+     "detalhe": "236px → 76px"
+    }
+   ]
+  },
+  "EFFECT-052": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 160
+   },
+   "interacoes": [
+    {
+     "teste": "botão de busca abre a paleta",
+     "ok": true,
+     "detalhe": "1 campo, 1 resultado para \"motion\""
+    }
+   ]
+  },
+  "EFFECT-053": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 40
+   },
+   "interacoes": []
+  },
+  "EFFECT-054": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 216
+   },
+   "interacoes": [
+    {
+     "teste": "filtra a galeria",
+     "ok": true,
+     "detalhe": "1 card(s)"
+    }
+   ]
+  },
+  "EFFECT-055": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 100
+   },
+   "interacoes": []
+  },
+  "EFFECT-056": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 12
+   },
+   "interacoes": []
+  },
+  "EFFECT-057": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 7
+   },
+   "interacoes": []
+  },
+  "EFFECT-058": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 17
+   },
+   "interacoes": [
+    {
+     "teste": "interruptor liga/desliga o movimento",
+     "ok": true,
+     "detalhe": "aria-checked true → false; data-ds-motion=off"
+    }
+   ]
+  },
+  "EFFECT-059": {
+   "render": {
+    "ok": true,
+    "erros": 0,
+    "nos": 38
+   },
+   "interacoes": [
+    {
+     "teste": "abre o código e copia",
+     "ok": true,
+     "detalhe": "import { TiltSurface } from '@/design-system/effects/tilt-surface';"
+    }
+   ]
+  }
+ },
+ "showcase": [
+  {
+   "teste": "busca por nome",
+   "ok": true,
+   "detalhe": "1 resultado"
+  },
+  {
+   "teste": "filtro por categoria",
+   "ok": true,
+   "detalhe": "4 cards"
+  },
+  {
+   "teste": "filtro por biblioteca",
+   "ok": true,
+   "detalhe": "1 card(s) com three"
+  },
+  {
+   "teste": "comparar mostra duas variações",
+   "ok": true,
+   "detalhe": "2 palcos"
+  },
+  {
+   "teste": "código-fonte real do efeito",
+   "ok": true,
+   "detalhe": "import { useEffect, type ReactNode, type PointerEvent } from \"react\";"
+  },
+  {
+   "teste": "intensidade e matiz aplicam filtro",
+   "ok": true,
+   "detalhe": "brightness(1.4) saturate(1.4) hue-rotate(90deg)"
+  },
+  {
+   "teste": "velocidade muda o playbackRate",
+   "ok": true,
+   "detalhe": "{\"n\":2,\"rates\":[2]}"
+  },
+  {
+   "teste": "desligar o efeito liga data-ds-motion=off",
+   "ok": true,
+   "detalhe": "off"
+  }
+ ]
+}

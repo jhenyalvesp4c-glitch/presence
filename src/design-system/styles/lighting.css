@@ -1,0 +1,11 @@
+/* Premium UI Lab → design-system: lighting. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-cursor-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    200px circle at var(--ds-cursor-x, 50%) var(--ds-cursor-y, 50%),
+    color-mix(in oklch, var(--ds-primary) 17%, transparent),
+    transparent 80%
+  );
+}

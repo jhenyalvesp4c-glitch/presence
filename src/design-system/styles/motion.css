@@ -1,0 +1,158 @@
+/* Premium UI Lab → design-system: motion. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-status-dot {
+  width: 5px;
+  height: 5px;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--ds-emerald);
+  box-shadow: 0 0 9px color-mix(in oklch, var(--ds-emerald) 40%, transparent);
+}
+.ds-orbit-lines {
+  position: absolute;
+  inset: 14px 45px;
+  border: 1px solid var(--ds-grid);
+  border-radius: 50%;
+  transform: rotate(-25deg);
+}
+.ds-orbit-lines::after {
+  content: "";
+  position: absolute;
+  inset: 12px -12px;
+  border: 1px solid var(--ds-grid);
+  border-radius: 50%;
+}
+.ds-motion-square {
+  width: 53px;
+  height: 53px;
+  border-radius: 13px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklch, var(--ds-violet) 55%, var(--ds-background)),
+    color-mix(in oklch, var(--ds-primary) 25%, var(--ds-background))
+  );
+  border: 1px solid color-mix(in oklch, var(--ds-violet) 55%, transparent);
+  box-shadow: 0 0 22px color-mix(in oklch, var(--ds-violet) 18%, transparent);
+  display: grid;
+  place-items: center;
+  color: var(--ds-foreground);
+}
+.ds-preview-caption {
+  position: absolute;
+  bottom: 17px;
+  font-family: var(--ds-font-mono);
+  font-size: 8px;
+  color: var(--ds-muted-foreground);
+}
+.ds-mini-chart {
+  width: 80%;
+}
+.ds-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--ds-muted-foreground);
+}
+.ds-chart-head strong {
+  font-family: var(--ds-font-display);
+  font-size: 21px;
+  color: var(--ds-foreground);
+  display: block;
+  margin-top: 5px;
+}
+.ds-chart-svg {
+  width: 100%;
+  height: 70px;
+  margin-top: 9px;
+  overflow: visible;
+}
+.ds-chart-line {
+  stroke: var(--ds-primary);
+  fill: none;
+  stroke-width: 2;
+}
+.ds-chart-area {
+  fill: color-mix(in oklch, var(--ds-primary) 8%, transparent);
+}
+.ds-chart-grid {
+  stroke: var(--ds-grid);
+  stroke-width: 1;
+}
+@media (max-width: 520px) {
+  .ds-mini-chart {
+    width: 82%;
+  }
+  .ds-chart-head strong {
+    font-size: 18px;
+  }
+}
+.ds-chart-line {
+  stroke: var(--ds-cyan);
+  stroke-dasharray: 400;
+  stroke-dashoffset: 400;
+  animation: ds-chart-draw 2s ease-out forwards;
+}
+.ds-chart-area {
+  fill: color-mix(in oklch, var(--ds-cyan) 10%, transparent);
+}
+.ds-orbit-lines {
+  border-color: color-mix(in oklch, var(--ds-violet) 25%, transparent);
+  animation: ds-orbital-drift 18s linear infinite;
+}
+.ds-orbit-lines::after {
+  border-color: color-mix(in oklch, var(--ds-cyan) 20%, transparent);
+}
+.ds-orbit-satellite {
+  position: absolute;
+  top: 18%;
+  right: 8%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ds-cyan);
+  box-shadow: 0 0 12px var(--ds-cyan);
+}
+.ds-status-dot {
+  animation: ds-status-breathe 4s ease-in-out infinite;
+}
+@keyframes ds-spectrum-flow {
+  to {
+    background-position: 100% 50%;
+  }
+}
+@keyframes ds-brand-hover {
+  50% {
+    transform: translateY(-3px) rotate(3deg);
+  }
+}
+@keyframes ds-navigation-shimmer {
+  20%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+@keyframes ds-chart-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ds-orbital-drift {
+  to {
+    transform: rotate(335deg);
+  }
+}
+@keyframes ds-layer-float {
+  50% {
+    transform: rotateX(35deg) rotateY(-18deg) rotateZ(-8deg) translateY(-7px);
+  }
+}
+@keyframes ds-status-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes ds-edge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,32 @@
+/* Premium UI Lab → design-system: typography. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-eyebrow {
+  font-family: var(--ds-font-mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: var(--ds-muted-foreground);
+}
+.ds-hero-copy .ds-eyebrow {
+  color: var(--ds-primary);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.ds-hero-copy .ds-eyebrow {
+  color: var(--ds-violet);
+}
+.ds-eyebrow,
+.ds-nav-label {
+  letter-spacing: 0;
+}
+
+/* .ds-spectrum-text — extraído de `.hero-copy h2 span` do laboratório (mesmos valores) para poder usar o gradiente em qualquer texto. */
+.ds-spectrum-text {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--ds-foreground), var(--ds-violet), var(--ds-magenta), var(--ds-cyan), var(--ds-violet));
+  background-size: 300% 100%;
+  animation: ds-spectrum-flow 10s ease-in-out infinite alternate;
+  color: transparent;
+  background-clip: text;
+}

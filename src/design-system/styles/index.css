@@ -1,0 +1,16 @@
+/* Biblioteca visual (Premium UI Lab). Importe UMA vez, na tela que usa os efeitos: import "@/design-system/styles/index.css";
+   A ordem importa: os arquivos mais específicos vêm depois dos gerais, como no laboratório original. */
+@import "./tokens.css";
+@import "./root.css";
+@import "./typography.css";
+@import "./shell.css";
+@import "./backgrounds.css";
+@import "./lighting.css";
+@import "./glass.css";
+@import "./borders.css";
+@import "./buttons.css";
+@import "./motion.css";
+@import "./three-d.css";
+@import "./saas.css";
+@import "./documentation.css";
+@import "./base.css";

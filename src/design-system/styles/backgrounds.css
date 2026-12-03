@@ -1,0 +1,170 @@
+/* Premium UI Lab → design-system: backgrounds. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-preview-grid {
+  background-image:
+    linear-gradient(var(--ds-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ds-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.ds-ambient-preview {
+  background:
+    radial-gradient(
+      ellipse at 15% 100%,
+      color-mix(in oklch, var(--ds-violet) 40%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 95% 20%,
+      color-mix(in oklch, var(--ds-turquoise) 25%, transparent),
+      transparent 70%
+    ),
+    var(--ds-background);
+}
+.ds-aurora-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ds-background);
+}
+.ds-aurora-art::before,
+.ds-aurora-art::after {
+  content: "";
+  position: absolute;
+  width: 120%;
+  height: 140%;
+  left: -10%;
+  top: -50%;
+  background: conic-gradient(
+    from 120deg at 50% 100%,
+    transparent 20%,
+    color-mix(in oklch, var(--ds-primary) 38%, transparent),
+    color-mix(in oklch, var(--ds-turquoise) 25%, transparent),
+    transparent 65%
+  );
+  filter: blur(20px);
+  transform: rotate(-12deg);
+  animation: ds-aurora 12s ease-in-out infinite alternate;
+}
+.ds-aurora-art::after {
+  background: conic-gradient(
+    from 140deg at 50% 100%,
+    transparent 20%,
+    color-mix(in oklch, var(--ds-violet) 40%, transparent),
+    transparent 65%
+  );
+  transform: rotate(30deg);
+  animation-delay: -5s;
+}
+@keyframes ds-aurora {
+  to {
+    transform: rotate(20deg) translateX(10%);
+  }
+}
+.ds-aurora-word {
+  position: relative;
+  font-size: 23px;
+  font-family: var(--ds-font-display);
+  font-weight: 500;
+  z-index: 2;
+}
+.ds-mesh-art {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse at 10% 10%,
+      color-mix(in oklch, var(--ds-violet) 45%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 80% 80%,
+      color-mix(in oklch, var(--ds-turquoise) 40%, transparent),
+      transparent 70%
+    ),
+    var(--ds-background);
+  background-size: 150% 150%;
+  animation: ds-mesh 14s ease-in-out infinite alternate;
+}
+@keyframes ds-mesh {
+  to {
+    background-position: 100% 100%;
+  }
+}
+.ds-particle-art {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, var(--ds-primary) 0.8px, transparent 1px),
+    radial-gradient(circle, var(--ds-violet) 0.7px, transparent 1px);
+  background-size:
+    47px 43px,
+    71px 59px;
+  opacity: 0.4;
+  animation: ds-particles 16s linear infinite;
+}
+@keyframes ds-particles {
+  to {
+    background-position:
+      47px -43px,
+      -71px -59px;
+  }
+}
+@media (max-width: 520px) {
+  .ds-aurora-word {
+    font-size: 20px;
+  }
+}
+.ds-living-atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.ds-living-atmosphere canvas,
+.ds-hero-atmosphere canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ds-hero-atmosphere,
+.ds-hero-depth {
+  position: absolute;
+  inset: 0;
+}
+.ds-hero-depth {
+  z-index: 1;
+}
+.ds-hero-atmosphere {
+  pointer-events: none;
+}
+.ds-atmosphere-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background: radial-gradient(
+    380px circle at var(--ds-light-x, 65%) var(--ds-light-y, 50%),
+    color-mix(in oklch, var(--ds-violet) 12%, transparent),
+    transparent 75%
+  );
+}
+[data-ds-pointer="active"] .ds-atmosphere-light {
+  opacity: 1;
+}
+.ds-collection-aurora,
+.ds-collection-perspective {
+  --ds-surface-accent: var(--ds-magenta);
+}
+.ds-card-preview > :not(.ds-aurora-art) {
+  transition: translate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ds-card:hover .ds-card-preview > :not(.ds-aurora-art) {
+  translate: 0 -5px;
+}
+@media (max-width: 520px) {
+  .ds-aurora-word {
+    font-size: 17px;
+    text-align: center;
+  }
+}

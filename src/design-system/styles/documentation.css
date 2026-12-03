@@ -1,0 +1,81 @@
+/* Premium UI Lab → design-system: documentation. Extraído de screenshot-match/src/styles.css (valores originais; classes com prefixo ds-, variáveis com --ds-). */
+.ds-code-block {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  color: var(--ds-turquoise);
+  background: var(--ds-background);
+  padding: 20px;
+  border: 1px solid var(--ds-border);
+  border-radius: 6px;
+  overflow: auto;
+  line-height: 1.9;
+  white-space: pre;
+}
+.ds-doc-content {
+  max-width: 850px;
+}
+.ds-doc-content h2 {
+  font-size: 20px;
+  margin: 32px 0 14px;
+}
+.ds-doc-content p,
+.ds-doc-content li {
+  color: var(--ds-muted-foreground);
+  line-height: 1.9;
+  font-size: 13px;
+}
+.ds-doc-content a {
+  color: var(--ds-primary);
+}
+.ds-token-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.ds-token-swatch {
+  height: 100px;
+  border-radius: 6px;
+  border: 1px solid var(--ds-border);
+  margin-bottom: 14px;
+}
+.ds-token-primary {
+  background: var(--ds-primary);
+}
+.ds-token-turquoise {
+  background: var(--ds-turquoise);
+}
+.ds-token-cyan {
+  background: var(--ds-cyan);
+}
+.ds-token-magenta {
+  background: var(--ds-magenta);
+}
+.ds-token-violet {
+  background: var(--ds-violet);
+}
+.ds-token-emerald {
+  background: var(--ds-emerald);
+}
+.ds-token-amber {
+  background: var(--ds-amber);
+}
+.ds-token-background {
+  background: var(--ds-background);
+}
+.ds-token-card {
+  background: var(--ds-card);
+}
+.ds-token-secondary {
+  background: var(--ds-secondary);
+}
+@media (max-width: 800px) {
+  .ds-token-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .ds-token-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}

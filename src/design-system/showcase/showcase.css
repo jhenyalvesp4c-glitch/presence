@@ -1,0 +1,14 @@
+/* Cromo do Showcase (não faz parte dos efeitos): cartões de efeito, chips e faixa de controles. Usa só tokens --ds-* e classes ds-. */
+.sc-card { border: 1px solid var(--ds-border); border-radius: 10px; background: color-mix(in oklch, var(--ds-card) 70%, transparent); overflow: hidden; }
+.sc-card:target, .sc-card.sc-focus { border-color: var(--ds-violet); box-shadow: 0 0 0 1px var(--ds-violet), 0 0 28px color-mix(in oklch, var(--ds-violet) 25%, transparent); }
+.sc-chip { font-family: var(--ds-font-mono); font-size: 9px; padding: 3px 7px; border-radius: 4px; border: 1px solid var(--ds-border); color: var(--ds-muted-foreground); background: transparent; transition: .2s; }
+.sc-chip:hover, .sc-chip[aria-pressed="true"] { color: var(--ds-foreground); border-color: var(--ds-violet); background: color-mix(in oklch, var(--ds-violet) 14%, transparent); }
+.sc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; border-top: 1px solid var(--ds-border); font-size: 10px; color: var(--ds-muted-foreground); }
+.sc-controls label { display: inline-flex; align-items: center; gap: 8px; }
+.sc-controls input[type="range"] { width: 90px; accent-color: var(--ds-primary); }
+.sc-controls select { background: var(--ds-background); border: 1px solid var(--ds-border); border-radius: 4px; padding: 2px 6px; font-size: 10px; color: var(--ds-foreground); }
+.sc-search { width: 100%; height: 40px; border: 1px solid var(--ds-border); background: color-mix(in oklch, var(--ds-background) 70%, transparent); border-radius: 8px; padding: 0 14px 0 38px; font-size: 13px; color: var(--ds-foreground); }
+.sc-search:focus { border-color: var(--ds-violet); outline: none; box-shadow: 0 0 18px color-mix(in oklch, var(--ds-violet) 14%, transparent); }
+.sc-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.sc-table th { text-align: left; font-family: var(--ds-font-mono); font-size: 9px; font-weight: 400; color: var(--ds-muted-foreground); padding: 6px 8px; border-bottom: 1px solid var(--ds-border); }
+.sc-table td { padding: 7px 8px; border-bottom: 1px solid var(--ds-border); vertical-align: top; }

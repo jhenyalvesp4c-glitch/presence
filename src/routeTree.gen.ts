@@ -20,6 +20,7 @@ import { Route as CursosRouteImport } from './routes/cursos'
 import { Route as DemandasRouteImport } from './routes/demandas'
 import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
 import { Route as DietaRouteImport } from './routes/dieta'
+import { Route as EfeitosRouteImport } from './routes/efeitos'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as HabitosRouteImport } from './routes/habitos'
 import { Route as HojeRouteImport } from './routes/hoje'
@@ -108,6 +109,11 @@ const DiagnosticoRoute = DiagnosticoRouteImport.update({
 const DietaRoute = DietaRouteImport.update({
   id: '/dieta',
   path: '/dieta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EfeitosRoute = EfeitosRouteImport.update({
+  id: '/efeitos',
+  path: '/efeitos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceiroRoute = FinanceiroRouteImport.update({
@@ -293,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/demandas': typeof DemandasRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/dieta': typeof DietaRouteWithChildren
+  '/efeitos': typeof EfeitosRoute
   '/financeiro': typeof FinanceiroRoute
   '/habitos': typeof HabitosRoute
   '/hoje': typeof HojeRoute
@@ -340,6 +347,7 @@ export interface FileRoutesByTo {
   '/demandas': typeof DemandasRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/dieta': typeof DietaRouteWithChildren
+  '/efeitos': typeof EfeitosRoute
   '/financeiro': typeof FinanceiroRoute
   '/habitos': typeof HabitosRoute
   '/hoje': typeof HojeRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   '/demandas': typeof DemandasRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/dieta': typeof DietaRouteWithChildren
+  '/efeitos': typeof EfeitosRoute
   '/financeiro': typeof FinanceiroRoute
   '/habitos': typeof HabitosRoute
   '/hoje': typeof HojeRoute
@@ -437,6 +446,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/diagnostico'
     | '/dieta'
+    | '/efeitos'
     | '/financeiro'
     | '/habitos'
     | '/hoje'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/diagnostico'
     | '/dieta'
+    | '/efeitos'
     | '/financeiro'
     | '/habitos'
     | '/hoje'
@@ -531,6 +542,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/diagnostico'
     | '/dieta'
+    | '/efeitos'
     | '/financeiro'
     | '/habitos'
     | '/hoje'
@@ -579,6 +591,7 @@ export interface RootRouteChildren {
   DemandasRoute: typeof DemandasRoute
   DiagnosticoRoute: typeof DiagnosticoRoute
   DietaRoute: typeof DietaRouteWithChildren
+  EfeitosRoute: typeof EfeitosRoute
   FinanceiroRoute: typeof FinanceiroRoute
   HabitosRoute: typeof HabitosRoute
   HojeRoute: typeof HojeRoute
@@ -690,6 +703,13 @@ declare module '@tanstack/react-router' {
       path: '/dieta'
       fullPath: '/dieta'
       preLoaderRoute: typeof DietaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/efeitos': {
+      id: '/efeitos'
+      path: '/efeitos'
+      fullPath: '/efeitos'
+      preLoaderRoute: typeof EfeitosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/financeiro': {
@@ -966,6 +986,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemandasRoute: DemandasRoute,
   DiagnosticoRoute: DiagnosticoRoute,
   DietaRoute: DietaRouteWithChildren,
+  EfeitosRoute: EfeitosRoute,
   FinanceiroRoute: FinanceiroRoute,
   HabitosRoute: HabitosRoute,
   HojeRoute: HojeRoute,

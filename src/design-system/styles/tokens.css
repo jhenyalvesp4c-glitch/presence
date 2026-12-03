@@ -1,0 +1,33 @@
+/* Premium UI Lab → design-system: tokens (OKLCH). Valores idênticos aos de screenshot-match/src/styles.css (:root).
+   Todos com prefixo --ds- para não colidir com os tokens do Orion (que continuam intactos). */
+:root {
+  --ds-background: oklch(0.125 0.028 290);
+  --ds-foreground: oklch(0.95 0.012 290);
+  --ds-card: oklch(0.185 0.039 292);
+  --ds-popover: oklch(0.19 0.036 290);
+  --ds-primary: oklch(0.68 0.23 302);
+  --ds-cyan: oklch(0.83 0.14 205);
+  --ds-magenta: oklch(0.67 0.25 325);
+  --ds-primary-foreground: oklch(0.99 0.004 290);
+  --ds-secondary: oklch(0.245 0.052 290);
+  --ds-muted: oklch(0.21 0.036 290);
+  --ds-muted-foreground: oklch(0.72 0.034 290);
+  --ds-accent: oklch(0.255 0.052 295);
+  --ds-border: oklch(0.4 0.065 295 / 0.46);
+  --ds-destructive: oklch(0.68 0.18 20);
+  --ds-violet: oklch(0.68 0.23 298);
+  --ds-emerald: oklch(0.78 0.155 164);
+  --ds-amber: oklch(0.79 0.13 78);
+  --ds-turquoise: oklch(0.75 0.13 183);
+  --ds-sidebar: oklch(0.145 0.034 290);
+  --ds-deep-teal: oklch(0.23 0.055 210);
+  --ds-shadow: oklch(0.06 0.024 290 / 0.7);
+  --ds-grid: oklch(0.6 0.09 290 / 0.07);
+  --ds-scene-cyan: oklch(0.8 0.14 205);
+  --ds-scene-violet: oklch(0.64 0.25 305);
+  --ds-scene-highlight: oklch(0.91 0.07 300);
+  --ds-radius: 8px;
+  --ds-font-sans: "DM Sans", sans-serif;
+  --ds-font-display: "Manrope", sans-serif;
+  --ds-font-mono: "IBM Plex Mono", monospace;
+}

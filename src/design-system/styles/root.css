@@ -1,0 +1,55 @@
+/* Escopo da biblioteca: tudo o que o laboratório original definia em `body`, `*` e `@layer base` vale só dentro de .ds-root,
+   para não mexer no resto do Orion. Envolva as telas que usam os efeitos com <DsRoot>. */
+.ds-root {
+  color-scheme: dark;
+  background: var(--ds-background);
+  color: var(--ds-foreground);
+  font-family: var(--ds-font-sans);
+  font-size: 14px;
+  letter-spacing: 0;
+  position: relative;
+}
+.ds-root *,
+.ds-root *::before,
+.ds-root *::after {
+  border-color: var(--ds-border);
+}
+.ds-root h1,
+.ds-root h2,
+.ds-root h3,
+.ds-root h4 {
+  font-family: var(--ds-font-display);
+  letter-spacing: 0;
+}
+.ds-root button,
+.ds-root a,
+.ds-root input {
+  -webkit-tap-highlight-color: transparent;
+}
+.ds-root button {
+  cursor: pointer;
+}
+.ds-root ::selection {
+  background: color-mix(in oklch, var(--ds-primary) 25%, transparent);
+  color: var(--ds-foreground);
+}
+.ds-root :focus-visible {
+  outline: 2px solid var(--ds-primary);
+  outline-offset: 4px;
+}
+.ds-root input,
+.ds-root textarea {
+  color: var(--ds-foreground);
+}
+/* utilitários que o laboratório pedia ao tema Tailwind dele (text-primary, text-muted-foreground…) */
+.ds-text-primary { color: var(--ds-primary); }
+.ds-text-violet { color: var(--ds-violet); }
+.ds-text-cyan { color: var(--ds-cyan); }
+.ds-text-emerald { color: var(--ds-emerald); }
+.ds-text-amber { color: var(--ds-amber); }
+.ds-text-turquoise { color: var(--ds-turquoise); }
+.ds-text-muted { color: var(--ds-muted-foreground); }
+.ds-text-foreground { color: var(--ds-foreground); }
+.ds-font-display { font-family: var(--ds-font-display); }
+.ds-font-mono { font-family: var(--ds-font-mono); }
+.ds-accent { accent-color: var(--ds-primary); }
