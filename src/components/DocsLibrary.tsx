@@ -32,7 +32,7 @@ const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
 type Doc = {
   id: string; title: string; desc: string; kind: string; color: string; updated: string; fav?: boolean;
   rules?: string[] | undefined; steps?: string[] | undefined; files?: { name: string; size: string; type: "video" | "pdf" }[];
-  login?: { user: string; pass: string; owner: string; dossier?: string };
+  login?: { user: string; pass: string; owner: string; dossier?: string; /** Página de entrada (opcional). */ url?: string };
   /** Arquivos reais anexados (Storage) e o texto lido deles (para o Orion). */
   attachments?: Attachment[]; summary?: string;
 };
@@ -221,7 +221,7 @@ function Library({ projectId }: { projectId: string }) {
       const g = groupOf(d), l = d.login;
       list.push({
         refId: isDefault ? `login:${d.id}` : `px:${projectId}:login:${d.id}`, title: `Login · ${g}${l.owner ? ` · ${l.owner}` : ""}`, dossier: g,
-        text: `Login do dossiê ${g}. Usuário: ${l.user}. Responsável: ${l.owner || "não informado"}. ${d.desc} (A senha fica guardada só neste navegador e não entra no segundo cérebro.)`,
+        text: `Login do dossiê ${g}. Usuário: ${l.user}. Responsável: ${l.owner || "não informado"}.${l.url ? ` Página: ${l.url}.` : ""} ${d.desc} (A senha fica guardada só neste navegador e não entra no segundo cérebro.)`,
       });
     }
     const dossierByFolder = new Map<string, string>();
@@ -483,7 +483,7 @@ function Library({ projectId }: { projectId: string }) {
             </div>
 
             {!allGroups && (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="grupos-login">
+              <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2" data-testid="grupos-login">
                 {groups.map((g, i) => {
                   const on = group === g.name;
                   return (
@@ -491,14 +491,14 @@ function Library({ projectId }: { projectId: string }) {
                       className={`accent-card flex items-center gap-3 !rounded-2xl p-3 text-left transition ${on ? "!border-[var(--glow)] shadow-[0_0_28px_-8px_var(--glow)]" : ""}`}>
                       <span className="icon-tile h-9 w-9 shrink-0 !rounded-full"><Users size={15} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{g.name}</span>
-                        <span className="block truncate text-[0.65rem] text-muted-foreground">{g.logins.length} usuário{g.logins.length === 1 ? "" : "s"} · {g.logins.map((l) => l.login!.owner).filter(Boolean).join(", ") || "sem responsável"}</span>
+                        <span className="line-clamp-2 break-words text-sm font-semibold">{g.name}</span>
+                        <span className="line-clamp-2 text-[0.65rem] text-muted-foreground">{g.logins.length} usuário{g.logins.length === 1 ? "" : "s"} · {g.logins.map((l) => l.login!.owner).filter(Boolean).join(", ") || "sem responsável"}</span>
                       </span>
                       <ChevronRight size={14} className={`shrink-0 text-muted-foreground transition ${on ? "rotate-90 text-[var(--glow)]" : ""}`} />
                     </button>
                   );
                 })}
-                {!groups.length && <p className="py-6 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">Nenhum login ainda. Use “Novo login”.</p>}
+                {!groups.length && <p className="col-span-full py-6 text-center text-sm text-muted-foreground">Nenhum login ainda. Use “Novo login”.</p>}
               </div>
             )}
 
@@ -616,6 +616,11 @@ function LoginCard({ d, color, onOpen, onEdit, onDelete, heading = "dossie" }: {
         </span>
       </button>
       {onEdit && onDelete && <HoverActions onEdit={onEdit} onDelete={onDelete} className="right-2 top-2" />}
+      {l.url && (
+        <ExternalAnchor href={l.url} testId="abrir-login" className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[color-mix(in_oklab,var(--glow)_16%,transparent)] py-1.5 text-[0.7rem] font-semibold text-[var(--glow)] transition hover:-translate-y-0.5 hover:bg-[color-mix(in_oklab,var(--glow)_26%,transparent)] hover:shadow-[0_0_20px_-6px_var(--glow)]">
+          <ExternalLink size={12} /> Abrir página de login
+        </ExternalAnchor>
+      )}
       <Cred label="Usuário" value={l.user} onCopy={() => copy("u", l.user, "Usuário")} copied={copied === "u"} testid="copiar-usuario" />
       <Cred label="Senha" value={show ? l.pass : "••••••••••"} onCopy={() => copy("p", l.pass, "Senha")} copied={copied === "p"} testid="copiar-senha"
         extra={<button onClick={() => setShow((v) => !v)} aria-label={show ? "Ocultar senha" : "Mostrar senha"} className="text-muted-foreground hover:text-[var(--glow)]">{show ? <EyeOff size={12} /> : <Eye size={12} />}</button>} />
@@ -903,6 +908,9 @@ function LoginImporter({ dossiers, existing, onImport, onClose }: { dossiers: st
   );
 }
 
+/** Endereço digitado: aceita sem https:// e ignora o que não parece um endereço. */
+const normUrl = (v: string): string => { const t = v.trim(); if (!t) return ""; const u = /^https?:\/\//i.test(t) ? t : `https://${t}`; try { return new URL(u).hostname.includes(".") ? u : ""; } catch { return ""; } };
+
 function LoginEditor({ initial, preset = "", dossiers, onSave, onClose }: { initial: Doc | null; preset?: string; dossiers: string[]; onSave: (d: Doc) => void; onClose: () => void }) {
   const l = initial?.login;
   const [dossier, setDossier] = useState(l?.dossier ?? preset);
@@ -911,6 +919,7 @@ function LoginEditor({ initial, preset = "", dossiers, onSave, onClose }: { init
   const [user, setUser] = useState(l?.user ?? "");
   const [pass, setPass] = useState(l?.pass ?? "");
   const [desc, setDesc] = useState(initial?.desc ?? "");
+  const [url, setUrl] = useState(l?.url ?? "");
   const [show, setShow] = useState(true);
   const options = dossier && !dossiers.includes(dossier) ? [dossier, ...dossiers] : dossiers;
   const name = title.trim() || dossier;
@@ -922,7 +931,7 @@ function LoginEditor({ initial, preset = "", dossiers, onSave, onClose }: { init
     onSave({
       ...(initial ?? mk(newId(), name, finalDesc, "Login", "amber")),
       title: name, desc: finalDesc, updated: "agora",
-      login: { user: user.trim(), pass, owner: owner.trim(), ...(dossier ? { dossier } : {}) },
+      login: { user: user.trim(), pass, owner: owner.trim(), ...(dossier ? { dossier } : {}), ...(normUrl(url) ? { url: normUrl(url) } : {}) },
     });
   };
   return (
@@ -945,6 +954,9 @@ function LoginEditor({ initial, preset = "", dossiers, onSave, onClose }: { init
         </label>
         <label className="mt-3 block text-xs text-muted-foreground">Responsável
           <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Quem usa este acesso" className={field} data-testid="login-responsavel" />
+        </label>
+        <label className="mt-3 block text-xs text-muted-foreground">Endereço da página de login (opcional)
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://chat.aloha.app.br" autoComplete="off" inputMode="url" className={`${field} font-mono`} data-testid="login-url" />
         </label>
         <label className="mt-3 block text-xs text-muted-foreground">Usuário
           <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="usuario@p4c.com" autoComplete="off" className={`${field} font-mono`} data-testid="login-usuario" />

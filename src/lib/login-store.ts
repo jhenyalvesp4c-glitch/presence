@@ -4,7 +4,7 @@ export const LOGINS_KEY = "presence.logins.v1";
 let scope: string | null = null;
 export const setLoginScope = (projectId: string | null) => { scope = projectId; };
 export const loginsKey = () => (scope ? `${LOGINS_KEY}.${scope}` : LOGINS_KEY);
-export type StoredLogin = { id: string; title: string; desc: string; kind: string; color: string; updated: string; fav?: boolean; login?: { user: string; pass: string; owner: string; dossier?: string } };
+export type StoredLogin = { id: string; title: string; desc: string; kind: string; color: string; updated: string; fav?: boolean; login?: { user: string; pass: string; owner: string; dossier?: string; url?: string } };
 
 export function readLoginDocs(): StoredLogin[] {
   try { const v = JSON.parse(localStorage.getItem(loginsKey()) ?? "null"); return Array.isArray(v) ? (v as StoredLogin[]) : []; } catch { return []; }
