@@ -50,6 +50,7 @@
   --radius: 0.75rem;
   --cyan: oklch(0.82 0.14 210);
   --violet: oklch(0.68 0.2 295);
+  --magenta: oklch(0.67 0.25 325);
   --emerald: oklch(0.8 0.16 160);
   --amber: oklch(0.8 0.15 75);
   --pink: oklch(0.72 0.2 350);
@@ -726,29 +727,44 @@ html[data-lock="1"] { height: 100%; overflow-x: hidden; }
 /* cantos arredondados que cortam o que se mexe por dentro (brilho, rastro): camada própria, para o iPhone não deixar a ponta escapar */
 .ex-card, .accent-card, .card-sheen { isolation: isolate; }
 
-/* ───────── Formulário de cliente (Editar/Novo) — visual-intelligence ─────────
-   Técnicas da biblioteca: EFFECT-010 (vidro: blur + brilho interno), EFFECT-014 (borda de espectro
-   com máscara), EFFECT-024 (brilho que varre o botão), EFFECT-035 (entrada em sequência).
-   Tudo CSS, sem custo de JS; movimento desligado com prefers-reduced-motion. */
-.cf-dialog { border: 0 !important; border-radius: 1.4rem !important; background: linear-gradient(160deg, color-mix(in oklab, var(--violet) 14%, oklch(0.14 0.03 285 / .92)), oklch(0.12 0.025 270 / .94)) !important; backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 30px 80px -20px oklch(0 0 0 / .8), 0 0 60px -20px color-mix(in oklab, var(--violet) 50%, transparent), inset 0 1px 0 rgba(255,255,255,.1); scrollbar-width: none; }
-.cf-dialog::-webkit-scrollbar { display: none; }
-.cf-dialog::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(135deg, var(--cyan), var(--violet) 55%, oklch(0.67 0.25 325)); background-size: 220% 220%; animation: cf-spectrum 6s ease-in-out infinite alternate; opacity: .55; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.cf-title { font-size: 1.35rem; letter-spacing: -.01em; background: linear-gradient(90deg, #fff, color-mix(in oklab, var(--cyan) 70%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.cf-grid > * { animation: cf-rise .55s cubic-bezier(.22, 1, .36, 1) both; }
-.cf-grid > *:nth-child(2) { animation-delay: .05s; } .cf-grid > *:nth-child(3) { animation-delay: .1s; } .cf-grid > *:nth-child(4) { animation-delay: .15s; } .cf-grid > *:nth-child(5) { animation-delay: .2s; } .cf-grid > *:nth-child(6) { animation-delay: .25s; }
-.cf-label { opacity: .6; transition: color .25s, opacity .25s; }
+/* ───────── Formulário de cliente (Editar/Novo) — biblioteca visual-intelligence ─────────
+   Efeitos REAIS da biblioteca (src/design-system): 015 borda viva, 001 atmosfera (ondas+partículas), 007 luz do cursor,
+   012 tilt, 011 holográfico, 042 status, 028/038 segmentado com pílula deslizante, 019 botão magnético, 022 vidro, 035 entrada em sequência. */
+.cf-dialog { background: transparent !important; box-shadow: 0 40px 100px -24px oklch(0 0 0 / .85), 0 0 90px -28px color-mix(in oklab, var(--violet) 60%, transparent) !important; border-radius: 1.5rem !important; }
+.cf-root { background: transparent !important; border-radius: 1.5rem; }
+.cf-edge.ds-edge-sample { width: 100%; padding: 1.5px; border-radius: 1.5rem; }
+.cf-edge.ds-edge-sample::before { animation-duration: 7s; }
+.cf-surface.ds-edge-content { padding: 0; border-radius: calc(1.5rem - 1.5px); overflow: hidden; max-height: 92dvh; overflow-y: auto; scrollbar-width: none;
+  background: linear-gradient(165deg, oklch(0.17 0.045 290), oklch(0.12 0.03 275)); }
+.cf-surface::-webkit-scrollbar { display: none; }
+.cf-atmosphere { position: absolute; inset: 0; opacity: .5; pointer-events: none; mix-blend-mode: screen; }
+.cf-atmosphere .ds-hero-atmosphere { position: absolute; inset: 0; }
+.cf-body { position: relative; z-index: 1; display: grid; gap: 1.1rem; padding: 1.6rem; }
+.cf-id.ds-hologram { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.15rem; border-radius: 1.1rem; backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 18px 40px -18px color-mix(in oklab, var(--violet) 70%, transparent); transform-style: preserve-3d; }
+.cf-avatar { flex: none; width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border-radius: 1rem; font: 700 1.3rem var(--ds-font-display, inherit); color: #fff; background: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--magenta)); box-shadow: 0 0 28px -4px color-mix(in oklab, var(--cyan) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.5); transform: translateZ(26px); }
+.cf-eyebrow { color: color-mix(in oklab, var(--cyan) 80%, #fff); opacity: .9; }
+.cf-id-name { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateZ(18px); }
+.cf-id-status { display: flex; align-items: center; gap: .45rem; font-size: .72rem; color: rgba(255,255,255,.7); margin-top: .15rem; }
+.cf-id-status .ds-status-dot { width: 7px; height: 7px; animation: cf-breathe 2.4s ease-in-out infinite; }
+.cf-id-status .ds-status-dot[data-s="neg"] { background: var(--ds-amber); } .cf-id-status .ds-status-dot[data-s="pausa"] { background: var(--ds-violet); } .cf-id-status .ds-status-dot[data-s="encerrado"] { background: var(--ds-muted-foreground); }
+.cf-grid { display: grid; gap: 1rem; }
+.cf-two { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { .cf-two { grid-template-columns: 1fr; } .cf-body { padding: 1.2rem; } }
+.cf-label { display: block; margin-bottom: .4rem; font-size: .62rem; opacity: .6; transition: color .25s, opacity .25s; }
+.cf-field .cf-label { margin-bottom: 0; }
 .cf-field:focus-within .cf-label { color: var(--cyan); opacity: 1; }
-.cf-input { width: 100%; border-radius: .9rem; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); padding: .6rem .85rem; font-size: .9rem; outline: none; color: inherit; transition: border-color .25s, background .25s, box-shadow .25s; }
-.cf-input:hover { border-color: rgba(255,255,255,.2); }
-.cf-input:focus { border-color: color-mix(in oklab, var(--cyan) 70%, transparent); background: rgba(255,255,255,.06); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cyan) 14%, transparent), 0 0 24px -6px color-mix(in oklab, var(--cyan) 55%, transparent); }
-.cf-cancel { border: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.75); transition: background .25s, color .25s, transform .2s; }
-.cf-cancel:hover { background: rgba(255,255,255,.07); color: #fff; }
-.cf-save { position: relative; overflow: hidden; color: oklch(0.15 0.03 285); background: linear-gradient(120deg, var(--cyan), var(--violet)); box-shadow: 0 8px 28px -8px color-mix(in oklab, var(--violet) 80%, transparent); transition: transform .2s, box-shadow .3s, opacity .2s; }
-.cf-save::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); transform: translateX(-120%); }
-.cf-save:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 34px -8px color-mix(in oklab, var(--cyan) 70%, transparent); }
-.cf-save:hover:not(:disabled)::after { transform: translateX(120%); transition: transform .7s ease; }
-.cf-save:active:not(:disabled) { transform: scale(.98); }
-.cf-save:disabled { opacity: .4; }
-@keyframes cf-spectrum { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-@keyframes cf-rise { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .cf-dialog::before, .cf-grid > *, .cf-save::after { animation: none !important; transition: none !important; } }
+.cf-input { width: 100%; border-radius: .95rem; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.04); backdrop-filter: blur(8px); padding: .62rem .9rem; font-size: .9rem; color: inherit; outline: none; transition: border-color .25s, background .25s, box-shadow .3s, transform .25s; }
+.cf-input:hover { border-color: rgba(255,255,255,.22); }
+.cf-input:focus { border-color: color-mix(in oklab, var(--cyan) 75%, transparent); background: rgba(255,255,255,.07); transform: translateY(-1px); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cyan) 14%, transparent), 0 10px 30px -10px color-mix(in oklab, var(--cyan) 60%, transparent); outline: none !important; }
+.cf-wa { position: relative; display: block; }
+.cf-wa .cf-input { padding-right: 2.4rem; }
+.cf-wa-ok { position: absolute; right: .85rem; top: 50%; width: 1rem; height: 1rem; margin-top: -.5rem; color: var(--ds-emerald); filter: drop-shadow(0 0 6px var(--ds-emerald)); animation: cf-pop .4s cubic-bezier(.22, 1, .36, 1); }
+.cf-seg.ds-segmented { width: 100%; padding: 4px; gap: 4px; border-radius: .95rem; background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.09); backdrop-filter: blur(8px); }
+.cf-seg.ds-segmented button { position: relative; flex: 1; height: 34px; padding: 0 .4rem; border-radius: .7rem; font-size: .72rem; background: transparent !important; box-shadow: none !important; color: rgba(255,255,255,.6); transition: color .25s; }
+.cf-seg.ds-segmented button.ds-active { color: #fff; font-weight: 600; }
+.cf-seg-pill { position: absolute; inset: 0; border-radius: .7rem; background: linear-gradient(120deg, var(--violet), var(--cyan)); box-shadow: 0 0 22px -4px color-mix(in oklab, var(--violet) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.35); opacity: .9; }
+.cf-actions { display: flex; justify-content: flex-end; align-items: center; gap: .6rem; padding-top: .2rem; }
+.cf-actions .ds-button-glass, .cf-actions .ds-magnetic-button { border-radius: 999px; padding-inline: 1.5rem; height: 2.4rem; }
+@keyframes cf-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 0%, transparent), 0 0 9px currentColor; transform: scale(1); } 50% { box-shadow: 0 0 0 5px transparent, 0 0 16px currentColor; transform: scale(1.25); } }
+@keyframes cf-pop { from { opacity: 0; transform: scale(.4) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cf-id-status .ds-status-dot, .cf-wa-ok { animation: none !important; } .cf-edge.ds-edge-sample::before { animation: none !important; } }

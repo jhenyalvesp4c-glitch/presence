@@ -13,6 +13,14 @@ import { analysisToMarkdown } from "@/lib/meetings";
 import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { motion } from "motion/react";
+import "@/design-system/styles/index.css";
+import { DsRoot } from "@/design-system/ds-root";
+import { LivingAtmosphere } from "@/design-system/effects/living-atmosphere";
+import { PointerSurface } from "@/design-system/effects/pointer-surface";
+import { TiltSurface } from "@/design-system/effects/tilt-surface";
+import { MagneticButton } from "@/design-system/effects/magnetic-button";
+import { DsButton } from "@/design-system/components/ds-button";
 import { Donut, Meter, Money, Ring, Sparkline } from "@/components/finance/charts";
 import { accessFields, parseAccessPaste, type PastedAccess } from "@/lib/access-paste";
 import { portfolioHealth } from "@/lib/portfolio";
@@ -900,34 +908,75 @@ function LogTab({ client, log, acts, err }: { client: Client; log: import("@/lib
 function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Client | null; dossiers: { id: string; name: string }[]; busy: boolean; onClose: () => void; onSave: (c: Omit<Client, "id" | "projectId"> & { id?: string | undefined }) => void }) {
   const [f, setF] = useState<Omit<Client, "id" | "projectId">>(initial ? { dossierId: initial.dossierId, name: initial.name, segment: initial.segment, contactName: initial.contactName, email: initial.email, phone: initial.phone, docNumber: initial.docNumber, status: initial.status, plan: initial.plan, monthlyValue: initial.monthlyValue, contractEnd: initial.contractEnd, notes: initial.notes, whatsappUrl: initial.whatsappUrl ?? "" } : BLANK);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+
   const inp = "cf-input";
   const lab = (t: string, node: React.ReactNode) => <label className="cf-field block space-y-1.5"><span className="cf-label mono-caps">{t}</span>{node}</label>;
   /** Campos pouco usados: ocultos, mas intactos no código e no estado (os valores já salvos são preservados). Troque para `true` para reexibir. */
   const SHOW_EXTRA_FIELDS = false;
+  const waOk = !!normWhatsappUrl(f.whatsappUrl ?? "");
+  const rise = { hidden: { opacity: 0, y: 14, filter: "blur(6px)" }, show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] as const } } };
+  const initialLetter = (f.name.trim()[0] ?? "•").toUpperCase();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="cf-dialog max-h-[92dvh] max-w-xl overflow-y-auto" data-testid="cliente-form">
-        <DialogHeader><DialogTitle className="cf-title font-display">{initial ? "Editar cliente" : "Novo cliente"}</DialogTitle></DialogHeader>
-        <div className="cf-grid grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">{lab("Nome do cliente", <input autoFocus value={f.name} onChange={(e) => set("name", e.target.value)} className={inp} data-testid="cliente-nome" maxLength={160} />)}</div>
-          {lab("Dossiê vinculado", <select value={f.dossierId ?? ""} onChange={(e) => set("dossierId", e.target.value || null)} className={inp} data-testid="cliente-dossie"><option value="">Nenhum</option>{dossiers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
-          {lab("Situação", <select value={f.status} onChange={(e) => set("status", e.target.value as ClientStatus)} className={inp}>{(Object.keys(STATUS_LABEL) as ClientStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>)}
-          {lab("Responsável / contato", <input value={f.contactName} onChange={(e) => set("contactName", e.target.value)} className={inp} />)}
-{SHOW_EXTRA_FIELDS && <>
-          {lab("Segmento", <input value={f.segment} onChange={(e) => set("segment", e.target.value)} className={inp} />)}
-          {lab("E-mail", <input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} className={inp} />)}
-          {lab("Telefone", <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inp} />)}
-</>}
-                    <div className="sm:col-span-2">{lab("Grupo do WhatsApp (link de convite)", <input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  ou whatsapp://chat?code=…" data-testid="cliente-whatsapp" className={inp} />)}{(f.whatsappUrl ?? "").trim() && !normWhatsappUrl(f.whatsappUrl ?? "") && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com, wa.me ou whatsapp://).</p>}</div>
-{SHOW_EXTRA_FIELDS && <>
-          {lab("CNPJ / CPF", <input value={f.docNumber} onChange={(e) => set("docNumber", e.target.value)} className={inp} />)}
-          {lab("Plano ou serviço", <input value={f.plan} onChange={(e) => set("plan", e.target.value)} className={inp} />)}
-          {lab("Valor por mês (R$)", <input type="number" min={0} step="0.01" value={f.monthlyValue || ""} onChange={(e) => set("monthlyValue", Number(e.target.value) || 0)} className={inp} data-testid="cliente-valor" />)}
-          {lab("Fim do contrato", <input type="date" value={f.contractEnd ?? ""} onChange={(e) => set("contractEnd", e.target.value || null)} className={inp} data-testid="cliente-fim" />)}
-</>}
-                    <div className="sm:col-span-2">{lab("Observações", <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={3} className={inp} />)}</div>
-        </div>
-        <div className="cf-actions flex justify-end gap-2 pt-1"><button onClick={onClose} className="cf-cancel rounded-full px-5 py-2 text-sm">Cancelar</button><button onClick={() => f.name.trim() && onSave({ ...f, ...(initial ? { id: initial.id } : {}) })} disabled={busy || !f.name.trim()} data-testid="cliente-salvar" className="cf-save rounded-full px-6 py-2 text-sm font-semibold">{busy ? "Salvando…" : "Salvar"}</button></div>
+      <DialogContent className="cf-dialog max-w-xl border-0 bg-transparent p-0 shadow-none" data-testid="cliente-form">
+        <DsRoot className="cf-root">
+          <div className="ds-edge-sample cf-edge">
+            <PointerSurface className="ds-edge-content cf-surface">
+              <div className="cf-atmosphere"><LivingAtmosphere hero /></div>
+              <motion.div className="cf-body" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.08 } } }}>
+                <DialogHeader className="sr-only"><DialogTitle>{initial ? "Editar cliente" : "Novo cliente"}</DialogTitle></DialogHeader>
+                <motion.div variants={rise}>
+                  <TiltSurface className="cf-id ds-hologram">
+                    <div className="cf-avatar" aria-hidden="true"><span>{initialLetter}</span></div>
+                    <div className="min-w-0">
+                      <p className="mono-caps cf-eyebrow">{initial ? "Editar cliente" : "Novo cliente"}</p>
+                      <p className="cf-id-name font-display">{f.name.trim() || "Nome do cliente"}</p>
+                      <p className="cf-id-status"><span className="ds-status-dot" data-s={f.status} />{STATUS_LABEL[f.status]}</p>
+                    </div>
+                  </TiltSurface>
+                </motion.div>
+                <div className="cf-grid">
+                  <motion.div variants={rise}>{lab("Nome do cliente", <input autoFocus value={f.name} onChange={(e) => set("name", e.target.value)} className={inp} data-testid="cliente-nome" maxLength={160} />)}</motion.div>
+                  <motion.div variants={rise} className="cf-two">
+                    {lab("Dossiê vinculado", <select value={f.dossierId ?? ""} onChange={(e) => set("dossierId", e.target.value || null)} className={inp} data-testid="cliente-dossie"><option value="">Nenhum</option>{dossiers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
+                    {lab("Responsável / contato", <input value={f.contactName} onChange={(e) => set("contactName", e.target.value)} className={inp} />)}
+                  </motion.div>
+                  <motion.div variants={rise}>
+                    <span className="cf-label mono-caps">Situação</span>
+                    <div className="ds-segmented cf-seg" role="radiogroup" aria-label="Situação">
+                      {(Object.keys(STATUS_LABEL) as ClientStatus[]).map((st) => (
+                        <button key={st} type="button" role="radio" aria-checked={f.status === st} onClick={() => set("status", st)} className={f.status === st ? "ds-active" : ""} data-testid={`cliente-situacao-${st}`}>
+                          {f.status === st && <motion.span layoutId="cf-seg-pill" className="cf-seg-pill" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+                          <span className="relative">{STATUS_LABEL[st]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                  <motion.div variants={rise}>
+                    {lab("Grupo do WhatsApp (link de convite)", <span className="cf-wa"><input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  ou whatsapp://chat?code=…" data-testid="cliente-whatsapp" className={inp} />{waOk && <Check className="cf-wa-ok" aria-label="Link válido" />}</span>)}
+                    {(f.whatsappUrl ?? "").trim() && !waOk && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com, wa.me ou whatsapp://).</p>}
+                  </motion.div>
+                  {SHOW_EXTRA_FIELDS && (
+                    <motion.div variants={rise} className="cf-two">
+                      {lab("Segmento", <input value={f.segment} onChange={(e) => set("segment", e.target.value)} className={inp} />)}
+                      {lab("E-mail", <input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} className={inp} />)}
+                      {lab("Telefone", <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inp} />)}
+                      {lab("CNPJ / CPF", <input value={f.docNumber} onChange={(e) => set("docNumber", e.target.value)} className={inp} />)}
+                      {lab("Plano ou serviço", <input value={f.plan} onChange={(e) => set("plan", e.target.value)} className={inp} />)}
+                      {lab("Valor por mês (R$)", <input type="number" min={0} step="0.01" value={f.monthlyValue || ""} onChange={(e) => set("monthlyValue", Number(e.target.value) || 0)} className={inp} data-testid="cliente-valor" />)}
+                      {lab("Fim do contrato", <input type="date" value={f.contractEnd ?? ""} onChange={(e) => set("contractEnd", e.target.value || null)} className={inp} data-testid="cliente-fim" />)}
+                    </motion.div>
+                  )}
+                  <motion.div variants={rise}>{lab("Observações", <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={3} className={inp} />)}</motion.div>
+                </div>
+                <motion.div variants={rise} className="cf-actions">
+                  <DsButton variant="glass" onClick={onClose} type="button">Cancelar</DsButton>
+                  <MagneticButton onClick={() => f.name.trim() && onSave({ ...f, ...(initial ? { id: initial.id } : {}) })} disabled={busy || !f.name.trim()} data-testid="cliente-salvar">{busy ? "Salvando…" : "Salvar"}</MagneticButton>
+                </motion.div>
+              </motion.div>
+            </PointerSurface>
+          </div>
+        </DsRoot>
       </DialogContent>
     </Dialog>
   );
