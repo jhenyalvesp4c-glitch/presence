@@ -1,8 +1,8 @@
 /** Roteiro de implantação do cliente (client_setup): passos com status e anotação. Só as linhas do dono. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SETUP_TEMPLATE, missingRows, planReplace, type SetupStatus, type SetupStep } from "../setup";
-import { loadSetupTemplate } from "./setup-templates";
+import { missingRows, planReplace, type SetupStatus, type SetupStep } from "../setup";
+import { factoryTemplate, loadSetupTemplate } from "./setup-templates";
 import { must, supabase } from "./db";
 
 type Row = { id: string; client_id: string; key: string; phase: string; phase_position: number; position: number; title: string; hint: string; status: SetupStatus; note: string; done_at: string | null };
@@ -34,7 +34,7 @@ export async function seedSetup(clientId: string, projectId: string): Promise<nu
   // só cria o modelo num cliente sem roteiro: quem já tem (e editou, apagou ou acrescentou passos) não recebe de volta o que apagou
   if (have.length) return 0;
   // o padrão do projeto (se a usuária configurou) vale no lugar do modelo de fábrica
-  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? SETUP_TEMPLATE;
+  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? factoryTemplate(projectId);
   const rows = missingRows(template, have).map((r) => ({ ...r, client_id: clientId }));
   if (rows.length) must(await supabase.from("client_setup").insert(rows).select("id"));
   return rows.length;
@@ -44,7 +44,8 @@ export async function seedSetup(clientId: string, projectId: string): Promise<nu
 export async function replaceSetup(clientId: string, projectId: string): Promise<"criado" | "atualizado"> {
   const existing = must(await supabase.from("client_setup").select("id, key, status, note").eq("client_id", clientId)) as { id: string; key: string; status: SetupStatus; note: string }[];
   if (!existing.length) { await seedSetup(clientId, projectId); return "criado"; }
-  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? SETUP_TEMPLATE;
+  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? factoryTemplate(projectId);
+  if (!template.length) return "atualizado"; // projeto sem roteiro próprio: não mexe nos passos que o cliente já tem
   const plan = planReplace(template, existing);
   await Promise.all(plan.update.map(async ({ id, ...v }) => { must(await supabase.from("client_setup").update({ ...v, updated_at: new Date().toISOString() }).eq("id", id).select("id")); }));
   if (plan.insert.length) must(await supabase.from("client_setup").insert(plan.insert.map((r) => ({ ...r, client_id: clientId }))).select("id"));

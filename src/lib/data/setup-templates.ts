@@ -2,7 +2,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SETUP_TEMPLATE, sanitizeTemplate, type SetupPhaseDef } from "../setup";
+import { defaultProjectId } from "../dossiers";
 import { must, supabase } from "./db";
+
+/** Modelo de fábrica: só o projeto padrão nasce com ele. Os demais começam sem roteiro, cada projeto monta o seu. */
+export const factoryTemplate = (projectId: string): SetupPhaseDef[] => (projectId === defaultProjectId() ? SETUP_TEMPLATE : []);
 
 export async function loadSetupTemplate(projectId: string): Promise<SetupPhaseDef[] | null> {
   const r = must(await supabase.from("setup_templates").select("phases").eq("project_id", projectId).limit(1)) as { phases: unknown }[];
@@ -10,7 +14,7 @@ export async function loadSetupTemplate(projectId: string): Promise<SetupPhaseDe
 }
 const KEY = ["setup-template"] as const;
 /** `custom` = existe um padrão salvo pela usuária; senão vale o modelo de fábrica. */
-export const useSetupTemplate = (projectId: string) => useQuery({ queryKey: [...KEY, projectId], queryFn: async () => { const t = await loadSetupTemplate(projectId); return { phases: t ?? SETUP_TEMPLATE, custom: !!t }; } });
+export const useSetupTemplate = (projectId: string) => useQuery({ queryKey: [...KEY, projectId], queryFn: async () => { const t = await loadSetupTemplate(projectId); return { phases: t ?? factoryTemplate(projectId), custom: !!t }; } });
 
 /** Aplica o padrão atual a TODOS os clientes do projeto (os que já têm roteiro mantêm o andamento dos passos que continuam). */
 export async function applyToAllClients(projectId: string): Promise<{ total: number; created: number; updated: number; failed: number }> {

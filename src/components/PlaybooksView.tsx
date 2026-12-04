@@ -24,7 +24,7 @@ const BLANK: RunInput = { clientName: "", contactName: "", email: "", phone: "",
 export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { projectId: string; onOpenClients: () => void; onOpenLibrary: () => void }) {
   const [run, setRun] = useState<Playbook | null>(null), [editTpl, setEditTpl] = useState(false), [editTasks, setEditTasks] = useState(false), tpl = useSetupTemplate(projectId), tasksTpl = useDefaultTemplate(projectId), clients = useClients(projectId).data ?? [];
   const pbs = usePlaybooks(projectId).data ?? [], [edit, setEdit] = useState<Playbook | "novo" | null>(null);
-  const nPh = tpl.data?.phases.length ?? 7, nSt = (tpl.data?.phases ?? []).reduce((a, p) => a + p.steps.length, 0) || 29;
+  const nPh = tpl.data?.phases.length ?? 0, nSt = (tpl.data?.phases ?? []).reduce((a, p) => a + p.steps.length, 0);
   return (
     <div className="relative space-y-5" data-testid="playbooks"><FinBackdrop />
       <HeroPanel glow="var(--cyan)">
