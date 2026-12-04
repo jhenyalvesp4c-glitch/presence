@@ -19,7 +19,7 @@ const br = (iso: string) => iso.split("-").reverse().join("/");
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as React.CSSProperties;
 
 /** Orion: pergunta e documenta. Usado na caixa flutuante (todas as páginas) e na Documentação. */
-export function OrionPanel({ autoFocus = false, className = "", onDocumented, initialMode = "ask" }: { autoFocus?: boolean; className?: string; onDocumented?: () => void; initialMode?: Mode }) {
+export function OrionPanel({ autoFocus = false, className = "", onDocumented, initialMode = "ask", seed }: { seed?: { q: string; n: number } | undefined; autoFocus?: boolean; className?: string; onDocumented?: () => void; initialMode?: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [text, setText] = useState("");
   const [date, setDate] = useState(todayIso());
@@ -54,6 +54,9 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
+
+  const seedN = useRef(0);
+  useEffect(() => { if (seed && seed.n !== seedN.current) { seedN.current = seed.n; void ask(seed.q); } }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addFiles = async (list: File[]) => {
     if (!list.length) return;

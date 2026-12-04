@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpenCheck, Camera, CheckCircle2, ChevronRight, Circle, ImagePlus, Lightbulb, ListChecks, Mic, Monitor, NotebookPen, Plus, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, Camera, CheckCircle2, ChevronRight, Circle, ImagePlus, Lightbulb, ListChecks, Layers, Mic, Monitor, NotebookPen, Pencil, Plus, ScrollText, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import "@/design-system/styles/index.css";
 import { DsRoot } from "@/design-system/ds-root";
 import { LivingAtmosphere } from "@/design-system/effects/living-atmosphere";
@@ -21,7 +21,9 @@ import { signedUrls } from "@/lib/data/brain";
 import { useLessons, uploadPrints } from "@/lib/data/learn";
 import { generateLesson } from "@/lib/learn.functions";
 import { transcribeAudio } from "@/lib/audio.functions";
-import { MODULES, moduleOf, progress, type Lesson, type LessonDraft } from "@/lib/learn";
+import { MODULES, moduleOf, progress, type Lesson } from "@/lib/learn";
+import { ScreenRecorder, type Captured } from "./ScreenRecorder";
+import { CheatSheet, Flashcards } from "./StudyViews";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as React.CSSProperties;
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -36,7 +38,9 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
   const [mod, setMod] = useState<string>("todos");
   const [q, setQ] = useState("");
   const [selId, setSelId] = useState<string | null>(null);
-  const [building, setBuilding] = useState<{ audio?: boolean } | null>(null);
+  const [building, setBuilding] = useState<{ audio?: boolean; rec?: boolean; pre?: Captured; edit?: Lesson } | null>(null);
+  const [study, setStudy] = useState<"cola" | "cards" | null>(null);
+  const [seed, setSeed] = useState<{ q: string; n: number } | undefined>();
   const [tab, setTab] = useState<Tab>("resumo");
   const [ask, setAsk] = useState(false);
   const p = progress(list);
@@ -80,7 +84,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
         {/* trilha */}
         <aside className="lc-col glass" data-testid="aprender-trilha">
           <div className="flex items-center justify-between"><p className="mono-caps">Trilha de aprendizado</p>
-            <MagneticButton className="lc-new" onClick={() => setBuilding({})} data-testid="aprender-nova"><Plus size={14} /> Nova aula</MagneticButton></div>
+            <MagneticButton className="lc-new" onClick={() => { setStudy(null); setBuilding({}); }} data-testid="aprender-nova"><Plus size={14} /> Nova aula</MagneticButton></div>
           <label className="lc-search"><Search size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar aula…" aria-label="Buscar aula" /></label>
           <div className="lc-mods">
             {[{ id: "todos", name: "Todos os módulos", color: "cyan" as const }, ...MODULES].map((m) => {
@@ -95,7 +99,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
           </div>
           <div className="lc-lessons">
             {shown.map((l) => (
-              <button key={l.id} type="button" onClick={() => { setSelId(l.id); setBuilding(null); }} className={`lc-lesson ${sel?.id === l.id && !building ? "is-on" : ""}`} style={tint(moduleOf(l.module).color)}>
+              <button key={l.id} type="button" onClick={() => { setSelId(l.id); setBuilding(null); setStudy(null); }} className={`lc-lesson ${sel?.id === l.id && !building && !study ? "is-on" : ""}`} style={tint(moduleOf(l.module).color)}>
                 {l.done ? <CheckCircle2 size={15} className="text-emerald" /> : <Circle size={15} className="opacity-50" />}
                 <span className="min-w-0 flex-1 text-left"><span className="lc-lesson-t">{l.title}</span><span className="mono-caps block">{moduleOf(l.module).name}</span></span><ChevronRight size={13} className="opacity-40" />
               </button>
@@ -106,12 +110,14 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
 
         {/* aula / construtor */}
         <main className="lc-main glass">
-          {building ? (
-            <LessonBuilder key={String(building.audio)} projectId={projectId} startAudio={!!building.audio} onCancel={() => setBuilding(null)}
-              onSaved={async (l) => { await upsert(l); setSelId(l.id); setBuilding(null); setTab("resumo"); toast.success("Aula salva no Orion e no Segundo Cérebro"); }} position={list.length} />
-          ) : sel ? (
+          {building?.rec ? (
+            <ScreenRecorder onCancel={() => setBuilding(null)} onDone={(c) => setBuilding({ pre: c })} />
+          ) : building ? (
+            <LessonBuilder key={`${building.audio}${building.pre ? "p" : ""}${building.edit?.id ?? ""}`} projectId={projectId} startAudio={!!building.audio} pre={building.pre} edit={building.edit} onCancel={() => setBuilding(null)}
+              onSaved={async (l) => { await upsert(l); setSelId(l.id); setBuilding(null); setTab("resumo"); toast.success(building.edit ? "Aula atualizada" : "Aula salva no Orion e no Segundo Cérebro"); }} position={list.length} />
+          ) : study === "cola" ? <CheatSheet lessons={list} /> : study === "cards" ? <Flashcards lessons={list} /> : sel ? (
             <LessonView key={sel.id} lesson={sel} tab={tab} setTab={setTab} onChange={(l) => void upsert(l).catch((e: Error) => toast.error(e.message))}
-              onDelete={() => { if (window.confirm(`Apagar a aula "${sel.title}" e seus prints?`)) void remove(sel).then(() => setSelId(null)).catch((e: Error) => toast.error(e.message)); }} />
+              onEdit={() => setBuilding({ edit: sel })} onDelete={() => { if (window.confirm(`Apagar a aula "${sel.title}" e seus prints?`)) void remove(sel).then(() => setSelId(null)).catch((e: Error) => toast.error(e.message)); }} />
           ) : (
             <div className="lc-empty"><OrbitArt size={150}><BookOpenCheck className="text-cyan" size={26} /></OrbitArt>
               <p className="font-display text-base">{lessons ? "Sua primeira aula começa com um print" : "Carregando…"}</p>
@@ -124,17 +130,19 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
           <div className="ds-edge-sample"><PointerSurface className="ds-edge-content lc-orion-in">
             <p className="mono-caps"><Sparkles size={11} className="inline" /> Orion — Assistente de aprendizado</p>
             <div className="lc-acts">
-              <button type="button" disabled className="lc-act is-soon" style={tint("violet")}><Monitor size={17} /><span><b>Gravar tela e aprender</b><i>Em breve · fase 2</i></span></button>
-              <button type="button" className="lc-act" style={tint("emerald")} onClick={() => setBuilding({ audio: true })}><Mic size={17} /><span><b>Enviar áudio</b><i>Transcreve e vira aula</i></span></button>
-              <button type="button" className="lc-act" style={tint("cyan")} onClick={() => setBuilding({})}><ImagePlus size={17} /><span><b>Enviar prints</b><i>Prints + anotação → aula</i></span></button>
+              <button type="button" className="lc-act" style={tint("magenta")} onClick={() => { setStudy(null); setBuilding({ rec: true }); }} data-testid="aprender-gravar"><Monitor size={17} /><span><b>Gravar tela e aprender</b><i>Aba do vídeo → transcrição + prints</i></span></button>
+              <button type="button" className="lc-act" style={tint("emerald")} onClick={() => { setStudy(null); setBuilding({ audio: true }); }}><Mic size={17} /><span><b>Enviar áudio</b><i>Transcreve e vira aula</i></span></button>
+              <button type="button" className="lc-act" style={tint("cyan")} onClick={() => { setStudy(null); setBuilding({}); }}><ImagePlus size={17} /><span><b>Enviar prints</b><i>Prints + anotação → aula</i></span></button>
+              <button type="button" className="lc-act" style={tint("amber")} onClick={() => { setBuilding(null); setStudy("cola"); }} data-testid="aprender-cola-btn"><ScrollText size={17} /><span><b>Cola rápida</b><i>Ações, cuidados e termos por módulo</i></span></button>
+              <button type="button" className="lc-act" style={tint("violet")} onClick={() => { setBuilding(null); setStudy("cards"); }} data-testid="aprender-cards-btn"><Layers size={17} /><span><b>Flashcards</b><i>Cartas para fixar o que aprendeu</i></span></button>
             </div>
           </PointerSurface></div>
           <div className="lc-brain glass">
             <p className="mono-caps">Conhecimento no Segundo Cérebro</p>
             <p className="text-xs text-muted-foreground">As aulas salvas ficam pesquisáveis. Pergunte, por exemplo:</p>
-            <ul className="lc-asks">{["Como criar uma automação de boas-vindas?", "Quais cuidados ao transferir um atendimento?", "Onde configuro o horário de atendimento?"].map((s) => <li key={s}>{s}</li>)}</ul>
+            <ul className="lc-asks">{["Como criar uma automação de boas-vindas?", "Quais cuidados ao transferir um atendimento?", "Onde configuro o horário de atendimento?"].map((q) => <li key={q}><button type="button" className="w-full text-left" onClick={() => { setAsk(true); setSeed((o) => ({ q, n: (o?.n ?? 0) + 1 })); }}>{q}</button></li>)}</ul>
             <MagneticButton className="lc-new w-full justify-center" onClick={() => setAsk((v) => !v)}><Lightbulb size={14} /> {ask ? "Fechar" : "Perguntar ao Orion"}</MagneticButton>
-            {ask && <div className="mt-3"><OrionPanel /></div>}
+            {ask && <div className="mt-3"><OrionPanel seed={seed} /></div>}
           </div>
         </aside>
       </div>
@@ -143,7 +151,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
 }
 
 /* ───────── aula ───────── */
-function LessonView({ lesson: l, tab, setTab, onChange, onDelete }: { lesson: Lesson; tab: Tab; setTab: (t: Tab) => void; onChange: (l: Lesson) => void; onDelete: () => void }) {
+function LessonView({ lesson: l, tab, setTab, onChange, onEdit, onDelete }: { onEdit: () => void; lesson: Lesson; tab: Tab; setTab: (t: Tab) => void; onChange: (l: Lesson) => void; onDelete: () => void }) {
   const [urls, setUrls] = useState<Record<string, { view: string }>>({});
   const [img, setImg] = useState(0);
   const m = moduleOf(l.module);
@@ -155,6 +163,7 @@ function LessonView({ lesson: l, tab, setTab, onChange, onDelete }: { lesson: Le
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1"><p className="mono-caps lc-mod-tag">{m.name}</p><h3 className="lc-lt font-display">{l.title}</h3></div>
         <button type="button" onClick={() => onChange({ ...l, done: !l.done })} className={`lc-done ${l.done ? "is-on" : ""}`} aria-pressed={l.done}><CheckCircle2 size={15} /> {l.done ? "Concluída" : "Marcar como concluída"}</button>
+        <button type="button" onClick={onEdit} className="lc-icon-btn" aria-label="Editar aula"><Pencil size={14} /></button>
         <button type="button" onClick={onDelete} className="lc-icon-btn" aria-label="Apagar aula"><Trash2 size={14} /></button>
       </div>
       {cur && (
@@ -200,15 +209,21 @@ function LessonView({ lesson: l, tab, setTab, onChange, onDelete }: { lesson: Le
   );
 }
 
-/* ───────── construtor: prints + anotação → rascunho da IA → revisão → salvar ───────── */
-function LessonBuilder({ projectId, startAudio, onCancel, onSaved, position }: { projectId: string; startAudio: boolean; onCancel: () => void; onSaved: (l: Lesson) => Promise<void>; position: number }) {
-  const [files, setFiles] = useState<LocalFile[]>([]);
-  const [notes, setNotes] = useState("");
+/* ───────── construtor: prints/áudio/gravação + anotação → rascunho da IA → revisão → salvar (ou editar uma aula) ───────── */
+type Form = { modulo: string; titulo: string; resumo: string; topicos: string; passosT: string; acoes: string; cuidados: string; glossT: string; legT: string };
+const stepLine = (s: Lesson["steps"][number]) => `${s.title} | ${s.text}${s.image ? ` | img ${s.image}` : ""}`;
+const formOf = (l: Lesson): Form => ({ modulo: l.module, titulo: l.title, resumo: l.summary, topicos: l.topics.join("\n"), passosT: l.steps.map(stepLine).join("\n"), acoes: l.actions.map((a) => a.text).join("\n"), cuidados: l.cautions.join("\n"), glossT: l.glossary.map((g) => `${g.term} | ${g.meaning}`).join("\n"), legT: l.images.map((a) => a.caption).join("\n") });
+
+function LessonBuilder({ projectId, startAudio, pre, edit, onCancel, onSaved, position }: { projectId: string; startAudio: boolean; pre: Captured | undefined; edit: Lesson | undefined; onCancel: () => void; onSaved: (l: Lesson) => Promise<void>; position: number }) {
+  const [files, setFiles] = useState<LocalFile[]>(pre?.frames ?? []);
+  const [notes, setNotes] = useState(pre?.notes ?? edit?.notes ?? "");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState("");
-  const [draft, setDraft] = useState<(Omit<LessonDraft, "topicos" | "acoes" | "cuidados"> & { topicos: string; acoes: string; cuidados: string; passosT: string }) | null>(null);
+  const [draft, setDraft] = useState<Form | null>(edit ? formOf(edit) : null);
   const prints = useRef<HTMLInputElement>(null), aud = useRef<HTMLInputElement>(null);
+  const auto = useRef(false);
   useEffect(() => { if (startAudio) aud.current?.click(); }, [startAudio]);
+  useEffect(() => { if (pre && !auto.current && (pre.frames.length || pre.notes.trim().length >= 10)) { auto.current = true; void generate(); } }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addImgs = async (fl: FileList | null) => {
     if (!fl?.length) return;
@@ -217,7 +232,7 @@ function LessonBuilder({ projectId, startAudio, onCancel, onSaved, position }: {
   };
   const addAudio = async (fl: FileList | null) => {
     const f = fl?.[0]; if (!f) return;
-    if (f.size > 3 * 1024 * 1024) { toast.error("Áudio maior que ~3 MB. Envie um trecho de alguns minutos."); return; }
+    if (f.size > 3 * 1024 * 1024) { toast.error("Áudio maior que ~3 MB. Envie um trecho curto ou use Gravar tela e aprender."); return; }
     setBusy("Transcrevendo áudio…");
     try {
       const data: string = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = () => rej(new Error("leitura")); r.readAsDataURL(f); });
@@ -228,10 +243,10 @@ function LessonBuilder({ projectId, startAudio, onCancel, onSaved, position }: {
   const generate = async () => {
     setBusy("O Orion está montando a aula…");
     try {
-      const r = await generateLesson({ data: { notes, titleHint: title || undefined, files: files.filter((f) => f.mime.startsWith("image/")).map(({ name, mime, data }) => ({ name, mime, data })) } });
+      const r = await generateLesson({ data: { notes: notes.slice(0, 58000), titleHint: title || undefined, files: files.filter((f) => f.mime.startsWith("image/")).map(({ name, mime, data }) => ({ name, mime, data })) } });
       if (!r.ok) { toast.error(r.error); return; }
       const d = r.draft;
-      setDraft({ ...d, topicos: d.topicos.join("\n"), acoes: d.acoes.join("\n"), cuidados: d.cuidados.join("\n"), passosT: d.passos.map((s) => `${s.titulo} | ${s.texto}${s.imagem ? ` | img ${s.imagem}` : ""}`).join("\n") });
+      setDraft({ modulo: d.modulo, titulo: d.titulo, resumo: d.resumo, topicos: d.topicos.join("\n"), passosT: d.passos.map((s) => `${s.titulo} | ${s.texto}${s.imagem ? ` | img ${s.imagem}` : ""}`).join("\n"), acoes: d.acoes.join("\n"), cuidados: d.cuidados.join("\n"), glossT: d.glossario.map((g) => `${g.termo} | ${g.significado}`).join("\n"), legT: d.legendas.join("\n") });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(""); }
   };
   const save = async () => {
@@ -239,24 +254,28 @@ function LessonBuilder({ projectId, startAudio, onCancel, onSaved, position }: {
     setBusy("Guardando…");
     try {
       const imgs = files.filter((f) => f.mime.startsWith("image/"));
-      const up = imgs.length ? await uploadPrints(projectId, imgs.map((f) => ({ name: f.name, mime: f.mime, blob: toBlob(f) }))) : [];
-      const steps = lines(draft.passosT).map((ln) => { const [t = "", x = "", im = ""] = ln.split("|").map((s) => s.trim()); const n = Number(im.replace(/\D/g, "")); return { title: t, text: x, ...(n ? { image: n } : {}) }; });
+      const up = edit ? edit.images : imgs.length ? await uploadPrints(projectId, imgs.map((f) => ({ name: f.name, mime: f.mime, blob: toBlob(f) }))) : [];
+      const caps = draft.legT.split("\n").map((x) => x.trim());
+      const steps = lines(draft.passosT).map((ln) => { const [t = "", x = "", im = ""] = ln.split("|").map((v) => v.trim()); const n = Number(im.replace(/\D/g, "")); return { title: t, text: x, ...(n ? { image: n } : {}) }; });
+      const glossary = lines(draft.glossT).map((ln) => { const [term = "", ...m] = ln.split("|"); return { term: term.trim(), meaning: m.join("|").trim() }; }).filter((g) => g.term);
+      const was = new Map((edit?.actions ?? []).map((a) => [a.text, a.done]));
       await onSaved({
-        id: newId(), projectId, module: draft.modulo, title: draft.titulo.trim() || "Aula sem título", summary: draft.resumo, topics: lines(draft.topicos), steps,
-        actions: lines(draft.acoes).map((text) => ({ text, done: false })), cautions: lines(draft.cuidados), glossary: draft.glossario.map((g) => ({ term: g.termo, meaning: g.significado })),
-        images: up.map((a, i) => ({ ...a, caption: draft.legendas[i] ?? "" })), notes, sourceUrl: "", sourceKind: imgs.length ? "prints" : "texto", done: false, position, createdAt: new Date().toISOString(),
+        id: edit?.id ?? newId(), projectId, module: draft.modulo, title: draft.titulo.trim() || "Aula sem título", summary: draft.resumo, topics: lines(draft.topicos), steps,
+        actions: lines(draft.acoes).map((text) => ({ text, done: was.get(text) ?? false })), cautions: lines(draft.cuidados), glossary,
+        images: up.map((a, i) => ({ ...a, caption: caps[i] ?? ("caption" in a ? String(a.caption) : "") })), notes, sourceUrl: edit?.sourceUrl ?? "", sourceKind: edit?.sourceKind ?? (pre?.frames.length ? "audio" : imgs.length ? "prints" : "texto"),
+        done: edit?.done ?? false, position: edit?.position ?? position, createdAt: edit?.createdAt ?? new Date().toISOString(),
       });
     } catch (e) { toast.error((e as Error).message); setBusy(""); }
   };
 
   return (
     <div className="lc-view">
-      <div className="flex items-center gap-2"><p className="mono-caps flex-1"><Wand2 size={12} className="inline" /> {draft ? "Revise antes de salvar" : "Nova aula"}</p><button type="button" className="lc-icon-btn" onClick={onCancel} aria-label="Cancelar"><X size={14} /></button></div>
+      <div className="flex items-center gap-2"><p className="mono-caps flex-1"><Wand2 size={12} className="inline" /> {edit ? "Editar aula" : draft ? "Revise antes de salvar" : pre ? "Montando sua aula" : "Nova aula"}</p><button type="button" className="lc-icon-btn" onClick={onCancel} aria-label="Cancelar"><X size={14} /></button></div>
       {!draft ? (
         <>
           <input className="lc-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título (opcional — a IA sugere)" maxLength={160} />
           <div className="lc-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addImgs(e.dataTransfer.files); }}>
-            <button type="button" onClick={() => prints.current?.click()} className="lc-drop-btn"><ImagePlus size={20} /><b>Adicionar prints</b><i>Arraste ou cole aqui · até 6 por aula</i></button>
+            <button type="button" onClick={() => prints.current?.click()} className="lc-drop-btn"><ImagePlus size={20} /><b>Adicionar prints</b><i>Arraste ou cole aqui · até 6 por vez</i></button>
             <input ref={prints} type="file" accept="image/*" multiple hidden onChange={(e) => { void addImgs(e.target.files); e.target.value = ""; }} />
             <input ref={aud} type="file" accept="audio/*" hidden onChange={(e) => { void addAudio(e.target.files); e.target.value = ""; }} />
             {!!files.length && <div className="lc-thumbs">{files.map((f, i) => <span key={i} className="lc-th">{f.preview && <img src={f.preview} alt="" />}<button type="button" onClick={() => setFiles((o) => o.filter((_, j) => j !== i))} aria-label="Remover print"><X size={11} /></button></span>)}</div>}
@@ -270,10 +289,10 @@ function LessonBuilder({ projectId, startAudio, onCancel, onSaved, position }: {
         <>
           <input className="lc-input" value={draft.titulo} onChange={(e) => setDraft({ ...draft, titulo: e.target.value })} aria-label="Título" />
           <select className="lc-input" value={draft.modulo} onChange={(e) => setDraft({ ...draft, modulo: e.target.value })} aria-label="Módulo">{MODULES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-          {([["resumo", "Resumo", 4], ["topicos", "Tópicos (um por linha)", 3], ["passosT", "Passos (título | texto | img N)", 7], ["acoes", "Ações importantes (uma por linha)", 3], ["cuidados", "Cuidados (um por linha)", 3]] as const).map(([k, l, r]) => (
+          {([["resumo", "Resumo", 4], ["topicos", "Tópicos (um por linha)", 3], ["passosT", "Passos (título | texto | img N)", 7], ["acoes", "Ações importantes (uma por linha)", 3], ["cuidados", "Cuidados (um por linha)", 3], ["glossT", "Glossário (termo | significado)", 3], ["legT", "Legendas dos prints (uma por linha, na ordem)", 3]] as const).map(([k, l, r]) => (
             <label key={k} className="lc-lab">{l}<textarea className="lc-notes" rows={r} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>
           ))}
-          <div className="flex gap-2"><MagneticButton className="lc-new" disabled={!!busy} onClick={() => void save()} data-testid="aprender-salvar"><NotebookPen size={14} /> {busy || "Salvar aula"}</MagneticButton><button type="button" className="lc-ghost" onClick={() => setDraft(null)}>Voltar</button></div>
+          <div className="flex gap-2"><MagneticButton className="lc-new" disabled={!!busy} onClick={() => void save()} data-testid="aprender-salvar"><NotebookPen size={14} /> {busy || (edit ? "Salvar alterações" : "Salvar aula")}</MagneticButton>{!edit && <button type="button" className="lc-ghost" onClick={() => setDraft(null)}>Voltar</button>}</div>
         </>
       )}
     </div>
