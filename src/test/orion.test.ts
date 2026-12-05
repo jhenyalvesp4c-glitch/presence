@@ -113,9 +113,9 @@ describe("pergunta que cita um projeto", () => {
     expect(r(docs, "como transferir atendimento no Aloha?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.map((d) => d.id)).toEqual(["b"]);
     expect(r(docs, "como transferir atendimento no P4C?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.map((d) => d.id)).toEqual(["a"]);
   });
-  it("sem projeto na pergunta, procura em todos", async () => {
+  it("isolamento: o Aloha só entra em pergunta que cita o Aloha", async () => {
     const { rank: r } = await import("@/lib/orion");
-    expect(r(docs, "como transferir atendimento?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.length).toBe(2);
+    expect(r(docs, "como transferir atendimento?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.map((d) => d.id)).toEqual(["a"]);
   });
 });
 

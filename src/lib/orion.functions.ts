@@ -231,7 +231,7 @@ export const orionAsk = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => askInput.parse(data))
   .handler(async ({ data }): Promise<AskResult> => {
     try {
-      const { rank, toSources, sourcesForAi, projectsIn, SYSTEM } = await import("./orion");
+      const { rank, toSources, sourcesForAi, projectsIn, SYSTEM, ALOHA_RULES, mentionsAloha } = await import("./orion");
       const today = saoPauloDay();
       const corpus = await loadCorpus();
       const { supabase } = await import("./data/db");
@@ -263,7 +263,7 @@ export const orionAsk = createServerFn({ method: "POST" })
       try {
         const msg = await makeCreate()({
           model,
-          instructions: `${SYSTEM}${hasImg ? "\n\nA pessoa anexou print(s) da tela de um sistema e quer entender uma função. Use as FONTES (aulas e documentos) para explicar, citando-as. Se as fontes não cobrirem o que o print mostra, diga isso e descreva com cautela o que se vê, começando com “Pelo print,”. Nunca invente passos que não estejam nas fontes e não repita senhas ou dados pessoais do print." : ""}\n\nHoje é ${today} (America/Sao_Paulo).${period ? ` A pergunta fala de “${period.label}” (${period.from} a ${period.to}); as fontes já foram filtradas para esse período.` : ""}`,
+          instructions: `${SYSTEM}${mentionsAloha(data.question) ? ALOHA_RULES : ""}${hasImg ? "\n\nA pessoa anexou print(s) da tela de um sistema e quer entender uma função. Use as FONTES (aulas e documentos) para explicar, citando-as. Se as fontes não cobrirem o que o print mostra, diga isso e descreva com cautela o que se vê, começando com “Pelo print,”. Nunca invente passos que não estejam nas fontes e não repita senhas ou dados pessoais do print." : ""}\n\nHoje é ${today} (America/Sao_Paulo).${period ? ` A pergunta fala de “${period.label}” (${period.from} a ${period.to}); as fontes já foram filtradas para esse período.` : ""}`,
           input: [{ role: "user", content: [...imgParts, { type: "input_text", text: `FONTES:\n${docs.length ? sourcesForAi(docs) : "(nenhuma fonte guardada sobre isso)"}\n\nPERGUNTA: ${data.question}` }] }],
           max_output_tokens: 2000,
           reasoning: { effort: "low" },
