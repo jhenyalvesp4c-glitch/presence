@@ -114,12 +114,15 @@ export async function signedUrls(paths: string[]): Promise<Record<string, { view
 /* ───────── Espelhos da Documentação (logins sem senha, documentos criados) ───────── */
 export type Mirror = { refId: string; title: string; text: string; dossier?: string | undefined; attachments?: Attachment[] | undefined; summary?: string | undefined };
 
+/** Projeto de um espelho, pelo código: `px:<projeto>:…` e `aula:<projeto>:…`. Sem prefixo = projeto padrão (null). */
+export const mirrorProject = (refId: string): string | null => /^(?:px|aula):([^:]+):/.exec(refId)?.[1] ?? null;
+
 /** Cria ou atualiza os espelhos; devolve quando termina. Nunca recebe senhas. */
 export async function upsertMirrors(list: Mirror[]) {
   if (!list.length) return;
   const names = await dossierNames();
   const rows = list.map((m) => ({
-    user_id: ownerId(), ref_id: m.refId, source: "documentacao", title: m.title.slice(0, 200), text: m.text.slice(0, 6000),
+    user_id: ownerId(), ref_id: m.refId, source: "documentacao", project_id: mirrorProject(m.refId), title: m.title.slice(0, 200), text: m.text.slice(0, 6000),
     dossier_names: [...new Set([...(m.dossier ? [m.dossier] : []), ...mentionedDossiers(m.text, names)])],
     attachments: m.attachments ?? [], ai_summary: (m.summary ?? "").slice(0, 20000),
   }));
@@ -135,7 +138,7 @@ const mirrorHash = new Map<string, string>();
 /** Deixa os espelhos iguais à Documentação: cria/atualiza o que mudou e apaga o que não existe mais. */
 /** `scope`: refs de projetos que não são o padrão começam com `px:<projeto>:`; cada projeto só apaga os espelhos que são dele. */
 export async function syncMirrors(list: Mirror[], scope?: string) {
-  const mine = (r: string) => (scope ? r.startsWith(`px:${scope}:`) : !r.startsWith("px:"));
+  const mine = (r: string) => (scope ? r.startsWith(`px:${scope}:`) : !r.startsWith("px:") && !r.startsWith("aula:")); // "aula:" é do Aprender: a Documentação nunca apaga
   const existing = (must(await supabase.from("brain_entries").select("ref_id").eq("source", "documentacao")) as { ref_id: string | null }[]).map((r) => r.ref_id).filter((r): r is string => !!r && mine(r));
   const keep = new Set(list.map((m) => m.refId)), known = new Set(existing);
   const hash = (m: Mirror) => JSON.stringify([m.title, m.text, m.dossier ?? "", m.attachments ?? [], m.summary ?? ""]);

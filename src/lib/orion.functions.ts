@@ -44,6 +44,8 @@ export async function loadCorpus() {
 
   const projName = new Map(rows(projects as Rows<{ id: string; name: string }>, "projetos").map((p) => [p.id, p.name]));
   const docs: import("./orion").OrionDoc[] = [];
+  // anotações e documentos sem projeto são do projeto padrão, que a pessoa chama de P4C
+  const defaultName = [...projName.values()].find((n) => n.trim().toLowerCase() === "p4c");
 
   type Entry = { id: string; title: string; text: string; entry_date: string; project_id: string | null; dossier_names: string[]; source: string; ai_summary: string; attachments: { path: string; name: string; mime: string; size: number }[] | null };
   for (const e of rows(entries as Rows<Entry>, "anotações")) {
@@ -51,7 +53,7 @@ export async function loadCorpus() {
     const body = [e.text, files.length ? `Arquivos anexados: ${files.join(", ")}.` : "", e.ai_summary ? `Conteúdo lido dos arquivos:\n${e.ai_summary}` : ""].filter(Boolean).join("\n");
     docs.push({
       id: `registro:${e.id}`, kind: e.source === "documentacao" ? "documentacao" : "registro", title: e.title || e.text.replace(/\s+/g, " ").slice(0, 80) || files[0] || "Anotação", text: body, date: e.entry_date,
-      where: [...(e.dossier_names ?? []), e.project_id ? projName.get(e.project_id) : undefined].filter(Boolean).join(", ") || undefined,
+      where: [...(e.dossier_names ?? []), e.project_id && !e.project_id.startsWith("p4c") ? projName.get(e.project_id) : defaultName].filter(Boolean).join(", ") || undefined,
       link: e.source === "documentacao" ? "/demandas" : "/cerebro",
       files: (e.attachments ?? []).map((a) => ({ bucket: "presence-app-brain-files", path: a.path, name: a.name, mime: a.mime, size: a.size })),
     });
@@ -227,7 +229,9 @@ export const orionAsk = createServerFn({ method: "POST" })
       const { rank, toSources, sourcesForAi, SYSTEM } = await import("./orion");
       const today = saoPauloDay();
       const corpus = await loadCorpus();
-      const { docs, period, kws } = rank(corpus, data.question, today);
+      const { supabase } = await import("./data/db");
+      const names = ((await supabase.from("projects").select("name")).data ?? []).map((p: { name: string }) => p.name);
+      const { docs, period, kws } = rank(corpus, data.question, today, 40, names);
       const sources = toSources(docs, kws);
       const periodLabel = period?.label ?? null;
       if (!docs.length) {

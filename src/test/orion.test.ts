@@ -104,3 +104,17 @@ describe("Fontes com arquivos", () => {
     expect(r.docs.map((d) => d.id).sort()).toEqual(["a", "b"]);
   });
 });
+
+describe("pergunta que cita um projeto", () => {
+  const mk = (id: string, where: string): OrionDoc => ({ id, kind: "documentacao", title: "Transferir atendimento", text: "como transferir um atendimento", where, link: "/demandas" });
+  const docs = [mk("a", "P4C"), mk("b", "Aloha - CRM")];
+  it("só devolve o que é do projeto citado", async () => {
+    const { rank: r } = await import("@/lib/orion");
+    expect(r(docs, "como transferir atendimento no Aloha?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.map((d) => d.id)).toEqual(["b"]);
+    expect(r(docs, "como transferir atendimento no P4C?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.map((d) => d.id)).toEqual(["a"]);
+  });
+  it("sem projeto na pergunta, procura em todos", async () => {
+    const { rank: r } = await import("@/lib/orion");
+    expect(r(docs, "como transferir atendimento?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.length).toBe(2);
+  });
+});

@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { must, ownerId, supabase } from "./db";
 import { BUCKET, deleteMirrors, upsertMirrors, uploadFiles, type NewFile } from "./brain";
-import { defaultProjectId } from "../dossiers";
 import { moduleOf, scrub, type Lesson } from "../learn";
 
 type Row = { id: string; project_id: string; module: string; title: string; summary: string; topics: unknown; steps: unknown; actions: unknown; cautions: unknown; glossary: unknown; images: unknown; notes: string; source_url: string; source_kind: Lesson["sourceKind"]; done: boolean; position: number; created_at: string };
@@ -16,7 +15,9 @@ const toRow = (l: Lesson) => ({
   cautions: l.cautions, glossary: l.glossary, images: l.images, notes: l.notes.slice(0, 20000), source_url: l.sourceUrl.slice(0, 1000), source_kind: l.sourceKind, done: l.done, position: l.position,
 });
 
-const refId = (l: Lesson) => (l.projectId === defaultProjectId() ? `lesson:${l.id}` : `px:${l.projectId}:lesson:${l.id}`);
+const refId = (l: Lesson) => `aula:${l.projectId}:${l.id}`;
+/** Códigos antigos (antes de as aulas terem prefixo próprio): são trocados pelo novo ao sincronizar. */
+const oldRefIds = (l: Lesson) => [`lesson:${l.id}`, `px:${l.projectId}:lesson:${l.id}`];
 /** Texto da aula para o Segundo Cérebro (sem senhas). */
 export const lessonText = (l: Lesson) => scrub([
   `Aula (${moduleOf(l.module).name}): ${l.title}`, l.summary,
@@ -27,7 +28,13 @@ export const lessonText = (l: Lesson) => scrub([
   l.glossary.length ? `Glossário: ${l.glossary.map((g) => `${g.term} = ${g.meaning}`).join("; ")}` : "",
   l.notes ? `Anotações: ${l.notes}` : "",
 ].filter(Boolean).join("\n"));
-const mirror = (l: Lesson) => upsertMirrors([{ refId: refId(l), title: `Aula: ${l.title}`, text: lessonText(l), attachments: l.images, summary: l.summary }]);
+const mirror = (l: Lesson) => upsertMirrors([{ refId: refId(l), title: `Aula (${moduleOf(l.module).name}): ${l.title}`, text: lessonText(l), attachments: l.images, summary: l.summary }]);
+/** Garante no Segundo Cérebro todas as aulas do projeto (recria as que sumiram e troca o código antigo). */
+export async function syncLessonMirrors(ls: Lesson[]) {
+  if (!ls.length) return;
+  await deleteMirrors(ls.flatMap(oldRefIds));
+  await upsertMirrors(ls.map((l) => ({ refId: refId(l), title: `Aula (${moduleOf(l.module).name}): ${l.title}`, text: lessonText(l), attachments: l.images, summary: l.summary })));
+}
 
 export async function loadLessons(projectId: string): Promise<Lesson[]> {
   const rows = must(await supabase.from("learn_lessons").select("*").eq("project_id", projectId).order("position").order("created_at")) as Row[];
@@ -35,19 +42,19 @@ export async function loadLessons(projectId: string): Promise<Lesson[]> {
 }
 export async function saveLesson(l: Lesson) {
   must(await supabase.from("learn_lessons").upsert(toRow(l), { onConflict: "user_id,id" }).select("id"));
-  await mirror(l).catch(() => undefined);
+  await mirror(l); // se falhar, o erro aparece: a aula precisa ir para o Segundo Cérebro
 }
 export async function removeLesson(l: Lesson) {
   must(await supabase.from("learn_lessons").delete().eq("id", l.id).select("id"));
   if (l.images.length) await supabase.storage.from(BUCKET).remove(l.images.map((a) => a.path));
-  await deleteMirrors([refId(l)]).catch(() => undefined);
+  await deleteMirrors([refId(l), ...oldRefIds(l)]).catch(() => undefined);
 }
 export const uploadPrints = (projectId: string, files: NewFile[]) => uploadFiles(`aprender/${projectId}`, files);
 
 export function useLessons(projectId: string) {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [err, setErr] = useState("");
-  const reload = useCallback(() => { loadLessons(projectId).then((l) => { setLessons(l); setErr(""); }).catch((e: Error) => { setErr(e.message); setLessons([]); }); }, [projectId]);
+  const reload = useCallback(() => { loadLessons(projectId).then((l) => { setLessons(l); setErr(""); void syncLessonMirrors(l).catch(() => undefined); }).catch((e: Error) => { setErr(e.message); setLessons([]); }); }, [projectId]);
   useEffect(() => { setLessons(null); reload(); }, [reload]);
   const upsert = useCallback(async (l: Lesson) => {
     setLessons((o) => (o ?? []).some((x) => x.id === l.id) ? (o ?? []).map((x) => (x.id === l.id ? l : x)) : [...(o ?? []), l]);

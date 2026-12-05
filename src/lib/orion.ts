@@ -96,14 +96,29 @@ export function scoreDoc(d: OrionDoc, kws: string[]): number {
 }
 
 /** Escolhe os documentos mais relevantes (ou, sem palavras-chave, os mais recentes do período). */
-export function rank(docs: OrionDoc[], question: string, today: string, limit = 40): { docs: OrionDoc[]; period: ReturnType<typeof periodOf>; kws: string[] } {
+const GENERIC = new Set(["demandas", "geral", "gerais", "lembretes", "projeto", "padrao"]);
+/** Projetos citados na pergunta (nome inteiro ou a primeira palavra, quando não for genérica). */
+export function projectsIn(question: string, names: string[]): string[] {
+  const q = hay(question);
+  return [...new Set(names.filter((n) => {
+    const full = normalize(n).trim(), first = full.split(/\s+/)[0] ?? "";
+    return (full.length >= 2 && !GENERIC.has(full) && q.includes(` ${full} `)) || (first.length >= 3 && !GENERIC.has(first) && q.includes(` ${first} `));
+  }))];
+}
+
+export function rank(docs: OrionDoc[], question: string, today: string, limit = 40, projectNames: string[] = []): { docs: OrionDoc[]; period: ReturnType<typeof periodOf>; kws: string[] } {
   const kws = keywords(question);
   const period = periodOf(question, today);
   const inPeriod = (d: OrionDoc) => !period || (!!d.date && d.date >= period.from && d.date <= period.to);
   // "o que eu documentei/anotei/registrei…": só o que foi escrito pela pessoa (anotações e documentação), não tarefas nem conversas.
   const written = /\b(document\w*|anotei|anotou|anotad\w*|registrei|registrou|registrad\w*|salvei|guardei)\b/.test(normalize(question));
   const kindOk = (d: OrionDoc) => !written || d.kind === "registro" || d.kind === "documentacao";
-  const pool = (period ? docs.filter(inPeriod) : docs).filter(kindOk);
+  // pergunta que cita um projeto: só vale o que é daquele projeto (se não houver nada dele, volta a procurar em tudo)
+  const asked = projectsIn(question, projectNames);
+  const ofProject = (d: OrionDoc) => asked.some((n) => hay(d.where ?? "").includes(hay(n)));
+  const base = (period ? docs.filter(inPeriod) : docs).filter(kindOk);
+  const scoped = asked.length ? base.filter(ofProject) : base;
+  const pool = scoped.length ? scoped : base;
   const byDate = (a: OrionDoc, b: OrionDoc) => (b.date ?? "").localeCompare(a.date ?? "");
   if (!kws.length) return { docs: [...pool].sort(byDate).slice(0, limit), period, kws };
   const scored = pool
@@ -146,6 +161,7 @@ export function mentionedDossiers(text: string, names: string[]): string[] {
 
 export const SYSTEM = `Você é o Orion, o "segundo cérebro" da pessoa: ele responde com base nas FONTES que o Orion reúne (anotações que ela documentou, demandas e seu histórico, tarefas e compromissos, notas de projeto, conversas com o assistente, memórias sobre a pessoa, hábitos, saúde, listas, plano do dia, financeiro e acertos de contas).
 Regras:
+- Cada fonte mostra o projeto a que pertence (depois da data). Se a pergunta citar um projeto, use só as fontes dele e diga de qual projeto está falando; nunca misture informações de projetos diferentes.
 - Responda SOMENTE com o que está nas fontes. Se não houver informação suficiente, diga isso com clareza e sugira o que ela poderia documentar; nunca invente.
 - Cite as fontes pelo número entre colchetes, ex.: [2]. Datas sempre no formato dia/mês/ano.
 - Para contagens, somas e médias (ex.: falhas em disparos), mostre a conta com os números que encontrou nas fontes e avise se podem estar faltando registros.
