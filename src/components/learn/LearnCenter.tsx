@@ -21,6 +21,7 @@ import { signedUrls } from "@/lib/data/brain";
 import { useLessons, uploadPrints } from "@/lib/data/learn";
 import { generateLesson } from "@/lib/learn.functions";
 import { transcribeAudio } from "@/lib/audio.functions";
+import { cleanTranscript } from "@/lib/learn-capture";
 import { allModules, customModuleId, moduleOf, progress, type Lesson } from "@/lib/learn";
 import { ScreenRecorder, type Captured } from "./ScreenRecorder";
 import { VideoImporter } from "./VideoImporter";
@@ -246,8 +247,8 @@ function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, on
     setBusy("Transcrevendo áudio…");
     try {
       const data: string = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = () => rej(new Error("leitura")); r.readAsDataURL(f); });
-      const t = await transcribeAudio({ data: { data, mime: f.type || "audio/mpeg", prompt: "Treinamento de CRM de atendimento por WhatsApp." } });
-      if (t.ok) { setNotes((n) => `${n}${n ? "\n\n" : ""}${t.text}`); toast.success("Áudio transcrito"); } else toast.error(t.error);
+      const t = await transcribeAudio({ data: { data, mime: f.type || "audio/mpeg" } });
+      if (t.ok) { setNotes((n) => `${n}${n ? "\n\n" : ""}${cleanTranscript(t.text)}`); toast.success("Áudio transcrito"); } else toast.error(t.error);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(""); }
   };
   const generate = async () => {

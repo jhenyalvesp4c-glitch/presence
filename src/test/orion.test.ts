@@ -118,3 +118,14 @@ describe("pergunta que cita um projeto", () => {
     expect(r(docs, "como transferir atendimento?", "2026-12-05", 40, ["P4C", "Aloha - CRM"]).docs.length).toBe(2);
   });
 });
+
+describe("limpeza da transcrição", () => {
+  it("corta frases repetidas em sequência e ecos do prompt", async () => {
+    const { cleanTranscript } = await import("@/lib/learn-capture");
+    const t = "Ok, a inteligência artificial também pode ajudar com isso? Português do Brasil? Português do Brasil? Português do Brasil? Português do Brasil? Depois vamos ver as tags.";
+    const c = cleanTranscript(t);
+    expect(c).toContain("inteligência artificial");
+    expect(c).toContain("tags");
+    expect((c.match(/Português do Brasil/gi) ?? []).length).toBe(0);
+  });
+});

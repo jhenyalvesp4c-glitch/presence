@@ -9,7 +9,7 @@ import { Ring } from "@/components/finance/charts";
 import { transcribeAudio } from "@/lib/audio.functions";
 import { generateLesson } from "@/lib/learn.functions";
 import { uploadPrints } from "@/lib/data/learn";
-import { stamp } from "@/lib/learn-capture";
+import { cleanTranscript, stamp } from "@/lib/learn-capture";
 import { moduleOf, type Lesson, type LessonDraft, type ModuleDef } from "@/lib/learn";
 import type { LocalFile } from "@/components/inbox/files";
 
@@ -70,11 +70,12 @@ export function VideoImporter({ projectId, modules, position, onSave, onCancel }
     try {
       const data = await b64(audio);
       if (data.length > MAX_B64) { patch(k, { status: "erro", error: "O áudio desta parte ficou grande demais. Use partes mais curtas.", audio }); return; }
-      const t = await transcribeAudio({ data: { data, mime: audio.type || "audio/webm", prompt: "Treinamento de um CRM de atendimento por WhatsApp. Português do Brasil." } });
+      const t = await transcribeAudio({ data: { data, mime: audio.type || "audio/webm" } });
       if (!t.ok) { patch(k, { status: /ouvir nada/i.test(t.error) ? "pulada" : "erro", error: t.error, audio }); return; }
-      if (t.text.trim().length < 40) { patch(k, { status: "pulada" }); return; }
-      patch(k, { notes: t.text, audio: undefined });
-      await build(k, t.text, frames, t0);
+      const text = cleanTranscript(t.text);
+      if (text.length < 40) { patch(k, { status: "pulada" }); return; }
+      patch(k, { notes: text, audio: undefined });
+      await build(k, text, frames, t0);
     } catch (e) { patch(k, { status: "erro", error: (e as Error).message, audio }); }
   };
 

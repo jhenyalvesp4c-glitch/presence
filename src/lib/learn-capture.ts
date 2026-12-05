@@ -9,3 +9,18 @@ export function pickFrames(frames: Frame[], n: number): Frame[] {
   const rest = spread(frames.filter((f) => !f.star), n - stars.length);
   return [...stars, ...rest].sort((a, b) => a.t - b.t);
 }
+
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+/** Limpa alucinações da transcrição: frases repetidas em sequência (o modelo "trava" em silêncio/ruído) e ecos do prompt. */
+export function cleanTranscript(text: string): string {
+  const parts = text.replace(/\s+/g, " ").split(/(?<=[.?!…])\s+/);
+  const out: string[] = [];
+  let last = "", run = 0;
+  for (const p of parts) {
+    const k = norm(p);
+    if (!k || k === "portugues do brasil" || k === "legendas pela comunidade amara org") continue; // ecos conhecidos do modelo
+    if (k === last) { if (++run >= 2) continue; } else { last = k; run = 0; }
+    out.push(p);
+  }
+  return out.join(" ").replace(/\s+/g, " ").trim();
+}

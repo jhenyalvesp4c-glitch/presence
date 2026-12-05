@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Monitor, Pause, Play, Square, Star } from "lucide-react";
 import { LiveDot } from "@/components/finance/fx";
 import { transcribeAudio } from "@/lib/audio.functions";
-import { pickFrames, stamp, type Frame } from "@/lib/learn-capture";
+import { cleanTranscript, pickFrames, stamp, type Frame } from "@/lib/learn-capture";
 import type { LocalFile } from "@/components/inbox/files";
 
 export type Captured = { notes: string; frames: LocalFile[] };
@@ -55,8 +55,8 @@ export function ScreenRecorder({ onDone, onCancel }: { onDone: (c: Captured) => 
         const at = stamp(from / 1000);
         r.current.queue = r.current.queue.then(async () => {
           try {
-            const t = await transcribeAudio({ data: { data: await b64(blob), mime: type, prompt: "Treinamento de um CRM de atendimento por WhatsApp. Português do Brasil." } });
-            if (t.ok) { r.current.texts.push(`[${at}] ${t.text}`); setParts((n) => n + 1); setLast(t.text.slice(0, 160)); }
+            const t = await transcribeAudio({ data: { data: await b64(blob), mime: type } });
+            if (t.ok) { const c = cleanTranscript(t.text); if (c.length >= 20) { r.current.texts.push(`[${at}] ${c}`); setParts((n) => n + 1); setLast(c.slice(0, 160)); } }
           } catch (e) { toast.error(`Trecho ${at} sem transcrição: ${(e as Error).message}`); }
         });
       }
