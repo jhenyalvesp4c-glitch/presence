@@ -8,6 +8,7 @@ import { transcribeAudio } from "@/lib/audio.functions";
 import { summarizeFiles } from "@/lib/brain.functions";
 import { ARCHIVE_LIMITS, filesFromClipboard, readArchive, sizeLabel, toPending, type Pending } from "@/lib/brain-files";
 import { MAX_SECONDS, useRecorder } from "@/lib/use-recorder";
+import { readFiles, type LocalFile } from "@/components/inbox/files";
 import { OrionReport, type Report } from "./OrionReport";
 
 export type Mode = "ask" | "doc";
@@ -29,6 +30,8 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
   const [recent, setRecent] = useState<BrainEntry[]>([]);
   const area = useRef<HTMLTextAreaElement>(null);
   const [pending, setPending] = useState<Pending[]>([]);
+  const [askImgs, setAskImgs] = useState<LocalFile[]>([]); // prints anexados à pergunta (até 3)
+  const imgInput = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -45,12 +48,12 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
   }, [text]);
 
   const ask = async (q = text) => {
-    const question = q.trim();
+    const question = q.trim() || (askImgs.length ? "O que é esta tela e como uso esta função?" : "");
     if (question.length < 2 || busy) return;
     setMode("ask"); setText(q); setBusy(true); setError(""); setAnswer(null);
     try {
-      const r = await orionAsk({ data: { question } });
-      if (r.ok) setAnswer({ ...r, question }); else setError(r.error);
+      const r = await orionAsk({ data: { question, images: askImgs.map(({ name, mime, data }) => ({ name, mime, data })) } });
+      if (r.ok) { setAnswer({ ...r, question }); setAskImgs([]); } else setError(r.error);
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
@@ -60,6 +63,15 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
 
   const addFiles = async (list: File[]) => {
     if (!list.length) return;
+    if (mode === "ask" && list.every((f) => f.type.startsWith("image/"))) { // pergunta com print: não vira "documentar"
+      setError("");
+      try {
+        const { added, rejected } = await readFiles(list, askImgs);
+        setAskImgs((o) => [...o, ...added].slice(0, 3));
+        if (rejected.length) setError(rejected.join(" · "));
+      } catch (e) { setError((e as Error).message); }
+      return;
+    }
     setMode("doc"); setError("");
     try {
       const { added, rejected } = await toPending(list, pending, ARCHIVE_LIMITS);
@@ -117,6 +129,7 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragOver(false); void addFiles([...e.dataTransfer.files]); } }}>
+      <input ref={imgInput} type="file" accept="image/*" multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <input ref={fileInput} type="file" multiple hidden data-testid="orion-arquivo" onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
       {dragOver && <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-cyan bg-background/80 text-sm text-cyan backdrop-blur-sm"><span className="flex items-center gap-2"><Paperclip size={16} /> Solte para anexar ao Orion</span></div>}
       <div className="inline-flex rounded-2xl border border-border bg-secondary/40 p-1" role="tablist">
@@ -147,6 +160,10 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
               placeholder={transcribing ? "Transcrevendo o áudio…" : mode === "ask" ? "Pergunte ao Orion… ex: teve falha no disparo de Maceió?" : "Documente algo… cole um print (Ctrl+V), anexe arquivos ou escreva. Ex: disparo em Niterói deu erro de pagamento"}
               className="min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground" />
+            {mode === "ask" && (
+              <button onClick={() => imgInput.current?.click()} disabled={busy || askImgs.length >= 3} data-testid="orion-print-pergunta" aria-label="Anexar print à pergunta" title="Anexar um print do sistema para perguntar sobre uma função (ou cole com Ctrl+V)"
+                className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition enabled:hover:border-cyan/60 enabled:hover:text-cyan disabled:opacity-40"><Paperclip size={16} /></button>
+            )}
             {mode === "doc" && (
               <button onClick={() => fileInput.current?.click()} disabled={busy} data-testid="orion-anexar" aria-label="Anexar arquivo ou imagem" title="Anexar arquivo, print ou imagem (ou cole com Ctrl+V)"
                 className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition enabled:hover:border-cyan/60 enabled:hover:text-cyan disabled:opacity-40"><Paperclip size={16} /></button>
@@ -157,7 +174,7 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
                 {transcribing ? <Loader2 size={15} className="animate-spin" /> : <Mic size={16} />}
               </button>
             )}
-            <button onClick={submit} disabled={busy || transcribing || (mode === "ask" ? text.trim().length < 2 : !text.trim() && !pending.length)} data-testid="orion-enviar" aria-label={mode === "ask" ? "Perguntar" : "Documentar"}
+            <button onClick={submit} disabled={busy || transcribing || (mode === "ask" ? text.trim().length < 2 && !askImgs.length : !text.trim() && !pending.length)} data-testid="orion-enviar" aria-label={mode === "ask" ? "Perguntar" : "Documentar"}
               className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-brand text-primary-foreground transition enabled:hover:scale-105 disabled:opacity-40">
               {busy ? <Loader2 size={15} className="animate-spin" /> : mode === "ask" ? <Send size={15} /> : <BookPlus size={15} />}
             </button>
@@ -172,6 +189,16 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
           </div>
         )}
       </div>
+
+      {mode === "ask" && askImgs.length > 0 && (
+        <ul className="flex flex-wrap items-center gap-2" data-testid="orion-prints-pergunta">
+          {askImgs.map((f, i) => (
+            <li key={i} className="relative">{f.preview && <img src={f.preview} alt={`Print ${i + 1}`} className="h-14 w-20 rounded-lg border border-cyan/40 object-cover" />}
+              <button onClick={() => setAskImgs((o) => o.filter((_, j) => j !== i))} aria-label="Remover print" className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-background text-muted-foreground ring-1 ring-border hover:text-destructive"><X size={11} /></button></li>
+          ))}
+          <li className="text-[0.7rem] text-muted-foreground">Pergunte sobre a tela, ex.: “como uso esta função?”. Evite prints com senhas.</li>
+        </ul>
+      )}
 
       {mode === "doc" && pending.length > 0 && (
         <div className="space-y-1.5">
@@ -189,7 +216,7 @@ export function OrionPanel({ autoFocus = false, className = "", onDocumented, in
         </div>
       )}
 
-      {mode === "ask" && !answer && !busy && !error && (
+      {mode === "ask" && !answer && !busy && !error && !askImgs.length && (
         <div className="flex flex-wrap gap-2">
           {SUGGEST.map((s) => <button key={s} onClick={() => ask(s)} className="tag transition hover:shadow-[0_0_14px_-4px_var(--glow)]" style={tint("violet")}>{s}</button>)}
         </div>

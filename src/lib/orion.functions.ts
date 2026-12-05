@@ -11,7 +11,12 @@ export type AskResult =
   | { ok: true; mode: "ia" | "busca"; answer: string; sources: OrionSource[]; period: string | null; keywords: string[]; note?: string }
   | { ok: false; error: string };
 
-const askInput = z.object({ question: z.string().trim().min(2, "Escreva a pergunta.").max(600) });
+const askImg = z.object({ name: z.string().min(1).max(200), mime: z.string().regex(/^image\//), data: z.string().max(4_200_000) });
+const askInput = z.object({
+  question: z.string().trim().min(2, "Escreva a pergunta.").max(600),
+  /** Prints da tela do sistema, para perguntar sobre uma função (até 3, ~3 MB no total). */
+  images: z.array(askImg).max(3).refine((l) => l.reduce((n, f) => n + f.data.length, 0) <= 4_200_000, "Prints grandes demais (máx. ~3 MB no total).").default([]),
+});
 
 const day = (ts: string | null | undefined) => (ts ? ts.slice(0, 10) : undefined);
 
@@ -226,15 +231,27 @@ export const orionAsk = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => askInput.parse(data))
   .handler(async ({ data }): Promise<AskResult> => {
     try {
-      const { rank, toSources, sourcesForAi, SYSTEM } = await import("./orion");
+      const { rank, toSources, sourcesForAi, projectsIn, SYSTEM } = await import("./orion");
       const today = saoPauloDay();
       const corpus = await loadCorpus();
       const { supabase } = await import("./data/db");
       const names = ((await supabase.from("projects").select("name")).data ?? []).map((p: { name: string }) => p.name);
-      const { docs, period, kws } = rank(corpus, data.question, today, 40, names);
+      const hasImg = data.images.length > 0;
+      const imgParts = data.images.flatMap((f, i) => [{ type: "input_text", text: `Print ${i + 1}: ${f.name}` }, { type: "input_image", image_url: `data:${f.mime};base64,${f.data}`, detail: "high" }]);
+      // com print: primeiro o Orion "lê" a tela (menus, botões, nomes) para a busca achar as aulas certas
+      let seen = "";
+      if (hasImg && process.env["OPENAI_API_KEY"]) {
+        try {
+          const { makeCreate } = await import("./mcp/openai");
+          const { DEFAULT_MODEL } = await import("./mcp/interpret");
+          const m0 = await makeCreate()({ model: process.env["OPENAI_MODEL"]?.trim() || DEFAULT_MODEL, instructions: "Liste, separados por vírgula e sem frases, o nome da tela e os menus, botões, campos e termos visíveis neste print de um sistema. Máximo 25 termos. Ignore senhas e dados pessoais.", input: [{ role: "user", content: imgParts }], max_output_tokens: 300, reasoning: { effort: "low" }, store: false });
+          seen = textOf(m0).slice(0, 400);
+        } catch { /* sem a leitura da tela, segue só com a pergunta */ }
+      }
+      const { docs, period, kws } = rank(corpus, `${data.question} ${seen}`, today, 40, names.filter((n) => projectsIn(data.question, [n]).length));
       const sources = toSources(docs, kws);
       const periodLabel = period?.label ?? null;
-      if (!docs.length) {
+      if (!docs.length && !hasImg) {
         return { ok: true, mode: "busca", answer: "Não encontrei nada sobre isso no que o Orion tem guardado. Se foi algo que aconteceu, use “Documentar” para registrar e eu passo a achar.", sources: [], period: periodLabel, keywords: kws };
       }
       if (!process.env["OPENAI_API_KEY"]) {
@@ -246,8 +263,8 @@ export const orionAsk = createServerFn({ method: "POST" })
       try {
         const msg = await makeCreate()({
           model,
-          instructions: `${SYSTEM}\n\nHoje é ${today} (America/Sao_Paulo).${period ? ` A pergunta fala de “${period.label}” (${period.from} a ${period.to}); as fontes já foram filtradas para esse período.` : ""}`,
-          input: [{ role: "user", content: [{ type: "input_text", text: `FONTES:\n${sourcesForAi(docs)}\n\nPERGUNTA: ${data.question}` }] }],
+          instructions: `${SYSTEM}${hasImg ? "\n\nA pessoa anexou print(s) da tela de um sistema e quer entender uma função. Use as FONTES (aulas e documentos) para explicar, citando-as. Se as fontes não cobrirem o que o print mostra, diga isso e descreva com cautela o que se vê, começando com “Pelo print,”. Nunca invente passos que não estejam nas fontes e não repita senhas ou dados pessoais do print." : ""}\n\nHoje é ${today} (America/Sao_Paulo).${period ? ` A pergunta fala de “${period.label}” (${period.from} a ${period.to}); as fontes já foram filtradas para esse período.` : ""}`,
+          input: [{ role: "user", content: [...imgParts, { type: "input_text", text: `FONTES:\n${docs.length ? sourcesForAi(docs) : "(nenhuma fonte guardada sobre isso)"}\n\nPERGUNTA: ${data.question}` }] }],
           max_output_tokens: 2000,
           reasoning: { effort: "low" },
           store: false,
