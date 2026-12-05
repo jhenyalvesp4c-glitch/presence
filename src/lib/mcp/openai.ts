@@ -33,7 +33,13 @@ export function makeCreate(env: Record<string, string | undefined> = process.env
   return async (params) => {
     let body = params;
     let res = await post(env, body);
-    if (res.status === 429 || res.status >= 500) { await sleep(1500); res = await post(env, body); }
+    // 429 por limite de tokens/minuto costuma passar em segundos: até 3 novas tentativas, respeitando Retry-After (máx. 6 s)
+    for (let n = 0; n < 3 && (res.status === 429 || res.status >= 500); n++) {
+      if (res.status === 429 && /insufficient_quota/.test(await res.clone().text().catch(() => ""))) break;
+      const ra = Number(res.headers.get("retry-after"));
+      await sleep(Math.min(6000, ra > 0 ? ra * 1000 : 1500 * (n + 1)));
+      res = await post(env, body);
+    }
     if (res.status === 400 && "reasoning" in body) {
       const peek = await res.clone().text();
       if (/reasoning/i.test(peek)) { const { reasoning: _r, ...rest } = body; body = rest; res = await post(env, body); }
