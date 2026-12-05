@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpenCheck, Camera, CheckCircle2, ChevronRight, Circle, ImagePlus, Lightbulb, ListChecks, Layers, Mic, Monitor, NotebookPen, Pencil, Plus, ScrollText, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, Camera, CheckCircle2, Film, ChevronRight, Circle, ImagePlus, Lightbulb, ListChecks, Layers, Mic, Monitor, NotebookPen, Pencil, Plus, ScrollText, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import "@/design-system/styles/index.css";
 import { DsRoot } from "@/design-system/ds-root";
 import { LivingAtmosphere } from "@/design-system/effects/living-atmosphere";
@@ -23,6 +23,7 @@ import { generateLesson } from "@/lib/learn.functions";
 import { transcribeAudio } from "@/lib/audio.functions";
 import { allModules, customModuleId, moduleOf, progress, type Lesson } from "@/lib/learn";
 import { ScreenRecorder, type Captured } from "./ScreenRecorder";
+import { VideoImporter } from "./VideoImporter";
 import { CheatSheet, Flashcards } from "./StudyViews";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as React.CSSProperties;
@@ -38,7 +39,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
   const [mod, setMod] = useState<string>("todos");
   const [q, setQ] = useState("");
   const [selId, setSelId] = useState<string | null>(null);
-  const [building, setBuilding] = useState<{ audio?: boolean; rec?: boolean; pre?: Captured; edit?: Lesson } | null>(null);
+  const [building, setBuilding] = useState<{ audio?: boolean; rec?: boolean; video?: boolean; pre?: Captured; edit?: Lesson } | null>(null);
   const [study, setStudy] = useState<"cola" | "cards" | null>(null);
   const [seed, setSeed] = useState<{ q: string; n: number } | undefined>();
   const [tab, setTab] = useState<Tab>("resumo");
@@ -111,7 +112,9 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
 
         {/* aula / construtor */}
         <main className="lc-main glass">
-          {building?.rec ? (
+          {building?.video ? (
+            <VideoImporter projectId={projectId} modules={mods} position={list.length} onCancel={() => setBuilding(null)} onSave={async (l) => { await upsert(l); setSelId(l.id); setTab("resumo"); }} />
+          ) : building?.rec ? (
             <ScreenRecorder onCancel={() => setBuilding(null)} onDone={(c) => setBuilding({ pre: c })} />
           ) : building ? (
             <LessonBuilder key={`${building.audio}${building.pre ? "p" : ""}${building.edit?.id ?? ""}`} projectId={projectId} startAudio={!!building.audio} pre={building.pre} edit={building.edit} modules={mods} onCancel={() => setBuilding(null)}
@@ -132,6 +135,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
             <p className="mono-caps"><Sparkles size={11} className="inline" /> Orion — Assistente de aprendizado</p>
             <div className="lc-acts">
               <button type="button" className="lc-act" style={tint("magenta")} onClick={() => { setStudy(null); setBuilding({ rec: true }); }} data-testid="aprender-gravar"><Monitor size={17} /><span><b>Gravar tela e aprender</b><i>Aba do vídeo → transcrição + prints</i></span></button>
+              <button type="button" className="lc-act" style={tint("pink")} onClick={() => { setStudy(null); setBuilding({ video: true }); }} data-testid="aprender-video-btn"><Film size={17} /><span><b>Enviar vídeo</b><i>O Orion assiste, aprende e cria as aulas</i></span></button>
               <button type="button" className="lc-act" style={tint("emerald")} onClick={() => { setStudy(null); setBuilding({ audio: true }); }}><Mic size={17} /><span><b>Enviar áudio</b><i>Transcreve e vira aula</i></span></button>
               <button type="button" className="lc-act" style={tint("cyan")} onClick={() => { setStudy(null); setBuilding({}); }}><ImagePlus size={17} /><span><b>Enviar prints</b><i>Prints + anotação → aula</i></span></button>
               <button type="button" className="lc-act" style={tint("amber")} onClick={() => { setBuilding(null); setStudy("cola"); }} data-testid="aprender-cola-btn"><ScrollText size={17} /><span><b>Cola rápida</b><i>Ações, cuidados e termos por módulo</i></span></button>
@@ -162,7 +166,7 @@ function LessonView({ lesson: l, tab, setTab, onChange, onEdit, onDelete }: { on
   return (
     <div className="lc-view" style={tint(m.color)}>
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1"><p className="mono-caps lc-mod-tag">{m.name}</p><h3 className="lc-lt font-display">{l.title}</h3></div>
+        <div className="min-w-0 flex-1"><p className="mono-caps lc-mod-tag">{m.name}</p><h3 className="lc-lt font-display">{l.title}</h3>{l.sourceUrl && <p className="text-[0.7rem] text-muted-foreground">Origem: {l.sourceUrl}</p>}</div>
         <button type="button" onClick={() => onChange({ ...l, done: !l.done })} className={`lc-done ${l.done ? "is-on" : ""}`} aria-pressed={l.done}><CheckCircle2 size={15} /> {l.done ? "Concluída" : "Marcar como concluída"}</button>
         <button type="button" onClick={onEdit} className="lc-icon-btn" aria-label="Editar aula"><Pencil size={14} /></button>
         <button type="button" onClick={onDelete} className="lc-icon-btn" aria-label="Apagar aula"><Trash2 size={14} /></button>
