@@ -31,7 +31,7 @@ const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 const newId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const toBlob = (f: LocalFile) => new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.mime });
 type Tab = "resumo" | "passos" | "prints" | "notas";
-const TABS: [Tab, string][] = [["resumo", "Resumo por IA"], ["passos", "Passo a passo"], ["prints", "Prints e evidências"], ["notas", "Anotações"]];
+const TABS: [Tab, string][] = [["resumo", "Resumo por IA"], ["passos", "Como funciona"], ["prints", "Prints e evidências"], ["notas", "Anotações"]];
 
 export function LearnCenter({ projectId, projectName }: { projectId: string; projectName?: string | undefined }) {
   const { lessons, err, upsert, remove } = useLessons(projectId);
@@ -194,10 +194,15 @@ function LessonView({ lesson: l, tab, setTab, onChange, onEdit, onDelete }: { on
         </div>
       )}
       {tab === "passos" && (
-        <ol className="lc-steps">{l.steps.length ? l.steps.map((s, i) => (
-          <li key={i}><span className="lc-n">{i + 1}</span><div><p className="font-display text-sm">{s.title}</p><p className="text-xs text-muted-foreground">{s.text}</p>
-            {s.image && l.images[s.image - 1] && <button type="button" className="lc-link" onClick={() => { setImg(s.image! - 1); setTab("prints"); }}>Ver print {s.image}</button>}</div></li>
-        )) : <p className="text-xs text-muted-foreground">Sem passos.</p>}</ol>
+        <div className="lc-body">
+          {l.concepts.map((c, i) => <section key={i} className="lc-box"><p className="font-display text-sm" style={{ color: "var(--glow)" }}>{c.title}</p><p className="text-sm leading-relaxed">{c.text}</p></section>)}
+          {!!l.steps.length && <p className="mono-caps">Passo a passo</p>}
+          <ol className="lc-steps">{l.steps.map((s, i) => (
+            <li key={i}><span className="lc-n">{i + 1}</span><div><p className="font-display text-sm">{s.title}</p><p className="text-xs text-muted-foreground">{s.text}</p>
+              {s.image && l.images[s.image - 1] && <button type="button" className="lc-link" onClick={() => { setImg(s.image! - 1); setTab("prints"); }}>Ver print {s.image}</button>}</div></li>
+          ))}</ol>
+          {!l.concepts.length && !l.steps.length && <p className="text-xs text-muted-foreground">Nada registrado aqui. Use o lápis para acrescentar.</p>}
+        </div>
       )}
       {tab === "prints" && (
         <div className="lc-gallery">{l.images.length ? l.images.map((a, i) => <figure key={a.path}>{urls[a.path] && <img src={urls[a.path]!.view} alt={a.caption || a.name} onClick={() => setImg(i)} />}<figcaption>{a.caption || a.name}</figcaption></figure>) : <p className="text-xs text-muted-foreground">Sem prints.</p>}</div>
@@ -215,9 +220,9 @@ function LessonView({ lesson: l, tab, setTab, onChange, onEdit, onDelete }: { on
 }
 
 /* ───────── construtor: prints/áudio/gravação + anotação → rascunho da IA → revisão → salvar (ou editar uma aula) ───────── */
-type Form = { modulo: string; titulo: string; resumo: string; topicos: string; passosT: string; acoes: string; cuidados: string; glossT: string; legT: string };
+type Form = { modulo: string; titulo: string; resumo: string; topicos: string; conceitosT: string; passosT: string; acoes: string; cuidados: string; glossT: string; legT: string };
 const stepLine = (s: Lesson["steps"][number]) => `${s.title} | ${s.text}${s.image ? ` | img ${s.image}` : ""}`;
-const formOf = (l: Lesson): Form => ({ modulo: l.module, titulo: l.title, resumo: l.summary, topicos: l.topics.join("\n"), passosT: l.steps.map(stepLine).join("\n"), acoes: l.actions.map((a) => a.text).join("\n"), cuidados: l.cautions.join("\n"), glossT: l.glossary.map((g) => `${g.term} | ${g.meaning}`).join("\n"), legT: l.images.map((a) => a.caption).join("\n") });
+const formOf = (l: Lesson): Form => ({ modulo: l.module, titulo: l.title, resumo: l.summary, topicos: l.topics.join("\n"), conceitosT: l.concepts.map((c) => `${c.title} | ${c.text}`).join("\n"), passosT: l.steps.map(stepLine).join("\n"), acoes: l.actions.map((a) => a.text).join("\n"), cuidados: l.cautions.join("\n"), glossT: l.glossary.map((g) => `${g.term} | ${g.meaning}`).join("\n"), legT: l.images.map((a) => a.caption).join("\n") });
 
 function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, onSaved, position }: { modules: ReturnType<typeof allModules>; projectId: string; startAudio: boolean; pre: Captured | undefined; edit: Lesson | undefined; onCancel: () => void; onSaved: (l: Lesson) => Promise<void>; position: number }) {
   const [files, setFiles] = useState<LocalFile[]>(pre?.frames ?? []);
@@ -251,7 +256,7 @@ function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, on
       const r = await generateLesson({ data: { notes: notes.slice(0, 58000), titleHint: title || undefined, files: files.filter((f) => f.mime.startsWith("image/")).map(({ name, mime, data }) => ({ name, mime, data })) } });
       if (!r.ok) { toast.error(r.error); return; }
       const d = r.draft;
-      setDraft({ modulo: d.modulo, titulo: d.titulo, resumo: d.resumo, topicos: d.topicos.join("\n"), passosT: d.passos.map((s) => `${s.titulo} | ${s.texto}${s.imagem ? ` | img ${s.imagem}` : ""}`).join("\n"), acoes: d.acoes.join("\n"), cuidados: d.cuidados.join("\n"), glossT: d.glossario.map((g) => `${g.termo} | ${g.significado}`).join("\n"), legT: d.legendas.join("\n") });
+      setDraft({ modulo: d.modulo, titulo: d.titulo, resumo: d.resumo, topicos: d.topicos.join("\n"), conceitosT: d.conceitos.map((c) => `${c.titulo} | ${c.texto}`).join("\n"), passosT: d.passos.map((s) => `${s.titulo} | ${s.texto}${s.imagem ? ` | img ${s.imagem}` : ""}`).join("\n"), acoes: d.acoes.join("\n"), cuidados: d.cuidados.join("\n"), glossT: d.glossario.map((g) => `${g.termo} | ${g.significado}`).join("\n"), legT: d.legendas.join("\n") });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(""); }
   };
   const save = async () => {
@@ -262,10 +267,11 @@ function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, on
       const up = edit ? edit.images : imgs.length ? await uploadPrints(projectId, imgs.map((f) => ({ name: f.name, mime: f.mime, blob: toBlob(f) }))) : [];
       const caps = draft.legT.split("\n").map((x) => x.trim());
       const steps = lines(draft.passosT).map((ln) => { const [t = "", x = "", im = ""] = ln.split("|").map((v) => v.trim()); const n = Number(im.replace(/\D/g, "")); return { title: t, text: x, ...(n ? { image: n } : {}) }; });
+      const concepts = lines(draft.conceitosT).map((ln) => { const [t = "", ...x] = ln.split("|"); return { title: t.trim(), text: x.join("|").trim() }; }).filter((c) => c.title || c.text);
       const glossary = lines(draft.glossT).map((ln) => { const [term = "", ...m] = ln.split("|"); return { term: term.trim(), meaning: m.join("|").trim() }; }).filter((g) => g.term);
       const was = new Map((edit?.actions ?? []).map((a) => [a.text, a.done]));
       await onSaved({
-        id: edit?.id ?? newId(), projectId, module: draft.modulo, title: draft.titulo.trim() || "Aula sem título", summary: draft.resumo, topics: lines(draft.topicos), steps,
+        id: edit?.id ?? newId(), projectId, module: draft.modulo, title: draft.titulo.trim() || "Aula sem título", summary: draft.resumo, topics: lines(draft.topicos), concepts, steps,
         actions: lines(draft.acoes).map((text) => ({ text, done: was.get(text) ?? false })), cautions: lines(draft.cuidados), glossary,
         images: up.map((a, i) => ({ ...a, caption: caps[i] ?? ("caption" in a ? String(a.caption) : "") })), notes, sourceUrl: edit?.sourceUrl ?? "", sourceKind: edit?.sourceKind ?? (pre?.frames.length ? "audio" : imgs.length ? "prints" : "texto"),
         done: edit?.done ?? false, position: edit?.position ?? position, createdAt: edit?.createdAt ?? new Date().toISOString(),
@@ -298,7 +304,7 @@ function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, on
             const n = window.prompt("Nome do novo módulo (ex.: Financeiro, Atendimento ao cliente):")?.trim();
             if (n) setDraft({ ...draft, modulo: customModuleId(n) });
           }}>{allModules(modules.map((m) => ({ module: m.id })), [draft.modulo]).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}<option value="__novo">＋ Novo módulo…</option></select>
-          {([["resumo", "Resumo", 4], ["topicos", "Tópicos (um por linha)", 3], ["passosT", "Passos (título | texto | img N)", 7], ["acoes", "Ações importantes (uma por linha)", 3], ["cuidados", "Cuidados (um por linha)", 3], ["glossT", "Glossário (termo | significado)", 3], ["legT", "Legendas dos prints (uma por linha, na ordem)", 3]] as const).map(([k, l, r]) => (
+          {([["resumo", "Resumo", 4], ["topicos", "Tópicos (um por linha)", 3], ["conceitosT", "Como funciona: conceitos (título | texto)", 8], ["passosT", "Passo a passo, se houver (título | texto | img N)", 5], ["acoes", "Ações importantes (uma por linha)", 3], ["cuidados", "Cuidados (um por linha)", 3], ["glossT", "Glossário (termo | significado)", 3], ["legT", "Legendas dos prints (uma por linha, na ordem)", 3]] as const).map(([k, l, r]) => (
             <label key={k} className="lc-lab">{l}<textarea className="lc-notes" rows={r} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>
           ))}
           <div className="flex gap-2"><MagneticButton className="lc-new" disabled={!!busy} onClick={() => void save()} data-testid="aprender-salvar"><NotebookPen size={14} /> {busy || (edit ? "Salvar alterações" : "Salvar aula")}</MagneticButton>{!edit && <button type="button" className="lc-ghost" onClick={() => setDraft(null)}>Voltar</button>}</div>

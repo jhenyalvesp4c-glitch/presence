@@ -34,11 +34,12 @@ export const allModules = (ls: { module: string }[], extra: string[] = []): Modu
 
 export type Action = { text: string; done: boolean };
 export type Step = { title: string; text: string; image?: number | undefined };
+export type Concept = { title: string; text: string };
 export type Term = { term: string; meaning: string };
 export type LessonImage = Attachment & { caption: string };
 export type Lesson = {
   id: string; projectId: string; module: string; title: string; summary: string;
-  topics: string[]; steps: Step[]; actions: Action[]; cautions: string[]; glossary: Term[]; images: LessonImage[];
+  topics: string[]; concepts: Concept[]; steps: Step[]; actions: Action[]; cautions: string[]; glossary: Term[]; images: LessonImage[];
   notes: string; sourceUrl: string; sourceKind: "prints" | "audio" | "texto"; done: boolean; position: number; createdAt: string;
 };
 
@@ -46,6 +47,7 @@ export type Lesson = {
 export const draftSchema = z.object({
   modulo: z.string().max(40), titulo: z.string().min(1).max(160), resumo: z.string().max(4000),
   topicos: z.array(z.string().max(160)).max(12),
+  conceitos: z.array(z.object({ titulo: z.string().max(120), texto: z.string().max(1800) })).max(20).default([]),
   passos: z.array(z.object({ titulo: z.string().max(160), texto: z.string().max(1200), imagem: z.number().int().min(1).max(20).optional() })).max(30),
   acoes: z.array(z.string().max(240)).max(12), cuidados: z.array(z.string().max(300)).max(10),
   glossario: z.array(z.object({ termo: z.string().max(80), significado: z.string().max(300) })).max(15),
@@ -54,21 +56,25 @@ export const draftSchema = z.object({
 export type LessonDraft = z.infer<typeof draftSchema>;
 
 export const TOOL_NAME = "montar_aula";
-export const SYSTEM = `Você ajuda uma pessoa que está aprendendo a usar um CRM de atendimento por WhatsApp a transformar prints e anotações em uma aula de consulta rápida, em português do Brasil.
+export const SYSTEM = `Você ajuda uma pessoa que está aprendendo a usar um CRM de atendimento por WhatsApp a transformar prints, anotações e falas de treinamento em uma aula de consulta, em português do Brasil. O objetivo é ENTENDER o sistema (o que é cada função, para que serve, como funciona); o "como fazer" (passos) só entra quando o material realmente ensinar um procedimento.
 Regras: use SOMENTE o que aparece nos prints e no texto; não invente funções, botões ou números. Se algo estiver ilegível, diga na lista de cuidados. Passos curtos e no imperativo ("Clique em…"). Cite o nome exato dos menus/botões como aparecem na tela. Cada passo pode apontar para a "Imagem N" que o mostra. "legendas" tem uma legenda curta por imagem, na ordem. Nunca copie senhas, tokens ou chaves que apareçam. "modulo" deve ser um destes ids: ${MODULES.map((m) => m.id).join(", ")}. "acoes" são o que a pessoa precisa lembrar de fazer/configurar; "cuidados" são erros comuns e pegadinhas.`;
 
 /** Quando há fala (transcrição de vídeo/áudio ou anotações longas), a explicação do treinador é a fonte principal. */
 export const SPEECH_RULES = `
-A FONTE PRINCIPAL é a FALA do treinador (a transcrição abaixo): é nela que está a explicação de verdade. Construa a aula a partir do que foi DITO: o que cada função faz, para que serve, quando usar, a ordem em que ele explica, regras, exceções, dicas, avisos, exemplos e o motivo das coisas. Siga a ordem em que ele fala.
-Os prints são APOIO: use-os só para confirmar o nome exato de menus/botões e para ligar um passo a uma imagem. Não descreva a tela por conta própria nem encha a aula com o que só aparece na imagem; se a imagem mostra algo que ele não explicou, ignore ou cite no máximo como detalhe.
-"resumo": 4 a 8 frases com a explicação central dele. "passos": o procedimento como ele ensina, com o porquê quando ele disser. "cuidados": tudo o que ele alertou ou disse para não fazer. "acoes": o que a pessoa deve lembrar de fazer ou configurar. "topicos": os assuntos tratados. "glossario": termos que ele definiu. Se a fala estiver confusa ou cortada, diga isso em "cuidados" em vez de inventar.`;
+A FONTE PRINCIPAL é a FALA do treinador (a transcrição abaixo): é nela que está a explicação de verdade. Siga a ordem em que ele fala.
+O OBJETIVO É A PESSOA ENTENDER O SISTEMA, não só saber operá-lo. Muitas vezes o treinador explica PARA QUE SERVE uma função, e não como se faz: nesse caso a aula é conceitual. Capture: o que a função/tela/recurso É, para que SERVE, por que existe, como FUNCIONA por dentro (o que acontece quando…), em que situações usar, regras, limites e exceções, como se relaciona com outras partes do sistema, exemplos e cenários que ele deu.
+"conceitos": é o coração da aula. Uma ideia por item (título curto + texto claro em linguagem simples), por exemplo: "Para que serve", "Como funciona", "Quando usar", "Regras e limites", "Exemplo", "Relação com outras funções". Use só os que a fala sustentar e aprofunde com o que ele disse (números, nomes, condições).
+"passos": SÓ se o treinador realmente ensinar um procedimento (clique aqui, depois ali). Se ele apenas explica o que a função é ou faz, devolva "passos" VAZIO. Nunca transforme explicação em tutorial nem invente passos.
+"acoes": só o que ele mandou lembrar ou configurar (pode ser vazio). "cuidados": o que ele alertou ou disse para não fazer. "resumo": 3 a 6 frases dizendo o que é e para que serve, em linguagem simples. "topicos": assuntos tratados. "glossario": termos que ele definiu.
+Os prints são APOIO: use-os só para confirmar nomes exatos de menus/botões. Não descreva a tela por conta própria. Se a fala estiver confusa ou cortada, diga isso em "cuidados" em vez de inventar.`;
 
 export const toolSchema = () => ({
   type: "object", additionalProperties: false,
-  required: ["modulo", "titulo", "resumo", "topicos", "passos", "acoes", "cuidados", "glossario", "legendas"],
+  required: ["modulo", "titulo", "resumo", "topicos", "conceitos", "passos", "acoes", "cuidados", "glossario", "legendas"],
   properties: {
     modulo: { type: "string", enum: MODULES.map((m) => m.id) }, titulo: { type: "string" }, resumo: { type: "string" },
     topicos: { type: "array", items: { type: "string" } },
+    conceitos: { type: "array", items: { type: "object", additionalProperties: false, required: ["titulo", "texto"], properties: { titulo: { type: "string" }, texto: { type: "string" } } } },
     passos: { type: "array", items: { type: "object", additionalProperties: false, required: ["titulo", "texto"], properties: { titulo: { type: "string" }, texto: { type: "string" }, imagem: { type: "integer" } } } },
     acoes: { type: "array", items: { type: "string" } }, cuidados: { type: "array", items: { type: "string" } },
     glossario: { type: "array", items: { type: "object", additionalProperties: false, required: ["termo", "significado"], properties: { termo: { type: "string" }, significado: { type: "string" } } } },

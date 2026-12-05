@@ -130,7 +130,7 @@ export function VideoImporter({ projectId, modules, position, onSave, onCancel }
         const up = p.frames.length ? await uploadPrints(projectId, p.frames.map((f) => ({ name: f.name, mime: f.mime, blob: new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.mime }) }))) : [];
         const mod = p.module;
         await onSave({
-          id: newId(), projectId, module: mod, title: p.title.trim() || d.titulo, summary: d.resumo, topics: d.topicos,
+          id: newId(), projectId, module: mod, title: p.title.trim() || d.titulo, summary: d.resumo, topics: d.topicos, concepts: d.conceitos.map((c) => ({ title: c.titulo, text: c.texto })),
           steps: d.passos.map((s) => ({ title: s.titulo, text: s.texto, ...(s.imagem ? { image: s.imagem } : {}) })), actions: d.acoes.map((text) => ({ text, done: false })), cautions: d.cuidados,
           glossary: d.glossario.map((g) => ({ term: g.termo, meaning: g.significado })), images: up.map((a, i) => ({ ...a, caption: d.legendas[i] ?? "" })),
           notes: p.notes.slice(0, 20000), sourceUrl: `Vídeo “${file?.name ?? ""}” (${stamp(p.t0)}–${stamp(p.t1)})`, sourceKind: "audio", done: false, position: position + ok, createdAt: new Date().toISOString(),
@@ -193,7 +193,7 @@ export function VideoImporter({ projectId, modules, position, onSave, onCancel }
                   <>
                     <input className="lc-input" value={p.title} onChange={(e) => patch(p.k, { title: e.target.value })} aria-label={`Título da parte ${p.k + 1}`} />
                     <div className="flex flex-wrap items-center gap-2"><select className="lc-input" style={{ width: "auto" }} value={p.module} onChange={(e) => patch(p.k, { module: e.target.value })} aria-label="Módulo">{[...modules, ...(modules.some((m) => m.id === p.module) ? [] : [moduleOf(p.module)])].map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-                      <span className="mono-caps">{p.draft.passos.length} passos · {p.draft.acoes.length} ações · {p.frames.length} prints</span></div>
+                      <span className="mono-caps">{p.draft.conceitos.length} conceitos · {p.draft.passos.length} passos · {p.draft.acoes.length} ações · {p.frames.length} prints</span></div>
                     <p className="text-xs text-muted-foreground">{p.draft.resumo}</p>
                   </>
                 )}

@@ -9,8 +9,8 @@ import { allModules, moduleOf, type Lesson } from "@/lib/learn";
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as React.CSSProperties;
 
 export function CheatSheet({ lessons }: { lessons: Lesson[] }) {
-  const groups = allModules(lessons).map((m) => ({ m, ls: lessons.filter((l) => l.module === m.id && (l.actions.length || l.cautions.length || l.glossary.length)) })).filter((g) => g.ls.length);
-  const text = groups.map((g) => `# ${g.m.name}\n${g.ls.map((l) => `## ${l.title}\n${[...l.actions.map((a) => `- Fazer: ${a.text}`), ...l.cautions.map((c) => `- Cuidado: ${c}`), ...l.glossary.map((t) => `- ${t.term}: ${t.meaning}`)].join("\n")}`).join("\n\n")}`).join("\n\n");
+  const groups = allModules(lessons).map((m) => ({ m, ls: lessons.filter((l) => l.module === m.id && (l.concepts.length || l.actions.length || l.cautions.length || l.glossary.length)) })).filter((g) => g.ls.length);
+  const text = groups.map((g) => `# ${g.m.name}\n${g.ls.map((l) => `## ${l.title}\n${[...l.concepts.map((c) => `- ${c.title}: ${c.text}`), ...l.actions.map((a) => `- Fazer: ${a.text}`), ...l.cautions.map((c) => `- Cuidado: ${c}`), ...l.glossary.map((t) => `- ${t.term}: ${t.meaning}`)].join("\n")}`).join("\n\n")}`).join("\n\n");
   return (
     <div className="lc-view" data-testid="aprender-cola">
       <div className="flex items-center gap-2"><p className="mono-caps flex-1">Cola rápida</p>
@@ -21,7 +21,7 @@ export function CheatSheet({ lessons }: { lessons: Lesson[] }) {
           <p className="mono-caps" style={{ color: "var(--glow)" }}>{m.name}</p>
           {ls.map((l) => (
             <div key={l.id}><p className="font-display text-sm">{l.title}</p>
-              <ul>{l.actions.map((a, i) => <li key={`a${i}`}><b>Fazer:</b> {a.text}</li>)}{l.cautions.map((c, i) => <li key={`c${i}`}><b>Cuidado:</b> {c}</li>)}{l.glossary.map((g) => <li key={g.term}><b>{g.term}:</b> {g.meaning}</li>)}</ul></div>
+              <ul>{l.concepts.map((c, i) => <li key={`k${i}`}><b>{c.title}:</b> {c.text}</li>)}{l.actions.map((a, i) => <li key={`a${i}`}><b>Fazer:</b> {a.text}</li>)}{l.cautions.map((c, i) => <li key={`c${i}`}><b>Cuidado:</b> {c}</li>)}{l.glossary.map((g) => <li key={g.term}><b>{g.term}:</b> {g.meaning}</li>)}</ul></div>
           ))}
         </section>
       ))}
@@ -33,6 +33,7 @@ type Card = { front: string; back: string; module: string; from: string };
 const deckOf = (ls: Lesson[]): Card[] => ls.flatMap((l) => [
   ...l.glossary.map((g) => ({ front: `O que é “${g.term}”?`, back: g.meaning, module: l.module, from: l.title })),
   ...l.cautions.map((c) => ({ front: `Qual cuidado em “${l.title}”?`, back: c, module: l.module, from: l.title })),
+  ...l.concepts.map((c) => ({ front: `“${l.title}”: ${c.title.replace(/[?.:]+$/, "")}?`, back: c.text, module: l.module, from: l.title })),
   ...l.steps.map((s, i) => ({ front: `“${l.title}”: qual é o passo ${i + 1}?`, back: `${s.title}. ${s.text}`, module: l.module, from: l.title })),
 ]);
 

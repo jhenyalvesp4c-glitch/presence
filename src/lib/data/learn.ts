@@ -4,14 +4,14 @@ import { must, ownerId, supabase } from "./db";
 import { BUCKET, deleteMirrors, upsertMirrors, uploadFiles, type NewFile } from "./brain";
 import { moduleOf, scrub, type Lesson } from "../learn";
 
-type Row = { id: string; project_id: string; module: string; title: string; summary: string; topics: unknown; steps: unknown; actions: unknown; cautions: unknown; glossary: unknown; images: unknown; notes: string; source_url: string; source_kind: Lesson["sourceKind"]; done: boolean; position: number; created_at: string };
+type Row = { id: string; project_id: string; module: string; title: string; summary: string; topics: unknown; concepts: unknown; steps: unknown; actions: unknown; cautions: unknown; glossary: unknown; images: unknown; notes: string; source_url: string; source_kind: Lesson["sourceKind"]; done: boolean; position: number; created_at: string };
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const toLesson = (r: Row): Lesson => ({
-  id: r.id, projectId: r.project_id, module: r.module, title: r.title, summary: r.summary, topics: arr(r.topics), steps: arr(r.steps), actions: arr(r.actions),
+  id: r.id, projectId: r.project_id, module: r.module, title: r.title, summary: r.summary, topics: arr(r.topics), concepts: arr(r.concepts), steps: arr(r.steps), actions: arr(r.actions),
   cautions: arr(r.cautions), glossary: arr(r.glossary), images: arr(r.images), notes: r.notes, sourceUrl: r.source_url, sourceKind: r.source_kind, done: r.done, position: r.position, createdAt: r.created_at,
 });
 const toRow = (l: Lesson) => ({
-  user_id: ownerId(), id: l.id, project_id: l.projectId, module: l.module, title: l.title.slice(0, 200), summary: l.summary.slice(0, 8000), topics: l.topics, steps: l.steps, actions: l.actions,
+  user_id: ownerId(), id: l.id, project_id: l.projectId, module: l.module, title: l.title.slice(0, 200), summary: l.summary.slice(0, 8000), topics: l.topics, concepts: l.concepts, steps: l.steps, actions: l.actions,
   cautions: l.cautions, glossary: l.glossary, images: l.images, notes: l.notes.slice(0, 20000), source_url: l.sourceUrl.slice(0, 1000), source_kind: l.sourceKind, done: l.done, position: l.position,
 });
 
@@ -22,6 +22,7 @@ const oldRefIds = (l: Lesson) => [`lesson:${l.id}`, `px:${l.projectId}:lesson:${
 export const lessonText = (l: Lesson) => scrub([
   `Aula (${moduleOf(l.module).name}): ${l.title}`, l.summary,
   l.topics.length ? `Tópicos: ${l.topics.join("; ")}` : "",
+  ...l.concepts.map((c) => `${c.title}: ${c.text}`),
   ...l.steps.map((s, i) => `Passo ${i + 1} — ${s.title}: ${s.text}`),
   l.actions.length ? `Ações importantes: ${l.actions.map((a) => a.text).join("; ")}` : "",
   l.cautions.length ? `Cuidados: ${l.cautions.join("; ")}` : "",
