@@ -21,7 +21,7 @@ import { signedUrls } from "@/lib/data/brain";
 import { useLessons, uploadPrints } from "@/lib/data/learn";
 import { generateLesson } from "@/lib/learn.functions";
 import { transcribeAudio } from "@/lib/audio.functions";
-import { MODULES, moduleOf, progress, type Lesson } from "@/lib/learn";
+import { allModules, customModuleId, moduleOf, progress, type Lesson } from "@/lib/learn";
 import { ScreenRecorder, type Captured } from "./ScreenRecorder";
 import { CheatSheet, Flashcards } from "./StudyViews";
 
@@ -47,13 +47,14 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
   const pct = useAnimatedCounter(p.pct, 1, 1.2);
   const shown = list.filter((l) => (mod === "todos" || l.module === mod) && (!q.trim() || `${l.title} ${l.summary} ${l.topics.join(" ")}`.toLowerCase().includes(q.trim().toLowerCase())));
   const sel = list.find((l) => l.id === selId) ?? shown[0] ?? null;
-  const counts = useMemo(() => Object.fromEntries(MODULES.map((m) => [m.id, list.filter((l) => l.module === m.id).length])), [list]);
+  const mods = useMemo(() => allModules(list), [list]);
+  const counts = useMemo(() => Object.fromEntries(mods.map((m) => [m.id, list.filter((l) => l.module === m.id).length])), [list, mods]);
 
   const kpis = [
     { icon: BookOpenCheck, label: "Aulas concluídas", v: `${p.done}/${p.total}`, c: "cyan" },
     { icon: ListChecks, label: "Ações importantes", v: `${p.actDone}/${p.actions}`, c: "emerald" },
     { icon: Camera, label: "Prints guardados", v: `${p.prints}`, c: "violet" },
-    { icon: Sparkles, label: "Módulos com aula", v: `${MODULES.filter((m) => counts[m.id]).length}/${MODULES.length}`, c: "amber" },
+    { icon: Sparkles, label: "Módulos com aula", v: `${mods.filter((m) => counts[m.id]).length}/${mods.length}`, c: "amber" },
   ];
 
   return (
@@ -87,7 +88,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
             <MagneticButton className="lc-new" onClick={() => { setStudy(null); setBuilding({}); }} data-testid="aprender-nova"><Plus size={14} /> Nova aula</MagneticButton></div>
           <label className="lc-search"><Search size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar aula…" aria-label="Buscar aula" /></label>
           <div className="lc-mods">
-            {[{ id: "todos", name: "Todos os módulos", color: "cyan" as const }, ...MODULES].map((m) => {
+            {[{ id: "todos", name: "Todos os módulos", color: "cyan" as const }, ...mods].map((m) => {
               const n = m.id === "todos" ? list.length : counts[m.id] ?? 0, on = mod === m.id;
               return (
                 <button key={m.id} type="button" onClick={() => setMod(m.id)} className={`lc-mod ${on ? "is-on" : ""} ${n ? "" : "is-empty"}`} style={tint(m.color)}>
@@ -113,7 +114,7 @@ export function LearnCenter({ projectId, projectName }: { projectId: string; pro
           {building?.rec ? (
             <ScreenRecorder onCancel={() => setBuilding(null)} onDone={(c) => setBuilding({ pre: c })} />
           ) : building ? (
-            <LessonBuilder key={`${building.audio}${building.pre ? "p" : ""}${building.edit?.id ?? ""}`} projectId={projectId} startAudio={!!building.audio} pre={building.pre} edit={building.edit} onCancel={() => setBuilding(null)}
+            <LessonBuilder key={`${building.audio}${building.pre ? "p" : ""}${building.edit?.id ?? ""}`} projectId={projectId} startAudio={!!building.audio} pre={building.pre} edit={building.edit} modules={mods} onCancel={() => setBuilding(null)}
               onSaved={async (l) => { await upsert(l); setSelId(l.id); setBuilding(null); setTab("resumo"); toast.success(building.edit ? "Aula atualizada" : "Aula salva no Orion e no Segundo Cérebro"); }} position={list.length} />
           ) : study === "cola" ? <CheatSheet lessons={list} /> : study === "cards" ? <Flashcards lessons={list} /> : sel ? (
             <LessonView key={sel.id} lesson={sel} tab={tab} setTab={setTab} onChange={(l) => void upsert(l).catch((e: Error) => toast.error(e.message))}
@@ -214,7 +215,7 @@ type Form = { modulo: string; titulo: string; resumo: string; topicos: string; p
 const stepLine = (s: Lesson["steps"][number]) => `${s.title} | ${s.text}${s.image ? ` | img ${s.image}` : ""}`;
 const formOf = (l: Lesson): Form => ({ modulo: l.module, titulo: l.title, resumo: l.summary, topicos: l.topics.join("\n"), passosT: l.steps.map(stepLine).join("\n"), acoes: l.actions.map((a) => a.text).join("\n"), cuidados: l.cautions.join("\n"), glossT: l.glossary.map((g) => `${g.term} | ${g.meaning}`).join("\n"), legT: l.images.map((a) => a.caption).join("\n") });
 
-function LessonBuilder({ projectId, startAudio, pre, edit, onCancel, onSaved, position }: { projectId: string; startAudio: boolean; pre: Captured | undefined; edit: Lesson | undefined; onCancel: () => void; onSaved: (l: Lesson) => Promise<void>; position: number }) {
+function LessonBuilder({ modules, projectId, startAudio, pre, edit, onCancel, onSaved, position }: { modules: ReturnType<typeof allModules>; projectId: string; startAudio: boolean; pre: Captured | undefined; edit: Lesson | undefined; onCancel: () => void; onSaved: (l: Lesson) => Promise<void>; position: number }) {
   const [files, setFiles] = useState<LocalFile[]>(pre?.frames ?? []);
   const [notes, setNotes] = useState(pre?.notes ?? edit?.notes ?? "");
   const [title, setTitle] = useState("");
@@ -288,7 +289,11 @@ function LessonBuilder({ projectId, startAudio, pre, edit, onCancel, onSaved, po
       ) : (
         <>
           <input className="lc-input" value={draft.titulo} onChange={(e) => setDraft({ ...draft, titulo: e.target.value })} aria-label="Título" />
-          <select className="lc-input" value={draft.modulo} onChange={(e) => setDraft({ ...draft, modulo: e.target.value })} aria-label="Módulo">{MODULES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+          <select className="lc-input" value={draft.modulo} aria-label="Módulo" onChange={(e) => {
+            if (e.target.value !== "__novo") { setDraft({ ...draft, modulo: e.target.value }); return; }
+            const n = window.prompt("Nome do novo módulo (ex.: Financeiro, Atendimento ao cliente):")?.trim();
+            if (n) setDraft({ ...draft, modulo: customModuleId(n) });
+          }}>{allModules(modules.map((m) => ({ module: m.id })), [draft.modulo]).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}<option value="__novo">＋ Novo módulo…</option></select>
           {([["resumo", "Resumo", 4], ["topicos", "Tópicos (um por linha)", 3], ["passosT", "Passos (título | texto | img N)", 7], ["acoes", "Ações importantes (uma por linha)", 3], ["cuidados", "Cuidados (um por linha)", 3], ["glossT", "Glossário (termo | significado)", 3], ["legT", "Legendas dos prints (uma por linha, na ordem)", 3]] as const).map(([k, l, r]) => (
             <label key={k} className="lc-lab">{l}<textarea className="lc-notes" rows={r} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>
           ))}

@@ -17,7 +17,20 @@ export const MODULES: ModuleDef[] = [
   { id: "config", name: "Configurações", color: "amber" },
   { id: "geral", name: "Outros", color: "pink" },
 ];
-export const moduleOf = (id: string): ModuleDef => MODULES.find((m) => m.id === id) ?? MODULES[MODULES.length - 1]!;
+const TONES: ModuleDef["color"][] = ["cyan", "violet", "magenta", "emerald", "amber", "pink"];
+/** Módulos criados pela usuária: o id é "c:" + o nome. */
+export const customModuleId = (name: string) => `c:${name.trim().replace(/\s+/g, " ").slice(0, 38)}`;
+export const moduleOf = (id: string): ModuleDef => {
+  const m = MODULES.find((x) => x.id === id);
+  if (m) return m;
+  if (id.startsWith("c:") && id.length > 2) return { id, name: id.slice(2), color: TONES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length]! };
+  return MODULES[MODULES.length - 1]!;
+};
+/** Módulos de fábrica + os criados (que já têm aula ou estão em uso), com "Outros" por último. */
+export const allModules = (ls: { module: string }[], extra: string[] = []): ModuleDef[] => {
+  const custom = [...new Set([...ls.map((l) => l.module), ...extra].filter((m) => m.startsWith("c:") && m.length > 2))].sort((a, b) => a.localeCompare(b)).map(moduleOf);
+  return [...MODULES.slice(0, -1), ...custom, MODULES[MODULES.length - 1]!];
+};
 
 export type Action = { text: string; done: boolean };
 export type Step = { title: string; text: string; image?: number | undefined };

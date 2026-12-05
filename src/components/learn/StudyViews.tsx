@@ -4,12 +4,12 @@ import { toast } from "sonner";
 import { Check, ClipboardCopy, RotateCcw, X } from "lucide-react";
 import { FlipCard } from "@/design-system/effects/flip-card";
 import { TiltSurface } from "@/design-system/effects/tilt-surface";
-import { MODULES, moduleOf, type Lesson } from "@/lib/learn";
+import { allModules, moduleOf, type Lesson } from "@/lib/learn";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as React.CSSProperties;
 
 export function CheatSheet({ lessons }: { lessons: Lesson[] }) {
-  const groups = MODULES.map((m) => ({ m, ls: lessons.filter((l) => l.module === m.id && (l.actions.length || l.cautions.length || l.glossary.length)) })).filter((g) => g.ls.length);
+  const groups = allModules(lessons).map((m) => ({ m, ls: lessons.filter((l) => l.module === m.id && (l.actions.length || l.cautions.length || l.glossary.length)) })).filter((g) => g.ls.length);
   const text = groups.map((g) => `# ${g.m.name}\n${g.ls.map((l) => `## ${l.title}\n${[...l.actions.map((a) => `- Fazer: ${a.text}`), ...l.cautions.map((c) => `- Cuidado: ${c}`), ...l.glossary.map((t) => `- ${t.term}: ${t.meaning}`)].join("\n")}`).join("\n\n")}`).join("\n\n");
   return (
     <div className="lc-view" data-testid="aprender-cola">
