@@ -57,6 +57,12 @@ export const TOOL_NAME = "montar_aula";
 export const SYSTEM = `Você ajuda uma pessoa que está aprendendo a usar um CRM de atendimento por WhatsApp a transformar prints e anotações em uma aula de consulta rápida, em português do Brasil.
 Regras: use SOMENTE o que aparece nos prints e no texto; não invente funções, botões ou números. Se algo estiver ilegível, diga na lista de cuidados. Passos curtos e no imperativo ("Clique em…"). Cite o nome exato dos menus/botões como aparecem na tela. Cada passo pode apontar para a "Imagem N" que o mostra. "legendas" tem uma legenda curta por imagem, na ordem. Nunca copie senhas, tokens ou chaves que apareçam. "modulo" deve ser um destes ids: ${MODULES.map((m) => m.id).join(", ")}. "acoes" são o que a pessoa precisa lembrar de fazer/configurar; "cuidados" são erros comuns e pegadinhas.`;
 
+/** Quando há fala (transcrição de vídeo/áudio ou anotações longas), a explicação do treinador é a fonte principal. */
+export const SPEECH_RULES = `
+A FONTE PRINCIPAL é a FALA do treinador (a transcrição abaixo): é nela que está a explicação de verdade. Construa a aula a partir do que foi DITO: o que cada função faz, para que serve, quando usar, a ordem em que ele explica, regras, exceções, dicas, avisos, exemplos e o motivo das coisas. Siga a ordem em que ele fala.
+Os prints são APOIO: use-os só para confirmar o nome exato de menus/botões e para ligar um passo a uma imagem. Não descreva a tela por conta própria nem encha a aula com o que só aparece na imagem; se a imagem mostra algo que ele não explicou, ignore ou cite no máximo como detalhe.
+"resumo": 4 a 8 frases com a explicação central dele. "passos": o procedimento como ele ensina, com o porquê quando ele disser. "cuidados": tudo o que ele alertou ou disse para não fazer. "acoes": o que a pessoa deve lembrar de fazer ou configurar. "topicos": os assuntos tratados. "glossario": termos que ele definiu. Se a fala estiver confusa ou cortada, diga isso em "cuidados" em vez de inventar.`;
+
 export const toolSchema = () => ({
   type: "object", additionalProperties: false,
   required: ["modulo", "titulo", "resumo", "topicos", "passos", "acoes", "cuidados", "glossario", "legendas"],

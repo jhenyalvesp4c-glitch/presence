@@ -16,26 +16,28 @@ export const generateLesson = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<LessonResult> => {
     if (!process.env["OPENAI_API_KEY"]) return { ok: false, error: "A IA ainda não está ligada (falta OPENAI_API_KEY no servidor)." };
     try {
-      const { SYSTEM, TOOL_NAME, draftSchema, toolSchema, scrub } = await import("./learn");
+      const { SYSTEM, SPEECH_RULES, TOOL_NAME, draftSchema, toolSchema, scrub } = await import("./learn");
       const { DEFAULT_MODEL } = await import("./mcp/interpret");
       const { makeCreate, OpenAIError, explain } = await import("./mcp/openai");
       const model = process.env["OPENAI_MODEL"]?.trim() || DEFAULT_MODEL;
       const create = makeCreate();
+      const speech = data.notes.trim().length >= 300; // há fala: ela manda; os prints só apoiam
       const parts: { type: string; text?: string; image_url?: string; detail?: string }[] = [];
+      const text = [data.titleHint ? `Título sugerido: ${data.titleHint}` : "", data.moduleHint ? `Módulo sugerido: ${data.moduleHint}` : "", data.notes.trim() ? `${speech ? "FALA DO TREINADOR (transcrição)" : "Anotações da pessoa"}:\n${scrub(data.notes)}` : ""].filter(Boolean).join("\n") || "Monte a aula só com os prints.";
+      parts.push({ type: "input_text", text });
       let n = 0;
       for (const f of data.files) {
         if (!f.mime.startsWith("image/")) continue;
-        n++; parts.push({ type: "input_text", text: `Imagem ${n}: ${f.name}` }, { type: "input_image", image_url: `data:${f.mime};base64,${f.data}`, detail: "high" });
+        n++; parts.push({ type: "input_text", text: `Imagem ${n} (apoio): ${f.name}` }, { type: "input_image", image_url: `data:${f.mime};base64,${f.data}`, detail: speech ? "low" : "high" });
       }
-      parts.push({ type: "input_text", text: [data.titleHint ? `Título sugerido: ${data.titleHint}` : "", data.moduleHint ? `Módulo sugerido: ${data.moduleHint}` : "", data.notes.trim() ? `Anotações da pessoa:\n${scrub(data.notes)}` : ""].filter(Boolean).join("\n") || "Monte a aula só com os prints." });
       const first = { role: "user", content: parts };
       const retries: { role: "user"; content: { type: string; text: string }[] }[] = [];
       try {
         for (let round = 0; round < 3; round++) {
           const res = await create({
-            model, instructions: SYSTEM, input: [first, ...retries],
+            model, instructions: speech ? `${SYSTEM}\n${SPEECH_RULES}` : SYSTEM, input: [first, ...retries],
             tools: [{ type: "function", name: TOOL_NAME, description: "Devolve a aula organizada.", parameters: toolSchema(), strict: false }],
-            tool_choice: { type: "function", name: TOOL_NAME }, max_output_tokens: 12000, reasoning: { effort: "low" }, store: false,
+            tool_choice: { type: "function", name: TOOL_NAME }, max_output_tokens: 12000, reasoning: { effort: speech ? "medium" : "low" }, store: false,
           });
           if (res.status === "incomplete") return { ok: false, error: "Conteúdo grande demais para montar de uma vez. Envie menos prints." };
           const call = res.output.find((o) => o.type === "function_call" && o["name"] === TOOL_NAME);
