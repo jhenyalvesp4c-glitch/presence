@@ -1,5 +1,5 @@
 /** Passo de espera da implantação: "Solicitei" → Aguardando → cobranças ("Cobrei") → "Recebi". Mostra quantas vezes e quando, e copia a mensagem pronta. */
-import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Send, Undo2, X } from "lucide-react";
+import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Pencil, Send, Undo2, X } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 
@@ -14,13 +14,27 @@ type Chase = { enabled: boolean; requested: boolean; requestedAt: string | null;
 const pill = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[0.66rem] transition disabled:opacity-50";
 
 /** Bloco compacto (card do cliente): Solicitei → Aguardando (+ Cobrei, copiar, Recebi). */
-export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, busy }: { chase: Chase; onRequest: () => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; busy?: boolean }) {
+/** Editor da mensagem pronta só deste cliente (lápis ao lado de copiar). */
+function MsgEditor({ msg, onSave }: { msg: string; onSave: (m: string) => void }) {
+  const [open, setOpen] = useState(false), [v, setV] = useState(msg);
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  return (<>
+    <button type="button" onClick={(e) => { stop(e); setV(msg); setOpen((o) => !o); }} aria-label="Editar mensagem pronta" title="Editar a mensagem deste cliente" data-testid="cobranca-editar-msg" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><Pencil size={11} /></button>
+    {open && <div className="basis-full space-y-1.5" onClick={stop} style={{ animation: "fin-rise .25s both" }}>
+      <textarea value={v} onChange={(e) => setV(e.target.value.slice(0, 500))} rows={3} autoFocus placeholder="Mensagem pronta (ex.: Oi! Conseguiu me enviar os nomes para eu criar os acessos?)" aria-label="Mensagem pronta deste cliente" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs outline-none placeholder:text-muted-foreground/50 focus:border-cyan/50" />
+      <div className="flex items-center gap-2"><button type="button" onClick={(e) => { stop(e); onSave(v); setOpen(false); }} data-testid="cobranca-salvar-msg" className={`${pill} border-cyan/50 text-cyan hover:bg-cyan/10`}><Check size={10} />Salvar</button><button type="button" onClick={(e) => { stop(e); setOpen(false); }} className="text-[0.66rem] text-muted-foreground hover:text-foreground">Cancelar</button><span className="text-[0.6rem] text-muted-foreground">vale só para este cliente</span></div>
+    </div>}
+  </>);
+}
+
+export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, onSaveMsg, busy }: { chase: Chase; onRequest: () => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; onSaveMsg?: (m: string) => void; busy?: boolean }) {
   if (!chase.enabled) return null;
   const stop = (e: MouseEvent) => e.stopPropagation(), now = Date.now();
   if (!chase.requested) return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="cobranca-linha" onClick={stop}>
       <button type="button" disabled={busy} onClick={(e) => { stop(e); onRequest(); }} data-testid="solicitei" className={`${pill} border-cyan/50 text-cyan hover:bg-cyan/10`}>{busy ? <Loader2 size={10} className="animate-spin" /> : <Send size={10} />}Solicitei</button>
       <button type="button" onClick={(e) => { stop(e); copyChaseMsg(chase.msg); }} aria-label="Copiar mensagem" title="Copiar mensagem pronta" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><Copy size={11} /></button>
+      {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
     </div>);
   return (
     <div className="mt-2 space-y-1.5" data-testid="cobranca-linha" onClick={stop}>
@@ -29,6 +43,7 @@ export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, o
         <button type="button" disabled={busy} onClick={(e) => { stop(e); onChase(); }} data-testid="cobrei" className={`${pill} border-amber/50 text-amber hover:bg-amber/10`}><BellRing size={10} />Cobrei</button>
         <button type="button" disabled={busy} onClick={(e) => { stop(e); onReceive(); }} data-testid="recebi" className={`${pill} border-emerald/50 text-emerald hover:bg-emerald/10`}><Check size={10} />Recebi</button>
         <button type="button" onClick={(e) => { stop(e); copyChaseMsg(chase.msg); }} aria-label="Copiar mensagem de cobrança" title="Copiar mensagem pronta" data-testid="cobranca-copiar" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><Copy size={11} /></button>
+        {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
       </div>
       <p className="flex flex-wrap items-center gap-x-3 text-[0.62rem] text-muted-foreground">
         {chase.count > 0 && <button type="button" disabled={busy} onClick={(e) => { stop(e); onUndoChase(); }} data-testid="desfazer-cobranca" className="inline-flex items-center gap-1 hover:text-foreground"><Undo2 size={9} />Desfazer última cobrança</button>}

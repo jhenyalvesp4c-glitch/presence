@@ -57,6 +57,10 @@ export async function undoRequest(stepId: string): Promise<void> {
   must(await supabase.from("client_setup").update({ status: "todo", done_at: null, chase_log: [], updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
 }
 /** Registra uma cobrança ("cobrei agora") no passo. */
+/** Grava a mensagem pronta de cobrança só deste passo (deste cliente). */
+export async function setChaseMsg(stepId: string, msg: string): Promise<void> {
+  must(await supabase.from("client_setup").update({ chase_msg: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
 export async function addChase(stepId: string): Promise<void> {
   const r = (must(await supabase.from("client_setup").select("chase_log").eq("id", stepId).limit(1)) as { chase_log: unknown }[])[0];
   const log = Array.isArray(r?.chase_log) ? (r!.chase_log as unknown[]).filter((x): x is string => typeof x === "string") : [];
