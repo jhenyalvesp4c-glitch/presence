@@ -379,6 +379,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
                           return (
                             <div className="mt-2.5 space-y-1.5" data-testid="cliente-resumo">
                               {meet && <MeetingBadge task={meet} todayIso={hoje} treino={turmaIds.has(meet.id)} />}
+                              {(() => {
+                                const fe = compCat ? allTasks.filter((x) => x.client_id === c.id && x.category_id === compCat && x.done) : [], isTr = (x: Task) => turmaIds.has(x.id) || /treinamento/i.test(x.title);
+                                const last = (l: Task[]) => [...l].sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? ""))[0];
+                                return ([["Treinamento concluído", last(fe.filter(isTr))], ["Reunião concluída", last(fe.filter((x) => !isTr(x)))]] as const).flatMap(([label, t]) => t ? [<p key={label} className="flex items-center gap-1.5 text-[0.7rem] font-medium text-emerald" data-testid="cliente-reuniao-concluida"><span className="grid h-4 w-4 place-items-center rounded-full bg-emerald/90 text-background"><Check size={10} strokeWidth={3} /></span>{label}{t.due_date && <span className="font-normal text-muted-foreground">· {dateBR(t.due_date)}</span>}</p>] : []);
+                              })()}
                               {st.total > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
                                 {st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 text-rose-300">{st.overdue} atrasada{st.overdue === 1 ? "" : "s"}</span>}
                                 {st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 text-amber">{st.today} hoje</span>}
@@ -661,7 +666,7 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
       {concluidas.length > 0 && (
         <div className="space-y-1.5" data-testid="reunioes-concluidas">
           <p className="mono-caps">Concluídas</p>
-          {concluidas.map((t) => { const turma = turmaIds.has(t.id); return (
+          {concluidas.map((t) => { const turma = turmaIds.has(t.id) || /treinamento/i.test(t.title); return (
             <div key={t.id} className="ex-card ex-glass flex items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--emerald)" } as CSSProperties}>
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald/90 text-background shadow-[0_0_14px_-2px_var(--emerald)]" aria-hidden><Check size={13} strokeWidth={3} /></span>
               <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug text-foreground/90">{t.title}</p><p className="text-[0.7rem] text-muted-foreground"><span className="font-semibold text-emerald" data-testid="reuniao-concluida-rotulo">{turma ? "Treinamento concluído" : "Reunião concluída"}</span>{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).length > 0 && ` · ${[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}`}</p></div>
