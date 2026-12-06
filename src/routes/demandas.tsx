@@ -5,6 +5,7 @@ import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
 import { AllTasksView } from "@/components/AllTasksView";
+import { PostIt } from "@/components/PostIt";
 import { setLoginScope } from "@/lib/login-store";
 import { DossierBoard } from "@/components/dossier-board";
 import { loadLibraryRows } from "@/lib/data/library";
@@ -561,6 +562,8 @@ function Demandas() {
       </div>
 
       {mergeOpen && <MergeDialog groups={mergeGroups} label={L.singular.toLowerCase()} onCancel={() => setMergeOpen(false)} onConfirm={(g) => void doMerge(g)} />}
+
+      {pid && <PostIt projectId={pid} />}
 
       <DetailPanel
         key={`${sel?.id ?? "none"}-${editOnOpen}`} demand={sel} autoEdit={editOnOpen} storageKey={pid && sel ? materialsKey(pid, sel.id) : null} dossiers={names} onClose={() => setSelId(null)}
