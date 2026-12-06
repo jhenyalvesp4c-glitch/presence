@@ -22,19 +22,24 @@ describe("lista do post-it", () => {
   });
 });
 
-const save = vi.fn();
-let data = [{ id: "a", text: "Mandar o horário", done: false }, { id: "b", text: "Feito antigo", done: true }];
-vi.mock("@/lib/data/sticky", () => ({ useSticky: () => ({ data, isPending: false, isSuccess: true }), useSaveSticky: () => ({ mutate: save }) }));
+const save = vi.fn(), del = vi.fn();
+const note = { noteId: "main", color: "amarelo", title: "Lembretes", items: [{ id: "a", text: "Mandar o horário", done: false }, { id: "b", text: "Feito antigo", done: true }] };
+vi.mock("@/lib/data/sticky", () => ({ useStickyNotes: () => ({ data: [note, { noteId: "x", color: "rosa", title: "Ideias", items: [] }] }), useSaveStickyNote: () => ({ mutate: save }), useDeleteStickyNote: () => ({ mutate: del }) }));
 import { PostIt } from "@/components/PostIt";
 
-describe("post-it", () => {
-  it("mostra os lembretes e adiciona, limpa os feitos", () => {
+describe("post-its", () => {
+  it("mostra várias notas de cores diferentes, adiciona lembrete, troca cor e cria nova", () => {
     render(<PostIt projectId="p" />);
-    expect(screen.getAllByTestId("postit-item")).toHaveLength(2);
-    fireEvent.change(screen.getByTestId("postit-novo"), { target: { value: "Ligar para Osasco" } });
-    fireEvent.submit(screen.getByTestId("postit-novo").closest("form")!);
-    expect((save.mock.calls[0]![0] as { text: string }[])[0]!.text).toBe("Ligar para Osasco");
-    fireEvent.click(screen.getByTestId("postit-limpar"));
-    expect((save.mock.calls[1]![0] as unknown[]).length).toBe(1);
+    const notes = screen.getAllByTestId("postit");
+    expect(notes.map((n) => n.getAttribute("data-cor"))).toEqual(["amarelo", "rosa"]);
+    fireEvent.change(screen.getAllByTestId("postit-novo")[0]!, { target: { value: "Ligar para Osasco" } });
+    fireEvent.submit(screen.getAllByTestId("postit-novo")[0]!.closest("form")!);
+    expect((save.mock.calls[0]![0] as { items: { text: string }[] }).items[0]!.text).toBe("Ligar para Osasco");
+    fireEvent.click(screen.getAllByTestId("postit-cor-azul")[0]!);
+    expect((save.mock.calls[1]![0] as { color: string }).color).toBe("azul");
+    fireEvent.click(screen.getByTestId("postit-nova"));
+    const created = save.mock.calls[2]![0] as { color: string; items: unknown[] };
+    expect(created.color).toBe("azul");
+    expect(created.items).toEqual([]);
   });
 });
