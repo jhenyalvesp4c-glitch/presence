@@ -60,7 +60,7 @@ import { scheduleClientMeeting } from "@/lib/data/client-meetings";
 import { useTrainings } from "@/lib/data/trainings";
 import { trainingTitle } from "@/lib/trainings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
-import { CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, MeetingBadge } from "@/components/ClientCardParts";
+import { AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
@@ -334,6 +334,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                           const tone2 = sp.total === 0 ? "border-white/10 bg-white/[0.03]" : sp.current === 0 ? "border-emerald/50 bg-emerald/10" : st.overdue > 0 ? "border-rose-400/60 bg-rose-400/10" : "border-cyan/50 bg-cyan/10";
                           const su = setupBy.get(c.id), suCur = su ? Math.min(su.finished + 1, su.total) : 0;
                           return (<>
+                            {!(su && su.total > 0) && <div className="flex"><AddSetupButton clientId={c.id} projectId={c.projectId} /></div>}
                             {su && su.total > 0 && <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setSelId(c.id); setTab("imp"); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelId(c.id); setTab("imp"); } }} data-testid="cliente-implantacao" className={`mt-3 rounded-xl border px-3 py-2 transition hover:brightness-125 ${su.finished >= su.total ? "border-emerald/50 bg-emerald/10" : su.blocked > 0 ? "border-amber/60 bg-amber/10" : "border-violet/50 bg-violet/10"}`}>
                               <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span><Rocket size={10} className="mr-1 inline" />Implantação{su.finished < su.total ? ` · etapa ${suCur} de ${su.total}` : ""}</span>{su.blocked > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{su.blocked} bloqueada{su.blocked === 1 ? "" : "s"}</span>}</p>
                               <p className={`mt-0.5 break-words text-sm font-semibold leading-snug ${su.finished >= su.total ? "text-emerald" : ""}`}>{su.finished >= su.total ? `✓ Todas as ${su.total} etapas feitas` : su.next ?? "—"}</p>

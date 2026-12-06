@@ -1,7 +1,7 @@
 /** Ações rápidas dentro do card do cliente (sem abrir a ficha): concluir a etapa, criar tarefa e criar as tarefas padrão. */
 import { avisoWhen } from "@/lib/aviso-time";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Check, Pencil, Plus, X } from "lucide-react";
+import { CalendarClock, Check, Pencil, Plus, Rocket, X } from "lucide-react";
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { splitLinks } from "@/lib/linkify";
 import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
+import { seedSetup } from "@/lib/data/client-setup";
 import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
 
 const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
@@ -22,6 +23,12 @@ export function StepDoneButton({ taskId, title }: { taskId: string; title: strin
 export function CreateDefaultButton({ clientId }: { clientId: string }) {
   const qc = useQueryClient(), [busy, setBusy] = useState(false);
   return <button type="button" disabled={busy} data-testid="cartao-criar-padrao" onClick={(e) => { stop(e); setBusy(true); void createDefaultTasks(clientId, { force: true }).then((n) => { void qc.invalidateQueries({ queryKey: ["tasks"] }); toast.success(n ? `${n} tarefas padrão criadas` : "Nada novo para criar"); }).catch((er: Error) => toast.error(er.message)).finally(() => setBusy(false)); }} className="mt-1.5 rounded-full border border-cyan/50 px-3 py-1 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50">{busy ? "Criando…" : "Criar as tarefas padrão"}</button>;
+}
+
+/** Cliente sem implantação: cria o roteiro do playbook do projeto (só se ele ainda não tem). */
+export function AddSetupButton({ clientId, projectId }: { clientId: string; projectId: string }) {
+  const qc = useQueryClient(), [busy, setBusy] = useState(false);
+  return <button type="button" disabled={busy} data-testid="cartao-adicionar-implantacao" onClick={(e) => { stop(e); setBusy(true); void seedSetup(clientId, projectId).then((n) => { void qc.invalidateQueries({ queryKey: ["client-setup"] }); toast[n ? "success" : "info"](n ? `Implantação adicionada (${n} etapas)` : "O playbook deste projeto ainda não tem etapas, ou o cliente já tem implantação"); }).catch((er: Error) => toast.error(er.message)).finally(() => setBusy(false)); }} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-violet/50 px-3 py-1 text-[0.7rem] text-violet transition hover:bg-violet/10 disabled:opacity-50"><Rocket size={11} />{busy ? "Adicionando…" : "Adicionar implantação"}</button>;
 }
 
 export function QuickTask({ clientId }: { clientId: string }) {
