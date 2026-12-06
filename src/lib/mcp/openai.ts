@@ -35,7 +35,7 @@ export function makeCreate(env: Record<string, string | undefined> = process.env
     let res = await post(env, body);
     // 429 por limite de tokens/minuto costuma passar em segundos: até 3 novas tentativas, respeitando Retry-After (máx. 6 s)
     for (let n = 0; n < 3 && (res.status === 429 || res.status >= 500); n++) {
-      if (res.status === 429 && /insufficient_quota/.test(await res.clone().text().catch(() => ""))) break;
+      if (res.status === 429 && /insufficient_quota|billing_not_active/.test(await res.clone().text().catch(() => ""))) break;
       const ra = Number(res.headers.get("retry-after"));
       await sleep(Math.min(6000, ra > 0 ? ra * 1000 : 1500 * (n + 1)));
       res = await post(env, body);
@@ -52,7 +52,7 @@ export function makeCreate(env: Record<string, string | undefined> = process.env
 /** Mensagem em português para cada tipo de falha. */
 export function explain(e: OpenAIError, model: string): string {
   if (e.status === 401) return "A chave da OpenAI (OPENAI_API_KEY) é inválida.";
-  if (e.status === 429) return e.code === "insufficient_quota" ? "A conta da OpenAI está sem créditos." : "Muitas solicitações seguidas. Tente de novo em instantes.";
+  if (e.status === 429) return e.code === "insufficient_quota" || e.code === "billing_not_active" || /billing/i.test(e.message) ? "A cobrança da conta da OpenAI não está ativa (ou está sem créditos). Ative o faturamento em platform.openai.com → Billing." : "Muitas solicitações seguidas. Tente de novo em instantes.";
   if (e.status === 404 || e.code === "model_not_found") return `O modelo "${model}" não está disponível nesta conta. Defina OPENAI_MODEL com um modelo que ela possa usar.`;
   if (e.status === 400) return `A OpenAI recusou o pedido: ${e.message.slice(0, 200)}`;
   return "A IA está indisponível agora. Tente novamente.";

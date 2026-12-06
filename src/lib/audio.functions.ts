@@ -18,7 +18,7 @@ export const transcribeAudio = createServerFn({ method: "POST" })
       const text = await transcribe(bytes, data.mime, process.env, data.prompt).catch((e) => {
         if (e instanceof OpenAIError) {
           if (e.status === 401) throw new Error("A chave da OpenAI (OPENAI_API_KEY) é inválida.");
-          if (e.status === 429) throw new Error(e.code === "insufficient_quota" ? "A conta da OpenAI está sem créditos." : "Muitas solicitações seguidas. Tente de novo em instantes.");
+          if (e.status === 429) throw new Error(e.code === "insufficient_quota" || e.code === "billing_not_active" ? "A cobrança da conta da OpenAI não está ativa (ou está sem créditos). Ative em platform.openai.com → Billing." : "Muitas solicitações seguidas. Tente de novo em instantes.");
           if (e.status === 404 || e.code === "model_not_found") throw new Error("O modelo de transcrição não está disponível nesta conta. Defina OPENAI_TRANSCRIBE_MODEL.");
           throw new Error(`A OpenAI não conseguiu ler o áudio: ${e.message.slice(0, 160)}`);
         }

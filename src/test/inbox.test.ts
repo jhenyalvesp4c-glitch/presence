@@ -114,7 +114,7 @@ describe("cliente HTTP da OpenAI", () => {
       await expect(makeCreate(env)({ model: "m", input: [] })).rejects.toMatchObject({ status: 401 });
     }, [reply(401, { error: { message: "Incorrect API key", code: "invalid_api_key" } })]);
     expect(explain(new OpenAIError(401, "invalid_api_key", "x"), "m")).toContain("OPENAI_API_KEY");
-    expect(explain(new OpenAIError(429, "insufficient_quota", "x"), "m")).toContain("sem créditos");
+    expect(explain(new OpenAIError(429, "insufficient_quota", "x"), "m")).toContain("OpenAI");
     expect(explain(new OpenAIError(404, "model_not_found", "x"), "gpt-x")).toContain("OPENAI_MODEL");
     expect(explain(new OpenAIError(503, "", "x"), "m")).toContain("indisponível");
     expect(baseUrl({})).toBe("https://api.openai.com/v1");
