@@ -52,13 +52,14 @@ describe("modelo padrão do projeto", () => {
 
 describe("cobranças da implantação", () => {
   const day = 86_400_000, t0 = Date.parse("2026-12-05T10:00:00Z");
-  it("conta cobranças e avisa quando passa o prazo", async () => {
+  it("só cobra depois de solicitar; conta as cobranças e avisa quando passa o prazo", async () => {
     const { chaseInfo } = await import("@/lib/setup");
-    const base = { chaseDays: 1, chaseLog: [] as string[] };
-    expect(chaseInfo(base, "2026-12-05T10:00:00Z", t0 + day / 2)).toMatchObject({ count: 0, due: false });
-    expect(chaseInfo(base, "2026-12-05T10:00:00Z", t0 + day + 1)).toMatchObject({ count: 0, due: true });
-    const c = chaseInfo({ chaseDays: 1, chaseLog: ["2026-12-06T09:00:00Z", "2026-12-05T12:00:00Z"] }, "2026-12-05T10:00:00Z", Date.parse("2026-12-06T12:00:00Z"));
-    expect(c).toMatchObject({ count: 2, last: "2026-12-06T09:00:00Z", due: false });
+    expect(chaseInfo({ chaseDays: 1, chaseLog: [] }, "2026-12-01T10:00:00Z", t0 + 5 * day)).toMatchObject({ requested: false, count: 0, due: false });
+    const base = { chaseDays: 1, chaseLog: ["2026-12-05T10:00:00Z"] };
+    expect(chaseInfo(base, "2026-12-01T10:00:00Z", t0 + day / 2)).toMatchObject({ requested: true, count: 0, due: false });
+    expect(chaseInfo(base, "2026-12-01T10:00:00Z", t0 + day + 1)).toMatchObject({ count: 0, due: true });
+    const c = chaseInfo({ chaseDays: 1, chaseLog: ["2026-12-06T09:00:00Z", "2026-12-05T10:00:00Z"] }, "2026-12-01T10:00:00Z", Date.parse("2026-12-06T12:00:00Z"));
+    expect(c).toMatchObject({ count: 1, last: "2026-12-06T09:00:00Z", requestedAt: "2026-12-05T10:00:00Z", due: false });
     expect(chaseInfo({ chaseDays: null, chaseLog: [] }, "2026-12-01T00:00:00Z", t0)).toMatchObject({ enabled: false, due: false });
   });
   it("o relógio começa quando o passo anterior termina", async () => {

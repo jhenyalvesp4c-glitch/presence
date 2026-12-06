@@ -13,7 +13,7 @@ const KEY = ["client-setup"] as const;
 export const useClientSetup = (clientId: string) => useQuery({ queryKey: [...KEY, clientId], queryFn: async () => (must(await supabase.from("client_setup").select(COLS).eq("client_id", clientId).order("phase_position").order("position")) as Row[]).map(toStep) });
 
 /** Andamento de todas as implantações (Central do dia). */
-export type SetupSummary = { clientId: string; client: string; total: number; finished: number; blocked: number; next: string | null; nextId: string | null; chase: { enabled: boolean; count: number; last: string | null; due: boolean; msg: string } };
+export type SetupSummary = { clientId: string; client: string; total: number; finished: number; blocked: number; next: string | null; nextId: string | null; chase: { enabled: boolean; requested: boolean; requestedAt: string | null; count: number; last: string | null; due: boolean; msg: string } };
 export const useSetupSummaries = () => useQuery({
   queryKey: [...KEY, "summaries"],
   queryFn: async (): Promise<SetupSummary[]> => {
@@ -26,12 +26,20 @@ export const useSetupSummaries = () => useQuery({
       const c = sorted[0]?.clients, name = Array.isArray(c) ? c[0]?.name : c?.name;
       const cur = open.find((r) => r.status === "doing") ?? open.find((r) => r.status !== "blocked") ?? open[0];
       const log = Array.isArray(cur?.chase_log) ? (cur!.chase_log as unknown[]).filter((x): x is string => typeof x === "string") : [];
-      const info = cur ? chaseInfo({ chaseDays: cur.chase_days, chaseLog: log }, stepSince(sorted.map((r) => ({ id: r.id, doneAt: r.done_at, createdAt: r.created_at })), cur.id), now) : { enabled: false, count: 0, last: null, due: false };
-      return { clientId, client: name ?? "Cliente", total: list.length, finished: list.length - open.length, blocked: list.filter((r) => r.status === "blocked").length, next: cur?.title ?? null, nextId: cur?.id ?? null, chase: { enabled: info.enabled, count: info.count, last: info.last, due: info.due, msg: cur?.chase_msg ?? "" } };
+      const info = cur ? chaseInfo({ chaseDays: cur.chase_days, chaseLog: log }, stepSince(sorted.map((r) => ({ id: r.id, doneAt: r.done_at, createdAt: r.created_at })), cur.id), now) : { enabled: false, requested: false, requestedAt: null, count: 0, last: null, due: false };
+      return { clientId, client: name ?? "Cliente", total: list.length, finished: list.length - open.length, blocked: list.filter((r) => r.status === "blocked").length, next: cur?.title ?? null, nextId: cur?.id ?? null, chase: { enabled: info.enabled, requested: info.requested, requestedAt: info.requestedAt, count: info.count, last: info.last, due: info.due, msg: cur?.chase_msg ?? "" } };
     });
   },
 });
 
+/** "Solicitei": registra a data do pedido e deixa o passo como Aguardando (status "doing"). */
+export async function requestStep(stepId: string): Promise<void> {
+  must(await supabase.from("client_setup").update({ status: "doing", done_at: null, chase_log: [new Date().toISOString()], updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
+/** "Recebi": o cliente respondeu, o passo está concluído. */
+export async function receiveStep(stepId: string): Promise<void> {
+  must(await supabase.from("client_setup").update({ status: "done", done_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
 /** Registra uma cobrança ("cobrei agora") no passo. */
 export async function addChase(stepId: string): Promise<void> {
   const r = (must(await supabase.from("client_setup").select("chase_log").eq("id", stepId).limit(1)) as { chase_log: unknown }[])[0];
@@ -79,6 +87,8 @@ export function useSetupActions(clientId: string, projectId: string) {
     seed: useMutation({ mutationFn: () => seedSetup(clientId, projectId), onSuccess: refresh }),
     setStatus: useMutation({ mutationFn: async (v: { id: string; status: SetupStatus }) => { must(await supabase.from("client_setup").update({ status: v.status, done_at: v.status === "done" ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     chase: useMutation({ mutationFn: (id: string) => addChase(id), onSuccess: refresh }),
+    request: useMutation({ mutationFn: (id: string) => requestStep(id), onSuccess: refresh }),
+    receive: useMutation({ mutationFn: (id: string) => receiveStep(id), onSuccess: refresh }),
     setChase: useMutation({ mutationFn: async (v: { id: string; days: number | null; msg: string }) => { must(await supabase.from("client_setup").update({ chase_days: v.days, chase_msg: v.msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     setNote: useMutation({ mutationFn: async (v: { id: string; note: string }) => { must(await supabase.from("client_setup").update({ note: v.note.slice(0, 2000), updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     addStep: useMutation({ mutationFn: async (v: { phase: string; phaseIndex: number; title: string; position: number }) => { must(await supabase.from("client_setup").insert({ client_id: clientId, key: `custom-${Date.now().toString(36)}`, phase: v.phase, phase_position: v.phaseIndex, position: v.position, title: v.title.trim().slice(0, 200) }).select("id")); }, onSuccess: refresh }),

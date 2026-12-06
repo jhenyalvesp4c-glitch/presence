@@ -8,10 +8,12 @@ export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg"> & { id: str
 /** Cobranças de um passo: quantas, a última e se já é hora de cobrar de novo.
  *  `since` = quando o passo virou o atual (criação do roteiro ou conclusão do passo anterior). */
 export function chaseInfo(s: { chaseDays: number | null; chaseLog: string[] }, since: string | null, now: number) {
+  // chaseLog: a 1ª data é o "solicitei"; as seguintes são as cobranças
   const log = [...s.chaseLog].filter((x) => !Number.isNaN(Date.parse(x))).sort(), last = log.at(-1) ?? null;
   const base = Math.max(last ? Date.parse(last) : 0, since ? Date.parse(since) || 0 : 0);
-  const dueAt = s.chaseDays && base ? base + s.chaseDays * 86_400_000 : null;
-  return { enabled: !!s.chaseDays, count: log.length, last, dueAt, due: dueAt !== null && now >= dueAt };
+  const requested = log.length > 0;
+  const dueAt = s.chaseDays && requested && base ? base + s.chaseDays * 86_400_000 : null;
+  return { enabled: !!s.chaseDays, requested, requestedAt: log[0] ?? null, count: Math.max(0, log.length - 1), last, dueAt, due: dueAt !== null && now >= dueAt };
 }
 /** Há quanto tempo, em texto curto ("agora", "há 3 h", "há 1 dia"). */
 export function agoLabel(iso: string, now: number): string {
