@@ -62,6 +62,7 @@ import { trainingTitle } from "@/lib/trainings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
 import { ChaseLine } from "@/components/ChasePanel";
 import { ClientTraining } from "@/components/ClientTraining";
+import { matchesTraining, trainingInfo, type PeriodF, type TrainingF } from "@/lib/training-filter";
 import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, MeetingBadge } from "@/components/ClientCardParts";
@@ -126,6 +127,9 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
+  const [treino, setTreino] = useState<TrainingF>("todos"), [periodo, setPeriodo] = useState<PeriodF>("tudo");
+  const trainFor = useMemo(() => new Map(clients.map((c) => [c.id, trainingInfo(c.id, allTasks, turmaIds, compCat, waits.has(c.id))] as const)), [clients, allTasks, turmaIds, compCat, waits]);
+  const treinoCount = (f: TrainingF) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, f, periodo, hoje)).length;
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
   // a implantação também é pendência: etapas ainda não concluídas contam como pendentes (e como "tem tarefas" no filtro)
   const filterStats = useMemo(() => new Map(clients.map((c) => { const t = stats.get(c.id)!, su = setupBy.get(c.id); return [c.id, su && su.total > 0 ? { ...t, total: t.total + su.total, done: t.done + su.finished, pending: t.pending + (su.total - su.finished) } : t] as const; })), [clients, stats, setupBy]);
@@ -139,11 +143,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
     const list = clients.filter((c) => {
       const hit = only ? only.has(c.id) : matchesAttention(filterStats.get(c.id)!, atencao);
       if (hit && !only) keep.add(c.id);
-      return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
+      return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
     const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
     return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
-  }, [clients, filtro, q, docs, atencao, stats, idsFilter, allTasks, hoje]);
+  }, [clients, filtro, q, docs, atencao, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -277,6 +281,16 @@ export function ClientsView({ projectId }: { projectId: string }) {
             {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"]] as const).map(([k, l, cls]) => (
               <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
                 className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
+          </div>
+          <div className="flex min-w-0 basis-full items-center gap-1.5 max-md:order-4 max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] md:order-3 md:flex-wrap" role="group" aria-label="Filtrar pelo treinamento" data-testid="clientes-treinamento">
+            <span className="mono-caps mr-1 !text-[0.58rem]"><GraduationCap size={11} className="mr-1 inline" />Treinamento</span>
+            {([["falta", "Falta agendar", "text-amber border-amber/50"], ["aguardando", "Aguardando confirmação", "text-amber border-amber/50"], ["agendado", "Agendados", "text-cyan border-cyan/50"], ["eu", "Feitos por mim", "text-emerald border-emerald/50"], ["outros", "Feitos por outros", "text-violet border-violet/50"], ["semnome", "Feitos sem nome", "text-muted-foreground border-white/25"]] as const).filter(([k]) => k !== "semnome" || treinoCount("semnome") > 0 || treino === "semnome").map(([k, l, cls]) => (
+              <button key={k} onClick={() => { const on = treino === k, next: TrainingF = on ? "todos" : k; setTreino(next); if (!on) setAtencao("todos"); if (next !== "eu" && next !== "outros" && next !== "semnome") setPeriodo("tudo"); }} aria-pressed={treino === k} data-testid={`treino-${k}`}
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${treino === k ? `bg-white/10 ${cls}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{treinoCount(k)}</b></button>))}
+            {(treino === "eu" || treino === "outros" || treino === "semnome") && (
+              <span className="ml-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 p-0.5" data-testid="treino-periodo">
+                {([["tudo", "Tudo"], ["semana", "Esta semana"], ["mes", "Este mês"], ["30d", "30 dias"]] as const).map(([k, l]) => <button key={k} onClick={() => setPeriodo(k)} aria-pressed={periodo === k} className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.68rem] transition ${periodo === k ? "bg-emerald/20 text-emerald" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
+              </span>)}
           </div>
         </div>
 
