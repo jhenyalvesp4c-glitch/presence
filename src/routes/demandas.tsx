@@ -4,6 +4,7 @@ import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
+import { AllTasksView } from "@/components/AllTasksView";
 import { setLoginScope } from "@/lib/login-store";
 import { DossierBoard } from "@/components/dossier-board";
 import { loadLibraryRows } from "@/lib/data/library";
@@ -47,7 +48,7 @@ import {
 export const Route = createFileRoute("/demandas")({
   validateSearch: (s: Record<string, unknown>): { projeto?: string | undefined; aba?: string | undefined; secao?: string | undefined } => ({
     projeto: typeof s["projeto"] === "string" ? (s["projeto"] as string) : undefined,
-    aba: ["notas", "docs", "dossies", "agenda", "reunioes", "clientes"].includes(String(s["aba"])) ? String(s["aba"]) : undefined,
+    aba: ["notas", "docs", "dossies", "agenda", "reunioes", "clientes", "tarefas"].includes(String(s["aba"])) ? String(s["aba"]) : undefined,
     secao: ["lib", "tre", "cli", "pla"].includes(String(s["secao"])) ? String(s["secao"]) : undefined,
   }),
   head: () => ({
@@ -164,7 +165,7 @@ function Demandas() {
   const tm = typeMetaFor(L);
   const [items, setItems, itemsReady] = useDbState<Demand[]>(pid, [], () => loadDemands(pid!), (p, n) => saveDemands(pid!, p, n));
   const ready = pid !== null && stReady && itemsReady;
-  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "clientes">((abaUrl as "docs" | undefined) ?? "clientes");
+  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "clientes" | "tarefas">((abaUrl as "docs" | undefined) ?? "clientes");
   useEffect(() => { if (abaUrl) setTab(abaUrl as "docs"); }, [abaUrl, secaoUrl]);
   const [view, setView] = useState<"kanban" | "lista" | "matriz">("kanban");
   const [prioF, setPrioF] = useState<"todas" | Priority>("todas");
@@ -191,7 +192,7 @@ function Demandas() {
   // Calendário: compromissos salvos por projeto; cada um pode estar ligado a um dossiê ou ser geral.
   // Ficam no banco como tarefas da categoria Compromissos, por isso entram no "Organize/Planeje meu dia".
   const qc = useQueryClient(), navigate = useNavigate();
-  const tasksQ = useTasks();
+  const tasksQ = useTasks(), allTasksQ = tasksQ;
   const demandTasks = useDemandTasks(pid);
   const catsQ = useCategories();
   const compId = (catsQ.data ?? []).find((c) => c.slug === "comp")?.id;
@@ -393,9 +394,9 @@ function Demandas() {
     { k: "dossies" as const, label: L.plural, sub: "Cadastro", icon: Folder, color: "pink", n: ds.dossiers.length },
     { k: "docs" as const, label: "Documentação", sub: "Biblioteca", icon: FolderOpen, color: "violet", n: docN },
     { k: "reunioes" as const, label: "Reuniões", sub: "Atas e decisões", icon: Mic, color: "violet", n: meetingCount },
-    { k: "overview" as const, label: "Demandas antigas", sub: "Histórico e Kanban", icon: LayoutGrid, color: "cyan", n: items.length },
+    { k: "tarefas" as const, label: "Tarefas", sub: "Todos os projetos", icon: ListChecks, color: "cyan", n: allTasksQ.data?.filter((t) => !t.done).length ?? 0 },
   ];
-  const filterBar = tab !== "notas" && tab !== "clientes" && tab !== "docs" && tab !== "dossies" && tab !== "agenda" && tab !== "reunioes";
+  const filterBar = tab !== "tarefas" && tab !== "notas" &&tab !== "clientes" && tab !== "docs" && tab !== "dossies" && tab !== "agenda" && tab !== "reunioes";
   const boardItems = (t: typeof tab) => filtered.filter((i) => t === "overview" || i.type === t);
 
   return (
@@ -513,6 +514,8 @@ function Demandas() {
             <div className="glass grid place-items-center gap-3 rounded-3xl p-16 text-sm text-muted-foreground animate-rise" data-testid="carregando">
               <Loader size={22} className="animate-[spin_3s_linear_infinite] text-cyan" /> Carregando suas demandas…
             </div>
+          ) : tab === "tarefas" ? (
+            <AllTasksView />
           ) : tab === "reunioes" ? (
             <MeetingsPage embedded projectId={pid ?? defaultProjectId()} />
           ) : tab === "clientes" ? (
