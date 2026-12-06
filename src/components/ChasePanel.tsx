@@ -1,5 +1,5 @@
 /** Passo de espera da implantação: "Solicitei" → Aguardando → cobranças ("Cobrei") → "Recebi". Mostra quantas vezes e quando, e copia a mensagem pronta. */
-import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Send } from "lucide-react";
+import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Send, Undo2, X } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,7 @@ type Chase = { enabled: boolean; requested: boolean; requestedAt: string | null;
 const pill = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[0.66rem] transition disabled:opacity-50";
 
 /** Bloco compacto (card do cliente): Solicitei → Aguardando (+ Cobrei, copiar, Recebi). */
-export function ChaseLine({ chase, onRequest, onChase, onReceive, busy }: { chase: Chase; onRequest: () => void; onChase: () => void; onReceive: () => void; busy?: boolean }) {
+export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, busy }: { chase: Chase; onRequest: () => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; busy?: boolean }) {
   if (!chase.enabled) return null;
   const stop = (e: MouseEvent) => e.stopPropagation(), now = Date.now();
   if (!chase.requested) return (
@@ -30,11 +30,15 @@ export function ChaseLine({ chase, onRequest, onChase, onReceive, busy }: { chas
         <button type="button" disabled={busy} onClick={(e) => { stop(e); onReceive(); }} data-testid="recebi" className={`${pill} border-emerald/50 text-emerald hover:bg-emerald/10`}><Check size={10} />Recebi</button>
         <button type="button" onClick={(e) => { stop(e); copyChaseMsg(chase.msg); }} aria-label="Copiar mensagem de cobrança" title="Copiar mensagem pronta" data-testid="cobranca-copiar" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><Copy size={11} /></button>
       </div>
+      <p className="flex flex-wrap items-center gap-x-3 text-[0.62rem] text-muted-foreground">
+        {chase.count > 0 && <button type="button" disabled={busy} onClick={(e) => { stop(e); onUndoChase(); }} data-testid="desfazer-cobranca" className="inline-flex items-center gap-1 hover:text-foreground"><Undo2 size={9} />Desfazer última cobrança</button>}
+        <button type="button" disabled={busy} onClick={(e) => { stop(e); if (window.confirm("Desfazer a solicitação? O passo volta para “A fazer” e o histórico de cobranças deste passo é apagado.")) onUndoRequest(); }} data-testid="desfazer-solicitacao" className="inline-flex items-center gap-1 hover:text-foreground"><Undo2 size={9} />Desfazer solicitação</button>
+      </p>
     </div>);
 }
 
 /** Painel completo (modo guiado): estado, botões e configuração do prazo e da mensagem. */
-export function ChasePanel({ chaseDays, chaseMsg, chaseLog, since, onRequest, onChase, onReceive, onConfig, busy }: { chaseDays: number | null; chaseMsg: string; chaseLog: string[]; since: string | null; onRequest: () => void; onChase: () => void; onReceive: () => void; onConfig: (days: number | null, msg: string) => void; busy?: boolean }) {
+export function ChasePanel({ chaseDays, chaseMsg, chaseLog, since, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, onConfig, busy }: { chaseDays: number | null; chaseMsg: string; chaseLog: string[]; since: string | null; onRequest: () => void; onChase: () => void; onReceive: () => void; onUndoChase: (at: string) => void; onUndoRequest: () => void; onConfig: (days: number | null, msg: string) => void; busy?: boolean }) {
   const now = Date.now(), info = chaseInfo({ chaseDays, chaseLog }, since, now), [days, setDays] = useState(String(chaseDays ?? "")), [msg, setMsg] = useState(chaseMsg), [open, setOpen] = useState(false);
   const save = () => { const d = days === "" ? null : Number(days); if (d !== chaseDays || msg !== chaseMsg) onConfig(d, msg); };
   const sorted = [...chaseLog].sort(), fmt = (x: string) => new Date(x).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -45,7 +49,7 @@ export function ChasePanel({ chaseDays, chaseMsg, chaseLog, since, onRequest, on
         <button type="button" onClick={() => setOpen((o) => !o)} className="text-[0.68rem] text-muted-foreground hover:text-foreground">{open ? "Fechar" : "Configurar"}</button></div>
       {info.requested ? <>
         <p className="mt-1.5 text-sm"><b>Aguardando</b> · solicitado {agoLabel(info.requestedAt!, now)}{info.count ? <> · cobrado <b>{info.count}×</b> (última {agoLabel(info.last!, now)})</> : " · ainda não cobrado"}{info.enabled && <span className="text-xs text-muted-foreground"> · cobrar de novo a cada {chaseDays} dia{chaseDays === 1 ? "" : "s"}</span>}</p>
-        <ul className="mt-1 space-y-0.5 text-[0.68rem] text-muted-foreground">{sorted.map((x, i) => <li key={x}>{i === 0 ? "Solicitado" : `Cobrança ${i}`} · {fmt(x)}</li>)}</ul>
+        <ul className="mt-1 space-y-0.5 text-[0.68rem] text-muted-foreground">{sorted.map((x, i) => <li key={x} className="flex items-center gap-1.5">{i === 0 ? "Solicitado" : `Cobrança ${i}`} · {fmt(x)}<button type="button" disabled={busy} onClick={() => { if (i === 0) { if (window.confirm("Desfazer a solicitação? O passo volta para “A fazer” e o histórico de cobranças é apagado.")) onUndoRequest(); } else onUndoChase(x); }} aria-label={i === 0 ? "Desfazer solicitação" : `Desfazer cobrança ${i}`} title={i === 0 ? "Desfazer solicitação" : "Desfazer esta cobrança"} data-testid={i === 0 ? "desfazer-solicitacao" : "desfazer-cobranca"} className="grid h-4 w-4 place-items-center rounded text-muted-foreground transition hover:text-destructive"><X size={10} /></button></li>)}</ul>
         <div className="mt-2.5 flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={onChase} data-testid="cobrei" className={`${btn} bg-amber/90 text-background hover:brightness-110`}>{busy ? <Loader2 size={12} className="animate-spin" /> : <BellRing size={12} />}Cobrei agora</button>
           <button type="button" disabled={busy} onClick={onReceive} data-testid="recebi" className={`${btn} border border-emerald/50 text-emerald hover:bg-emerald/10`}><Check size={12} />Recebi, concluir</button>

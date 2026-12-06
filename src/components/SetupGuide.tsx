@@ -21,7 +21,7 @@ const err = (e: unknown) => toast.error(`Não consegui salvar: ${(e as Error).me
 /** Detalhe de um passo, aberto ali mesmo na lista. */
 function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; acts: Acts }) {
   const [title, setTitle] = useState(s.title), [hint, setHint] = useState(s.hint), [note, setNote] = useState(s.note), [editHint, setEditHint] = useState(false);
-  const busy = acts.chase.isPending || acts.request.isPending || acts.receive.isPending;
+  const busy = acts.chase.isPending || acts.request.isPending || acts.receive.isPending || acts.unchase.isPending || acts.unrequest.isPending;
   const saveTitle = () => { if (title.trim() && title.trim() !== s.title) acts.rename.mutate({ id: s.id, title }, { onError: err }); else setTitle(s.title); };
   const saveHint = () => { if (hint !== s.hint) acts.setHint.mutate({ id: s.id, hint }, { onError: err }); setEditHint(false); };
   const saveNote = () => { if (note !== s.note) acts.setNote.mutate({ id: s.id, note }, { onError: err }); };
@@ -42,6 +42,7 @@ function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; 
           onRequest={() => acts.request.mutate(s.id, { onSuccess: () => toast.success("Solicitação registrada: aguardando"), onError: err })}
           onReceive={() => acts.receive.mutate(s.id, { onSuccess: () => toast.success("Recebido: passo concluído"), onError: err })}
           onChase={() => acts.chase.mutate(s.id, { onSuccess: () => toast.success("Cobrança registrada"), onError: err })}
+          onUndoChase={(at) => acts.unchase.mutate({ id: s.id, at }, { onSuccess: () => toast.success("Cobrança desfeita"), onError: err })} onUndoRequest={() => acts.unrequest.mutate(s.id, { onSuccess: () => toast.success("Solicitação desfeita"), onError: err })}
           onConfig={(days, msg) => acts.setChase.mutate({ id: s.id, days, msg }, { onError: err })} />
         : <button type="button" onClick={() => acts.setChase.mutate({ id: s.id, days: 1, msg: "" }, { onError: err })} data-testid="cobranca-ativar" className="inline-flex items-center gap-1.5 text-[0.7rem] text-muted-foreground transition hover:text-amber"><Bell size={11} /> Ativar solicitação e cobrança neste passo</button>}
       <div role="radiogroup" aria-label="Situação do passo" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">{(["todo", "doing", "blocked", "na"] as SetupStatus[]).map((st) => <button key={st} type="button" role="radio" aria-checked={s.status === st} onClick={() => acts.setStatus.mutate({ id: s.id, status: st }, { onError: err })} className={`rounded-lg border px-2 py-1.5 text-[0.7rem] transition ${s.status === st ? "border-[var(--glow)] bg-[color-mix(in_oklab,var(--glow)_16%,transparent)] font-semibold" : "border-white/10 text-muted-foreground hover:text-foreground"}`} style={tint(TONE_OF[st])}>{s.chaseDays && st === "doing" ? "Aguardando" : STATUS_LABEL[st]}</button>)}</div>

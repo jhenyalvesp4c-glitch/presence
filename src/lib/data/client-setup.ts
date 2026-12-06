@@ -40,6 +40,18 @@ export async function requestStep(stepId: string): Promise<void> {
 export async function receiveStep(stepId: string): Promise<void> {
   must(await supabase.from("client_setup").update({ status: "done", done_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
 }
+/** Desfaz um clique errado: tira uma cobrança do histórico (a data indicada, ou a última). */
+export async function removeChase(stepId: string, iso?: string): Promise<void> {
+  const r = (must(await supabase.from("client_setup").select("chase_log").eq("id", stepId).limit(1)) as { chase_log: unknown }[])[0];
+  const log = (Array.isArray(r?.chase_log) ? (r!.chase_log as unknown[]).filter((x): x is string => typeof x === "string") : []).sort();
+  if (log.length < 2) return; // a 1ª data é o "solicitei": para desfazer use undoRequest
+  const at = iso && log.indexOf(iso) > 0 ? log.indexOf(iso) : log.length - 1;
+  must(await supabase.from("client_setup").update({ chase_log: log.filter((_, i) => i !== at), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
+/** Desfaz o "Solicitei": volta o passo para A fazer e apaga o histórico de solicitação e cobranças. */
+export async function undoRequest(stepId: string): Promise<void> {
+  must(await supabase.from("client_setup").update({ status: "todo", done_at: null, chase_log: [], updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
 /** Registra uma cobrança ("cobrei agora") no passo. */
 export async function addChase(stepId: string): Promise<void> {
   const r = (must(await supabase.from("client_setup").select("chase_log").eq("id", stepId).limit(1)) as { chase_log: unknown }[])[0];
@@ -87,6 +99,8 @@ export function useSetupActions(clientId: string, projectId: string) {
     seed: useMutation({ mutationFn: () => seedSetup(clientId, projectId), onSuccess: refresh }),
     setStatus: useMutation({ mutationFn: async (v: { id: string; status: SetupStatus }) => { must(await supabase.from("client_setup").update({ status: v.status, done_at: v.status === "done" ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     chase: useMutation({ mutationFn: (id: string) => addChase(id), onSuccess: refresh }),
+    unchase: useMutation({ mutationFn: (v: { id: string; at?: string }) => removeChase(v.id, v.at), onSuccess: refresh }),
+    unrequest: useMutation({ mutationFn: (id: string) => undoRequest(id), onSuccess: refresh }),
     request: useMutation({ mutationFn: (id: string) => requestStep(id), onSuccess: refresh }),
     receive: useMutation({ mutationFn: (id: string) => receiveStep(id), onSuccess: refresh }),
     setChase: useMutation({ mutationFn: async (v: { id: string; days: number | null; msg: string }) => { must(await supabase.from("client_setup").update({ chase_days: v.days, chase_msg: v.msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
