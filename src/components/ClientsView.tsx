@@ -382,7 +382,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                               {(() => {
                                 const fe = compCat ? allTasks.filter((x) => x.client_id === c.id && x.category_id === compCat && x.done) : [], isTr = (x: Task) => turmaIds.has(x.id) || /treinamento/i.test(x.title);
                                 const last = (l: Task[]) => [...l].sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? ""))[0];
-                                return ([["Treinamento concluído", last(fe.filter(isTr))], ["Reunião concluída", last(fe.filter((x) => !isTr(x)))]] as const).flatMap(([label, t]) => t ? [<p key={label} className="flex items-center gap-1.5 text-[0.7rem] font-medium text-emerald" data-testid="cliente-reuniao-concluida"><span className="grid h-4 w-4 place-items-center rounded-full bg-emerald/90 text-background"><Check size={10} strokeWidth={3} /></span>{label}{t.due_date && <span className="font-normal text-muted-foreground">· {dateBR(t.due_date)}</span>}</p>] : []);
+                                return ([["Treinamento concluído", last(fe.filter(isTr))], ["Reunião concluída", last(fe.filter((x) => !isTr(x)))]] as const).flatMap(([label, t]) => t ? [<p key={label} className="flex items-center gap-1.5 text-[0.7rem] font-medium text-emerald" data-testid="cliente-reuniao-concluida"><span className="grid h-4 w-4 place-items-center rounded-full bg-emerald/90 text-background"><Check size={10} strokeWidth={3} /></span>{label}{t.done_by && <span className="font-normal text-foreground/80">· por {t.done_by}</span>}{t.due_date && <span className="font-normal text-muted-foreground">· {dateBR(t.due_date)}</span>}</p>] : []);
                               })()}
                               {st.total > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
                                 {st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 text-rose-300">{st.overdue} atrasada{st.overdue === 1 ? "" : "s"}</span>}
@@ -609,6 +609,12 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
   const quick = useQuickRecording(), [escolhendo, setEscolhendo] = useState(false), gravandoAqui = quick.active && quick.meta?.clientId === client.id;
   const [tipo, setTipo] = useState<"reuniao" | "treinamento">("reuniao"), [agendando, setAgendando] = useState(false), [titulo, setTitulo] = useState(""), [data, setData] = useState(todayBR()), [hora, setHora] = useState(""), [local, setLocal] = useState(""), [notas, setNotas] = useState(""), [editId, setEditId] = useState<string | null>(null), [lembrar, setLembrar] = useState<number[]>([]), [busy, setBusy] = useState(false), delTask = useDeleteTask();
   const agendadas = tasks.filter((t) => !!compId && t.category_id === compId && !t.done).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""));
+  // quem realizou: "Jheny" por padrão (lembra o último nome usado); pode escrever outra pessoa
+  const KEY_QUEM = "orion.quemRealiza";
+  const lastWho = () => { try { return localStorage.getItem(KEY_QUEM) || "Jheny"; } catch { return "Jheny"; } };
+  const [concluindo, setConcluindo] = useState<string | null>(null), [quem, setQuem] = useState("");
+  const nomes = [...new Set(["Jheny", lastWho(), ...tasks.map((t) => t.done_by ?? "")].map((x) => x.trim()).filter(Boolean))].slice(0, 5);
+  const concluir = (id: string) => { const by = quem.trim() || lastWho(); try { localStorage.setItem(KEY_QUEM, by); } catch { /* sem armazenamento */ } toggle.mutate({ id, done: true, by }, { onSuccess: () => setConcluindo(null), onError: (e) => toast.error(e.message) }); };
   const concluidas = tasks.filter((t) => !!compId && t.category_id === compId && t.done).sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? "") || (b.due_time ?? "").localeCompare(a.due_time ?? ""));
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-base outline-none focus:border-cyan/60 [color-scheme:dark] md:text-sm";
   const gravar = (kind: MeetingKind, agendada?: string) => { setEscolhendo(false); void quick.start({ tipo: kind, clientId: client.id, clientName: client.name, agendada: agendada ?? null }); };
@@ -654,13 +660,20 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
         <div className="space-y-1.5" data-testid="reunioes-agendadas">
           <p className="mono-caps">Agendadas</p>
           {agendadas.map((t) => (
-            <div key={t.id} className="ex-card ex-glass flex items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--cyan)" } as CSSProperties}>
-              <button type="button" onClick={() => toggle.mutate({ id: t.id, done: true }, { onError: (e) => toast.error(e.message) })} aria-label={`Concluir ${t.title}`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/30 transition hover:border-cyan active:scale-90" />
+            <div key={t.id} className="ex-card ex-glass flex flex-wrap items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--cyan)" } as CSSProperties}>
+              <button type="button" onClick={() => { setQuem(lastWho()); setConcluindo(concluindo === t.id ? null : t.id); }} aria-label={`Concluir ${t.title}`} aria-expanded={concluindo === t.id} data-testid="reuniao-concluir" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition active:scale-90 ${concluindo === t.id ? "border-cyan bg-cyan/20" : "border-white/30 hover:border-cyan"}`} />
               <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug">{t.title}{turmaIds.has(t.id) && <span className="ml-2 rounded-full bg-amber/15 px-2 py-0.5 align-middle text-[0.56rem] font-semibold uppercase tracking-wider text-amber" data-testid="agendada-turma">Turma</span>}</p><p className="text-[0.7rem] text-muted-foreground">{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}</p>
                 {t.place && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground" data-testid="reuniao-local-texto"><Linkified text={t.place} /></p>}
                 {t.description && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[0.7rem] text-muted-foreground/90"><Linkified text={t.description} /></p>}</div>
               <button type="button" onClick={() => editar(t)} aria-label={`Editar ${t.title}`} data-testid="reuniao-agendada-editar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Pencil size={14} /></button>
 <button type="button" onClick={() => gravar(turmaIds.has(t.id) ? "treinamento" : "reuniao", t.id)} disabled={quick.active} aria-label={`Gravar: ${t.title}`} data-testid="reuniao-agendada-iniciar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15 disabled:opacity-40"><Mic size={15} /></button>
+              {concluindo === t.id && (
+                <div className="basis-full space-y-2 border-t border-white/10 pt-2.5" data-testid="reuniao-quem" style={{ animation: "fin-rise .25s both" }}>
+                  <p className="text-[0.7rem] text-muted-foreground">Quem realizou?</p>
+                  <div className="flex flex-wrap gap-1.5">{nomes.map((n) => <button key={n} type="button" onClick={() => setQuem(n)} aria-pressed={quem.trim() === n} className={`rounded-full border px-2.5 py-0.5 text-xs transition ${quem.trim() === n ? "border-cyan/60 bg-cyan/10 text-cyan" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{n}</button>)}</div>
+                  <div className="flex gap-2"><input value={quem} onChange={(e) => setQuem(e.target.value.slice(0, 80))} placeholder="Ou escreva o nome de quem fez" aria-label="Quem realizou" data-testid="reuniao-quem-nome" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); concluir(t.id); } }} className={`${field} w-full`} />
+                    <button type="button" onClick={() => concluir(t.id)} data-testid="reuniao-concluir-ok" className="shrink-0 rounded-full border border-emerald/60 px-4 text-xs text-emerald transition hover:bg-emerald/10">Concluir</button></div>
+                </div>)}
             </div>))}
         </div>)}
       {concluidas.length > 0 && (
@@ -669,7 +682,7 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
           {concluidas.map((t) => { const turma = turmaIds.has(t.id) || /treinamento/i.test(t.title); return (
             <div key={t.id} className="ex-card ex-glass flex items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--emerald)" } as CSSProperties}>
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald/90 text-background shadow-[0_0_14px_-2px_var(--emerald)]" aria-hidden><Check size={13} strokeWidth={3} /></span>
-              <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug text-foreground/90">{t.title}</p><p className="text-[0.7rem] text-muted-foreground"><span className="font-semibold text-emerald" data-testid="reuniao-concluida-rotulo">{turma ? "Treinamento concluído" : "Reunião concluída"}</span>{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).length > 0 && ` · ${[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}`}</p></div>
+              <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug text-foreground/90">{t.title}</p><p className="text-[0.7rem] text-muted-foreground"><span className="font-semibold text-emerald" data-testid="reuniao-concluida-rotulo">{turma ? "Treinamento concluído" : "Reunião concluída"}</span>{t.done_by && <span className="text-foreground/90" data-testid="reuniao-realizada-por"> · por {t.done_by}</span>}{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).length > 0 && ` · ${[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}`}</p></div>
               <button type="button" onClick={() => toggle.mutate({ id: t.id, done: false }, { onError: (e) => toast.error(e.message) })} aria-label={`Reabrir ${t.title}`} title="Reabrir (voltar para agendadas)" data-testid="reuniao-reabrir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Undo2 size={14} /></button>
             </div>); })}
         </div>)}

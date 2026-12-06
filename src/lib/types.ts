@@ -16,6 +16,8 @@ export type Task = {
   due_time: string | null; // HH:mm:ss
   done: boolean;
   done_at: string | null;
+  /** Quem realizou (reunião/treinamento concluído). */
+  done_by?: string | null;
   position: number;
   created_at: string;
   // Campos usados pelos compromissos do calendário (tarefas da categoria "Compromissos").

@@ -4,7 +4,7 @@ import { deadlineIso, type Demand } from "../demands";
 import type { Category, Color, Priority, Task } from "../types";
 import { must, supabase } from "./db";
 
-const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks";
+const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks, done_by";
 
 export function useCategories() {
   return useQuery({
@@ -94,8 +94,8 @@ export function useSetSubMode() {
 export function useToggleTask() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      must(await supabase.from("tasks").update({ done, done_at: done ? new Date().toISOString() : null }).eq("id", id).select("id"));
+    mutationFn: async ({ id, done, by }: { id: string; done: boolean; by?: string | null }) => {
+      must(await supabase.from("tasks").update({ done, done_at: done ? new Date().toISOString() : null, done_by: done ? (by?.trim().slice(0, 80) || null) : null }).eq("id", id).select("id"));
       // Mantém a agenda do dia em sincronia com a tarefa.
       must(await supabase.from("schedule_items").update({ done }).eq("task_id", id).select("id"));
     },
