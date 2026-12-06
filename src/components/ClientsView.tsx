@@ -356,7 +356,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
                             </div>}
                             {!(sp.total === 0 && (frentes.length > 0 || (su && su.total > 0))) && <div className={`mt-3 rounded-xl border px-3 py-2 ${tone2}`} data-testid="cliente-etapa">
                               {sp.total === 0 ? <><p className="text-[0.72rem] text-muted-foreground">Nenhuma etapa criada ainda.</p><CreateDefaultButton clientId={c.id} /></> : sp.current === 0 ? (
-                                <p className="text-[0.78rem] font-semibold text-emerald">✓ Todas as {sp.total} etapas feitas</p>
+                                <div className="flex items-center gap-3" data-testid="tarefas-concluidas">
+                                  <span className="flex shrink-0 items-center gap-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-emerald"><ListChecks size={11} />Tarefas</span>
+                                  <i className="block h-1.5 flex-1 rounded-full bg-gradient-to-r from-emerald to-cyan shadow-[0_0_10px_-2px_var(--emerald)]" aria-hidden />
+                                  <span className="shrink-0 font-display text-xs font-semibold tabular-nums text-emerald">100%</span>
+                                </div>
                               ) : (
                                 <>
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>{su && su.total > 0 ? "Tarefa atual" : "Etapa atual"} · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
