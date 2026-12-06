@@ -127,7 +127,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
-  const [treino, setTreino] = useState<TrainingF>("todos"), [periodo, setPeriodo] = useState<PeriodF>("tudo");
+  const [treinoOpen, setTreinoOpen] = useState(false), [treino, setTreino] = useState<TrainingF>("todos"), [periodo, setPeriodo] = useState<PeriodF>("tudo");
   const trainFor = useMemo(() => new Map(clients.map((c) => [c.id, trainingInfo(c.id, allTasks, turmaIds, compCat, waits.has(c.id))] as const)), [clients, allTasks, turmaIds, compCat, waits]);
   const treinoCount = (f: TrainingF) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, f, periodo, hoje)).length;
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
@@ -282,26 +282,35 @@ export function ClientsView({ projectId }: { projectId: string }) {
               <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
                 className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
           </div>
-          <div className="flex min-w-0 basis-full items-center gap-1.5 max-md:order-4 max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] md:order-3 md:flex-wrap" role="group" aria-label="Filtrar pelo treinamento" data-testid="clientes-treinamento">
-            <span className="mono-caps mr-1 !text-[0.58rem]"><GraduationCap size={11} className="mr-1 inline" />Treinamento</span>
-            {([["falta", "Falta agendar", "text-amber border-amber/50"], ["aguardando", "Aguardando confirmação", "text-amber border-amber/50"], ["agendado", "Agendados", "text-cyan border-cyan/50"], ["eu", "Feitos por mim", "text-emerald border-emerald/50"], ["outros", "Feitos por outros", "text-violet border-violet/50"], ["semnome", "Feitos sem nome", "text-muted-foreground border-white/25"]] as const).filter(([k]) => k !== "semnome" || treinoCount("semnome") > 0 || treino === "semnome").map(([k, l, cls]) => (
-              <button key={k} onClick={() => { const on = treino === k, next: TrainingF = on ? "todos" : k; setTreino(next); if (!on) setAtencao("todos"); if (next !== "eu" && next !== "outros" && next !== "semnome") setPeriodo("tudo"); }} aria-pressed={treino === k} data-testid={`treino-${k}`}
-                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${treino === k ? `bg-white/10 ${cls}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{treinoCount(k)}</b></button>))}
-            {(treino === "eu" || treino === "outros" || treino === "semnome") && (
-              <span className="ml-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 p-0.5" data-testid="treino-periodo">
-                {([["tudo", "Tudo"], ["semana", "Esta semana"], ["mes", "Este mês"], ["30d", "30 dias"]] as const).map(([k, l]) => <button key={k} onClick={() => setPeriodo(k)} aria-pressed={periodo === k} className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.68rem] transition ${periodo === k ? "bg-emerald/20 text-emerald" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
-              </span>)}
-          </div>
         </div>
 
         {idsFilter && (
           <div className="flex flex-wrap items-center gap-2" data-testid="filtro-ativo">
             <span className="flex items-center gap-2 rounded-full border border-cyan/50 bg-cyan/10 py-1 pl-3.5 pr-1.5 text-xs text-cyan shadow-[0_0_22px_-10px_var(--cyan)]"><Sparkles size={12} /> Mostrando: <b className="font-medium">{idsFilter.label}</b> · {shown.length}<button onClick={() => setIdsFilter(null)} aria-label="Tirar o filtro" data-testid="tirar-filtro" className="grid h-6 w-6 place-items-center rounded-full transition hover:bg-cyan/20"><X size={12} /></button></span>
           </div>)}
-        <div className="-mt-2">
+        <div className="-mt-2 flex flex-wrap items-start gap-2">
           <button onClick={() => setEtapaOpen((v) => !v)} aria-expanded={etapaOpen} data-testid="filtro-etapa" className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs transition ${etapaOpen ? "border-violet/60 bg-violet/10 text-violet" : "border-white/10 text-muted-foreground hover:text-foreground"}`}><Rows3 size={13} /> Filtrar por etapa <ChevronDown size={12} className={`transition ${etapaOpen ? "rotate-180" : ""}`} /></button>
+          <div className="relative" data-testid="clientes-treinamento">
+            {(() => { const lbl = { falta: "Falta agendar", aguardando: "Aguardando confirmação", agendado: "Agendados", eu: "Feitos por mim", outros: "Feitos por outros", semnome: "Feitos sem nome", todos: "" }[treino], per = { tudo: "", semana: " · esta semana", mes: " · este mês", "30d": " · 30 dias" }[periodo];
+              return (<button onClick={() => setTreinoOpen((v) => !v)} aria-expanded={treinoOpen} data-testid="filtro-treinamento" className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs transition ${treino !== "todos" ? "border-emerald/60 bg-emerald/10 text-emerald" : treinoOpen ? "border-cyan/60 bg-cyan/10 text-cyan" : "border-white/10 text-muted-foreground hover:text-foreground"}`}><GraduationCap size={13} /> {treino === "todos" ? "Treinamento" : `${lbl}${per} · ${treinoCount(treino)}`} <ChevronDown size={12} className={`transition ${treinoOpen ? "rotate-180" : ""}`} /></button>); })()}
+            {treino !== "todos" && <button onClick={() => { setTreino("todos"); setPeriodo("tudo"); }} aria-label="Tirar o filtro de treinamento" data-testid="treino-limpar" className="ml-1 inline-grid h-6 w-6 place-items-center rounded-full border border-white/10 align-middle text-muted-foreground transition hover:text-foreground"><X size={11} /></button>}
+            {treinoOpen && (
+              <div className="ex-card ex-glass absolute left-0 top-full z-30 mt-2 w-72 space-y-2 p-2.5" style={{ "--rail": "var(--emerald)" } as CSSProperties} data-testid="treinamento-opcoes">
+                <div className="space-y-0.5">
+                  {([["falta", "Falta agendar", "text-amber"], ["aguardando", "Aguardando confirmação", "text-amber"], ["agendado", "Agendados", "text-cyan"], ["eu", "Feitos por mim", "text-emerald"], ["outros", "Feitos por outros", "text-violet"], ["semnome", "Feitos sem nome", "text-muted-foreground"]] as const).filter(([k]) => k !== "semnome" || treinoCount("semnome") > 0 || treino === "semnome").map(([k, l, cls]) => (
+                    <button key={k} onClick={() => { const on = treino === k; setTreino(on ? "todos" : k); if (!on) setAtencao("todos"); if (k !== "eu" && k !== "outros" && k !== "semnome") { setPeriodo("tudo"); setTreinoOpen(false); } }} aria-pressed={treino === k} data-testid={`treino-${k}`}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-white/[0.06] ${treino === k ? `bg-white/10 ${cls}` : "text-muted-foreground hover:text-foreground"}`}><span>{l}</span><b className="tabular-nums">{treinoCount(k)}</b></button>))}
+                </div>
+                {(treino === "eu" || treino === "outros" || treino === "semnome") && (
+                  <div className="border-t border-white/10 pt-2" data-testid="treino-periodo">
+                    <p className="mb-1 px-1 text-[0.62rem] uppercase tracking-wider text-muted-foreground">Quando foi feito</p>
+                    <div className="flex flex-wrap gap-1">{([["tudo", "Tudo"], ["semana", "Esta semana"], ["mes", "Este mês"], ["30d", "30 dias"]] as const).map(([k, l]) => <button key={k} onClick={() => { setPeriodo(k); setTreinoOpen(false); }} aria-pressed={periodo === k} className={`rounded-full border px-2.5 py-0.5 text-[0.68rem] transition ${periodo === k ? "border-emerald/60 bg-emerald/15 text-emerald" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>
+                  </div>)}
+              </div>)}
+          </div>
+
           {etapaOpen && (
-            <div className="ex-card ex-glass mt-2 space-y-1 p-2" style={{ "--rail": "var(--violet)" } as CSSProperties} data-testid="etapas-grupos">
+            <div className="ex-card ex-glass order-last mt-2 w-full space-y-1 p-2" style={{ "--rail": "var(--violet)" } as CSSProperties} data-testid="etapas-grupos">
               <div className="flex items-center gap-1 px-1 pt-1" role="tablist">
                 {([["atual", "Etapa atual"], ["todas", "Todas as pendentes (IA)"]] as const).map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={etapaTab === k} onClick={() => setEtapaTab(k)} data-testid={`etapa-tab-${k}`} className={`rounded-full px-3 py-1 text-[0.7rem] transition ${etapaTab === k ? "bg-violet/15 text-violet" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>))}
