@@ -61,6 +61,8 @@ import { useTrainings } from "@/lib/data/trainings";
 import { trainingTitle } from "@/lib/trainings";
 import { createNewUserTasks, createPerson, useAllPeople, usePeopleActions, type Person } from "@/lib/data/people";
 import { ChaseLine } from "@/components/ChasePanel";
+import { ClientTraining } from "@/components/ClientTraining";
+import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
@@ -118,6 +120,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  const waits = useTrainingWaits().data ?? new Map<string, string>();
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
   const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
@@ -384,6 +387,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                 const last = (l: Task[]) => [...l].sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? ""))[0];
                                 return ([["Treinamento concluído", last(fe.filter(isTr))], ["Reunião concluída", last(fe.filter((x) => !isTr(x)))]] as const).flatMap(([label, t]) => t ? [<p key={label} className="flex items-center gap-1.5 text-[0.7rem] font-medium text-emerald" data-testid="cliente-reuniao-concluida"><span className="grid h-4 w-4 place-items-center rounded-full bg-emerald/90 text-background"><Check size={10} strokeWidth={3} /></span>{label}{t.done_by && <span className="font-normal text-foreground/80">· por {t.done_by}</span>}{t.due_date && <span className="font-normal text-muted-foreground">· {dateBR(t.due_date)}</span>}</p>] : []);
                               })()}
+                              {!(compCat && allTasks.some((x) => x.client_id === c.id && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento/i.test(x.title)))) && <ClientTraining client={c} compId={compCat} waitingAt={waits.get(c.id) ?? null} />}
                               {st.total > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
                                 {st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 text-rose-300">{st.overdue} atrasada{st.overdue === 1 ? "" : "s"}</span>}
                                 {st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 text-amber">{st.today} hoje</span>}
