@@ -45,10 +45,13 @@ export function AllTasksView() {
   const nOver = rows.filter((r) => isOverdue(r, today)).length, nToday = rows.filter((r) => isToday(r, today)).length, nOpen = rows.filter((r) => !r.done).length;
   const pct = rows.length ? Math.round(((rows.length - nOpen) / rows.length) * 100) : 0;
   const projects = useMemo(() => {
+    // todos os projetos aparecem (mesmo sem tarefa pendente), menos os internos do sistema; os que têm tarefa entram de qualquer jeito
+    const internal = (id: string) => id === "p4c" || id.startsWith("p4c-") || id === "visual-test";
     const m = new Map<string, { id: string; name: string; color: string; n: number }>();
-    for (const r of rows) { if (r.done) continue; const x = m.get(r.projectId) ?? m.set(r.projectId, { id: r.projectId, name: r.project, color: r.projectColor, n: 0 }).get(r.projectId)!; x.n++; }
-    return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "pt-BR"));
-  }, [rows]);
+    for (const p of scopes.projects) if (!internal(p.id)) m.set(p.id, { id: p.id, name: p.name, color: p.color, n: 0 });
+    for (const r of rows) { const x = m.get(r.projectId) ?? m.set(r.projectId, { id: r.projectId, name: r.project, color: r.projectColor, n: 0 }).get(r.projectId)!; if (!r.done) x.n++; }
+    return [...m.values()].sort((a, b) => Number(b.n > 0) - Number(a.n > 0) || b.n - a.n || a.name.localeCompare(b.name, "pt-BR"));
+  }, [rows, scopes.projects]);
   const clientOpts = useMemo(() => { const m = new Map<string, string>(); for (const r of rows) if (r.clientId && (!f.project || r.projectId === f.project)) m.set(r.clientId, r.client); return [...m].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")); }, [rows, f.project]);
   const editing = (tasksQ.data ?? []).find((t) => t.id === editId);
   const dirty = f.project || f.client || f.prio || f.cat || f.q || f.status !== "pend";
@@ -67,7 +70,7 @@ export function AllTasksView() {
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div>
             <p className="mono-caps">Todas as tarefas</p>
-            <p className="mt-1 flex items-baseline gap-3"><b className="text-gradient font-display text-6xl font-extrabold leading-none tabular-nums" data-testid="todas-pendentes">{nOpen}</b><span className="text-sm text-muted-foreground">pendentes em {projects.length} {projects.length === 1 ? "projeto" : "projetos"}</span></p>
+            <p className="mt-1 flex items-baseline gap-3"><b className="text-gradient font-display text-6xl font-extrabold leading-none tabular-nums" data-testid="todas-pendentes">{nOpen}</b><span className="text-sm text-muted-foreground">pendentes em {projects.filter((p) => p.n > 0).length} {projects.filter((p) => p.n > 0).length === 1 ? "projeto" : "projetos"}</span></p>
           </div>
           <div className="flex items-center gap-6">
             <button type="button" onClick={() => setF({ ...NO_FILTERS, status: "atras" })} className="text-left transition hover:opacity-80" aria-label="Ver atrasadas">
