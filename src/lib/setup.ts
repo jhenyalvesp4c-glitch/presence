@@ -1,8 +1,35 @@
 /** Roteiro de implantação: fases e passos para colocar o sistema do cliente no ar, do zero. Regras puras (sem rede). */
 export type SetupStatus = "todo" | "doing" | "done" | "blocked" | "na";
-export type SetupStepDef = { key: string; title: string; hint: string };
+/** `chaseDays`: depois de quantos dias cobrar o cliente de novo (só em passos de espera); `chaseMsg`: texto pronto da cobrança. */
+export type SetupStepDef = { key: string; title: string; hint: string; chaseDays?: number; chaseMsg?: string };
 export type SetupPhaseDef = { id: string; name: string; tone: "cyan" | "violet" | "emerald" | "amber" | "pink"; goal: string; steps: SetupStepDef[] };
-export type SetupStep = SetupStepDef & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null };
+export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg"> & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null; chaseDays: number | null; chaseMsg: string; chaseLog: string[]; createdAt: string };
+
+/** Cobranças de um passo: quantas, a última e se já é hora de cobrar de novo.
+ *  `since` = quando o passo virou o atual (criação do roteiro ou conclusão do passo anterior). */
+export function chaseInfo(s: { chaseDays: number | null; chaseLog: string[] }, since: string | null, now: number) {
+  const log = [...s.chaseLog].filter((x) => !Number.isNaN(Date.parse(x))).sort(), last = log.at(-1) ?? null;
+  const base = Math.max(last ? Date.parse(last) : 0, since ? Date.parse(since) || 0 : 0);
+  const dueAt = s.chaseDays && base ? base + s.chaseDays * 86_400_000 : null;
+  return { enabled: !!s.chaseDays, count: log.length, last, dueAt, due: dueAt !== null && now >= dueAt };
+}
+/** Há quanto tempo, em texto curto ("agora", "há 3 h", "há 1 dia"). */
+export function agoLabel(iso: string, now: number): string {
+  const m = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+  if (m < 2) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return `há ${d} dia${d === 1 ? "" : "s"}`;
+}
+/** Quando o passo virou o atual: o mais recente entre a criação do roteiro e a conclusão do passo anterior (na ordem). */
+export function stepSince(ordered: { id: string; doneAt: string | null; createdAt: string }[], id: string): string | null {
+  const i = ordered.findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const prev = i > 0 ? ordered[i - 1]!.doneAt : null;
+  return [ordered[i]!.createdAt, prev].filter(Boolean).sort().at(-1) ?? null;
+}
 
 const st = (key: string, title: string, hint: string): SetupStepDef => ({ key, title, hint });
 
@@ -75,8 +102,8 @@ export function progressOf(steps: SetupStep[]): SetupProgress {
 
 /** Linhas a inserir para o modelo (sem tocar no que já existe, que é identificado pela `key`). */
 export function missingRows(template: SetupPhaseDef[], existingKeys: Iterable<string>) {
-  const have = new Set(existingKeys), out: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string }[] = [];
-  template.forEach((ph, pi) => ph.steps.forEach((s, si) => { if (!have.has(s.key)) out.push({ key: s.key, phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint }); }));
+  const have = new Set(existingKeys), out: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
+  template.forEach((ph, pi) => ph.steps.forEach((s, si) => { if (!have.has(s.key)) out.push({ key: s.key, phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "" }); }));
   return out;
 }
 export const toneOfPhase = (name: string, index = 0): SetupPhaseDef["tone"] => SETUP_TEMPLATE.find((p) => p.name === name)?.tone ?? (["cyan", "violet", "emerald", "amber", "pink"] as const)[index % 5]!;
@@ -87,7 +114,7 @@ const rk = () => Math.random().toString(36).slice(2, 7);
 /** Valida um modelo salvo: cada fase precisa de nome e ao menos um passo com título; gera chaves únicas. `null` = inválido/vazio (usa o modelo de fábrica). */
 export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
   if (!Array.isArray(raw)) return null;
-  type P = { id?: unknown; name?: unknown; goal?: unknown; steps?: unknown }; type S = { key?: unknown; title?: unknown; hint?: unknown };
+  type P = { id?: unknown; name?: unknown; goal?: unknown; steps?: unknown }; type S = { key?: unknown; title?: unknown; hint?: unknown; chaseDays?: unknown; chaseMsg?: unknown };
   const out: SetupPhaseDef[] = [], keys = new Set<string>();
   for (const ph of (raw as P[]).slice(0, 30)) {
     if (!ph || typeof ph !== "object" || typeof ph.name !== "string" || !ph.name.trim() || !Array.isArray(ph.steps)) continue;
@@ -95,7 +122,8 @@ export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
     for (const st of (ph.steps as S[]).slice(0, 60)) {
       if (!st || typeof st !== "object" || typeof st.title !== "string" || !st.title.trim()) continue;
       let key = typeof st.key === "string" && st.key.trim() ? st.key.trim().slice(0, 60) : `t-${rk()}`; while (keys.has(key)) key = `t-${rk()}`;
-      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 1000) : "" });
+      const cd = typeof st.chaseDays === "number" && Number.isInteger(st.chaseDays) && st.chaseDays >= 1 && st.chaseDays <= 30 ? st.chaseDays : undefined;
+      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 1000) : "", ...(cd ? { chaseDays: cd } : {}), ...(cd && typeof st.chaseMsg === "string" && st.chaseMsg.trim() ? { chaseMsg: st.chaseMsg.trim().slice(0, 500) } : {}) });
     }
     if (steps.length) out.push({ id: typeof ph.id === "string" && ph.id ? ph.id : `p-${out.length}`, name: ph.name.trim().slice(0, 80), tone: TONES[out.length % TONES.length]!, goal: typeof ph.goal === "string" ? ph.goal.slice(0, 200) : "", steps });
   }
@@ -105,7 +133,7 @@ export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
 export function templateFromSteps(steps: SetupStep[]): SetupPhaseDef[] {
   const phases = new Map<string, SetupStep[]>(), order: string[] = [];
   for (const s of [...steps].sort((a, b) => a.phaseIndex - b.phaseIndex || a.position - b.position)) { if (!phases.has(s.phase)) { phases.set(s.phase, []); order.push(s.phase); } phases.get(s.phase)!.push(s); }
-  return order.map((name, i) => ({ id: `p-${i}`, name, tone: TONES[i % TONES.length]!, goal: goalOfPhase(name), steps: phases.get(name)!.map((s) => ({ key: s.key.startsWith("custom-") ? `t-${rk()}` : s.key, title: s.title, hint: s.hint })) }));
+  return order.map((name, i) => ({ id: `p-${i}`, name, tone: TONES[i % TONES.length]!, goal: goalOfPhase(name), steps: phases.get(name)!.map((s) => ({ key: s.key.startsWith("custom-") ? `t-${rk()}` : s.key, title: s.title, hint: s.hint, ...(s.chaseDays ? { chaseDays: s.chaseDays } : {}), ...(s.chaseDays && s.chaseMsg ? { chaseMsg: s.chaseMsg } : {}) })) }));
 }
 
 export type SetupExisting = { id: string; key: string; status: SetupStatus; note: string };
@@ -113,11 +141,11 @@ export type SetupExisting = { id: string; key: string; status: SetupStatus; note
  *  cria os novos e apaga só os antigos que ninguém mexeu (a fazer, sem anotação, não criados à mão). */
 export function planReplace(template: SetupPhaseDef[], existing: SetupExisting[]) {
   const byKey = new Map(existing.map((e) => [e.key, e])), keys = new Set<string>();
-  const update: { id: string; phase: string; phase_position: number; position: number; title: string; hint: string }[] = [];
-  const insert: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string }[] = [];
+  const update: { id: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
+  const insert: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
   template.forEach((ph, pi) => ph.steps.forEach((s, si) => {
     keys.add(s.key);
-    const row = { phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint }, e = byKey.get(s.key);
+    const row = { phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "" }, e = byKey.get(s.key);
     if (e) update.push({ id: e.id, ...row }); else insert.push({ key: s.key, ...row });
   }));
   const remove = existing.filter((e) => !keys.has(e.key) && e.status === "todo" && !e.note.trim() && !e.key.startsWith("custom-")).map((e) => e.id);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SETUP_TEMPLATE, missingRows, progressOf, type SetupStatus, type SetupStep } from "@/lib/setup";
 
-const mk = (over: Partial<SetupStep> & { key: string }): SetupStep => ({ id: over.key, title: over.key, hint: "", phase: "A", phaseIndex: 0, position: 0, status: "todo", note: "", doneAt: null, ...over });
+const mk = (over: Partial<SetupStep> & { key: string }): SetupStep => ({ id: over.key, title: over.key, hint: "", phase: "A", phaseIndex: 0, position: 0, status: "todo", note: "", doneAt: null, chaseDays: null, chaseMsg: "", chaseLog: [], createdAt: "2026-12-01T10:00:00Z", ...over });
 describe("implantação", () => {
   it("o modelo cobre kanban, fluxo, horário e assinatura, com chaves únicas", () => {
     const keys = SETUP_TEMPLATE.flatMap((p) => p.steps.map((s) => s.key));
@@ -47,5 +47,31 @@ describe("modelo padrão do projeto", () => {
     expect(t[0]!.steps[0]).toMatchObject({ title: "A", hint: "dica" });
     expect(t[0]!.steps[0]!.key).toMatch(/^t-/);
     expect(t[1]!.steps[0]!.key).toBe("c1");
+  });
+});
+
+describe("cobranças da implantação", () => {
+  const day = 86_400_000, t0 = Date.parse("2026-12-05T10:00:00Z");
+  it("conta cobranças e avisa quando passa o prazo", async () => {
+    const { chaseInfo } = await import("@/lib/setup");
+    const base = { chaseDays: 1, chaseLog: [] as string[] };
+    expect(chaseInfo(base, "2026-12-05T10:00:00Z", t0 + day / 2)).toMatchObject({ count: 0, due: false });
+    expect(chaseInfo(base, "2026-12-05T10:00:00Z", t0 + day + 1)).toMatchObject({ count: 0, due: true });
+    const c = chaseInfo({ chaseDays: 1, chaseLog: ["2026-12-06T09:00:00Z", "2026-12-05T12:00:00Z"] }, "2026-12-05T10:00:00Z", Date.parse("2026-12-06T12:00:00Z"));
+    expect(c).toMatchObject({ count: 2, last: "2026-12-06T09:00:00Z", due: false });
+    expect(chaseInfo({ chaseDays: null, chaseLog: [] }, "2026-12-01T00:00:00Z", t0)).toMatchObject({ enabled: false, due: false });
+  });
+  it("o relógio começa quando o passo anterior termina", async () => {
+    const { stepSince } = await import("@/lib/setup");
+    const ord = [{ id: "a", doneAt: "2026-12-03T10:00:00Z", createdAt: "2026-12-01T00:00:00Z" }, { id: "b", doneAt: null, createdAt: "2026-12-01T00:00:00Z" }];
+    expect(stepSince(ord, "b")).toBe("2026-12-03T10:00:00Z");
+    expect(stepSince(ord, "a")).toBe("2026-12-01T00:00:00Z");
+  });
+  it("o modelo guarda prazo e mensagem de cobrança", async () => {
+    const { sanitizeTemplate } = await import("@/lib/setup");
+    const t = sanitizeTemplate([{ name: "F", steps: [{ title: "Pedir", chaseDays: 2, chaseMsg: "  Oi!  " }, { title: "Outro", chaseDays: 99, chaseMsg: "x" }] }])!;
+    expect(t[0]!.steps[0]).toMatchObject({ chaseDays: 2, chaseMsg: "Oi!" });
+    expect(t[0]!.steps[1]!.chaseDays).toBeUndefined();
+    expect(t[0]!.steps[1]!.chaseMsg).toBeUndefined();
   });
 });
