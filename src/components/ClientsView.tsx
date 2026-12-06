@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { motion } from "motion/react";
@@ -604,6 +604,7 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
   const quick = useQuickRecording(), [escolhendo, setEscolhendo] = useState(false), gravandoAqui = quick.active && quick.meta?.clientId === client.id;
   const [tipo, setTipo] = useState<"reuniao" | "treinamento">("reuniao"), [agendando, setAgendando] = useState(false), [titulo, setTitulo] = useState(""), [data, setData] = useState(todayBR()), [hora, setHora] = useState(""), [local, setLocal] = useState(""), [notas, setNotas] = useState(""), [editId, setEditId] = useState<string | null>(null), [lembrar, setLembrar] = useState<number[]>([]), [busy, setBusy] = useState(false), delTask = useDeleteTask();
   const agendadas = tasks.filter((t) => !!compId && t.category_id === compId && !t.done).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""));
+  const concluidas = tasks.filter((t) => !!compId && t.category_id === compId && t.done).sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? "") || (b.due_time ?? "").localeCompare(a.due_time ?? ""));
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-base outline-none focus:border-cyan/60 [color-scheme:dark] md:text-sm";
   const gravar = (kind: MeetingKind, agendada?: string) => { setEscolhendo(false); void quick.start({ tipo: kind, clientId: client.id, clientName: client.name, agendada: agendada ?? null }); };
   const limpar = () => { setTipo("reuniao"); setTitulo(""); setHora(""); setLocal(""); setNotas(""); setLembrar([]); setEditId(null); setData(todayBR()); setAgendando(false); };
@@ -657,7 +658,17 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
 <button type="button" onClick={() => gravar(turmaIds.has(t.id) ? "treinamento" : "reuniao", t.id)} disabled={quick.active} aria-label={`Gravar: ${t.title}`} data-testid="reuniao-agendada-iniciar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15 disabled:opacity-40"><Mic size={15} /></button>
             </div>))}
         </div>)}
-      {meets.length === 0 && agendadas.length === 0 && <p className="py-2 text-center text-sm text-muted-foreground">Nenhuma reunião ainda.</p>}
+      {concluidas.length > 0 && (
+        <div className="space-y-1.5" data-testid="reunioes-concluidas">
+          <p className="mono-caps">Concluídas</p>
+          {concluidas.map((t) => { const turma = turmaIds.has(t.id); return (
+            <div key={t.id} className="ex-card ex-glass flex items-center gap-3 px-3.5 py-2.5" style={{ "--rail": "var(--emerald)" } as CSSProperties}>
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald/90 text-background shadow-[0_0_14px_-2px_var(--emerald)]" aria-hidden><Check size={13} strokeWidth={3} /></span>
+              <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium leading-snug text-foreground/90">{t.title}</p><p className="text-[0.7rem] text-muted-foreground"><span className="font-semibold text-emerald" data-testid="reuniao-concluida-rotulo">{turma ? "Treinamento concluído" : "Reunião concluída"}</span>{[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).length > 0 && ` · ${[t.due_date && dateBR(t.due_date), t.due_time?.slice(0, 5)].filter(Boolean).join(" · ")}`}</p></div>
+              <button type="button" onClick={() => toggle.mutate({ id: t.id, done: false }, { onError: (e) => toast.error(e.message) })} aria-label={`Reabrir ${t.title}`} title="Reabrir (voltar para agendadas)" data-testid="reuniao-reabrir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-white/10 hover:text-foreground"><Undo2 size={14} /></button>
+            </div>); })}
+        </div>)}
+      {meets.length === 0 && agendadas.length === 0 && concluidas.length === 0 && <p className="py-2 text-center text-sm text-muted-foreground">Nenhuma reunião ainda.</p>}
       {meets.length > 0 && <p className="mono-caps">Gravadas</p>}
       {meets.map((m) => <div key={m.id} className="ex-card flex items-center gap-3 p-3" style={{ "--rail": "var(--violet)" } as CSSProperties}><span className="icon-tile h-9 w-9 shrink-0 !rounded-lg font-mono text-[0.6rem]" style={tint("violet")}>ATA</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{m.title}</p><p className="truncate text-xs text-muted-foreground">{dateBR(m.happenedOn)}{m.summary && ` · ${m.summary}`}</p></div><button onClick={() => setView(m.id)} data-testid={`reuniao-abrir-${m.id}`} className="shrink-0 text-[0.7rem] text-violet hover:underline">Abrir</button><button onClick={() => acts.linkMeeting.mutate({ meetingId: m.id, clientId: null }, { onError: err })} aria-label="Desvincular reunião" className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-muted-foreground hover:text-foreground"><X size={13} /></button></div>)}
       {free.length > 0 && <div className="flex gap-2"><select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Reunião para vincular" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs"><option value="">Vincular uma reunião…</option>{free.map((m) => <option key={m.id} value={m.id}>{dateBR(m.happened_on)} · {m.title}</option>)}</select><button disabled={!pick} onClick={() => { acts.linkMeeting.mutate({ meetingId: pick, clientId: client.id }, { onSuccess: () => setPick(""), onError: err }); }} className="rounded-full border border-cyan/60 px-4 text-xs text-cyan disabled:opacity-40">Vincular</button></div>}
