@@ -27,20 +27,14 @@ let data = [{ id: "a", text: "Mandar o horário", done: false }, { id: "b", text
 vi.mock("@/lib/data/sticky", () => ({ useSticky: () => ({ data, isPending: false, isSuccess: true }), useSaveSticky: () => ({ mutate: save }) }));
 import { PostIt } from "@/components/PostIt";
 
-describe("post-it flutuante", () => {
-  it("abre pelo selo com a contagem de pendentes e adiciona um lembrete", () => {
-    localStorage.clear();
+describe("post-it", () => {
+  it("mostra os lembretes e adiciona, limpa os feitos", () => {
     render(<PostIt projectId="p" />);
-    const abrir = screen.getByTestId("postit-abrir");
-    expect(abrir.textContent).toBe("1");
-    fireEvent.click(abrir);
     expect(screen.getAllByTestId("postit-item")).toHaveLength(2);
     fireEvent.change(screen.getByTestId("postit-novo"), { target: { value: "Ligar para Osasco" } });
     fireEvent.submit(screen.getByTestId("postit-novo").closest("form")!);
     expect((save.mock.calls[0]![0] as { text: string }[])[0]!.text).toBe("Ligar para Osasco");
     fireEvent.click(screen.getByTestId("postit-limpar"));
     expect((save.mock.calls[1]![0] as unknown[]).length).toBe(1);
-    fireEvent.click(screen.getByTestId("postit-recolher"));
-    expect(screen.getByTestId("postit-abrir")).toBeTruthy();
   });
 });

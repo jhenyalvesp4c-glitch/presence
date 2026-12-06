@@ -510,6 +510,8 @@ function Demandas() {
           </div>
         )}
 
+        {pid && ready && <PostIt projectId={pid} />}
+
         <main className="mt-5">
           {!ready ? (
             <div className="glass grid place-items-center gap-3 rounded-3xl p-16 text-sm text-muted-foreground animate-rise" data-testid="carregando">
@@ -562,8 +564,6 @@ function Demandas() {
       </div>
 
       {mergeOpen && <MergeDialog groups={mergeGroups} label={L.singular.toLowerCase()} onCancel={() => setMergeOpen(false)} onConfirm={(g) => void doMerge(g)} />}
-
-      {pid && <PostIt projectId={pid} />}
 
       <DetailPanel
         key={`${sel?.id ?? "none"}-${editOnOpen}`} demand={sel} autoEdit={editOnOpen} storageKey={pid && sel ? materialsKey(pid, sel.id) : null} dossiers={names} onClose={() => setSelId(null)}
