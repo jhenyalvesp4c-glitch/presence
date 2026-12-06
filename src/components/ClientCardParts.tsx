@@ -57,20 +57,21 @@ export function QuickTask({ clientId }: { clientId: string }) {
  * Avisos no card do cliente, editáveis ali mesmo: um da ETAPA atual (guardado nos detalhes da tarefa e some quando a etapa é concluída)
  * e um GERAL do polo (o campo Observações do cliente, que fica até você apagar). "+ aviso" pergunta qual dos dois.
  */
-export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, taskLabel }: { task?: { id: string; description?: string | null | undefined; description_at?: string | null | undefined } | undefined; clientId: string; clientNote: string; clientNoteAt?: string | null | undefined; /** "task": só o aviso da tarefa (sem o aviso geral do polo), como na frente */ only?: "task" | undefined; taskLabel?: string | undefined }) {
-  const updateTask = useUpdateTask(), setNote = useSetClientNote();
-  const stepNote = (task?.description ?? "").trim(), generalNote = only ? "" : clientNote.trim();
+export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, taskLabel, step }: { task?: { id: string; description?: string | null | undefined; description_at?: string | null | undefined } | undefined; clientId: string; clientNote: string; clientNoteAt?: string | null | undefined; /** "task": só o aviso da tarefa (sem o aviso geral do polo), como na frente */ only?: "task" | undefined; taskLabel?: string | undefined; /** aviso de uma etapa da implantação (no lugar do aviso de tarefa) */ step?: { note: string; noteAt: string | null; save: (v: string) => Promise<void> } | undefined }) {
+  const [stepBusy, setStepBusy] = useState(false), updateTask = useUpdateTask(), setNote = useSetClientNote();
+  const stepNote = ((step ? step.note : task?.description) ?? "").trim(), generalNote = only ? "" : clientNote.trim();
   const [choose, setChoose] = useState(false), [edit, setEdit] = useState<"etapa" | "geral" | null>(null), [txt, setTxt] = useState("");
-  const pending = updateTask.isPending || setNote.isPending;
-  const open = (which: "etapa" | "geral") => (e: MouseEvent) => { stop(e); setTxt(which === "etapa" ? (task?.description ?? "") : clientNote); setEdit(which); setChoose(false); };
+  const pending = updateTask.isPending || setNote.isPending || stepBusy;
+  const open = (which: "etapa" | "geral") => (e: MouseEvent) => { stop(e); setTxt(which === "etapa" ? ((step ? step.note : task?.description) ?? "") : clientNote); setEdit(which); setChoose(false); };
   const save = (value: string) => {
     const done = { onSuccess: () => setEdit(null), onError: (er: Error) => toast.error(er.message) };
-    if (edit === "etapa" && task) updateTask.mutate({ id: task.id, patch: { description: value.trim() || null } }, done);
+    if (edit === "etapa" && step) { setStepBusy(true); void step.save(value.trim()).then(() => setEdit(null)).catch((er: Error) => toast.error(er.message)).finally(() => setStepBusy(false)); }
+    else if (edit === "etapa" && task) updateTask.mutate({ id: task.id, patch: { description: value.trim() || null } }, done);
     else setNote.mutate({ id: clientId, note: value.trim() }, done);
   };
   const stamp = () => { const d = new Date(), tag = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} · `; setTxt((v) => (v.trim() ? `${v.replace(/\s+$/, "")}\n${tag}` : tag)); };
   const has = edit === "etapa" ? !!stepNote : !!generalNote;
-  const strip = (which: "etapa" | "geral", text: string) => { const when = avisoWhen(which === "etapa" ? task?.description_at : clientNoteAt); return (
+  const strip = (which: "etapa" | "geral", text: string) => { const when = avisoWhen(which === "etapa" ? (step ? step.noteAt : task?.description_at) : clientNoteAt); return (
     <button type="button" key={which} onClick={open(which)} title={which === "etapa" ? "Aviso desta etapa (some quando ela for concluída)" : "Aviso geral do polo"} data-testid={which === "etapa" ? "etapa-aviso" : "aviso-geral"}
       className={`mt-2 flex w-full items-start gap-2 rounded-lg border-l-2 px-2.5 py-1.5 text-left transition ${which === "etapa" ? "border-amber/70 bg-amber/[0.08] hover:bg-amber/[0.14]" : "border-violet/70 bg-violet/[0.10] hover:bg-violet/[0.17]"}`}>
       <span className="min-w-0 flex-1"><span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? (taskLabel ?? "Aviso da etapa") : "Aviso geral"}{when && <span className="ml-1.5 font-normal normal-case tracking-normal opacity-80" data-testid="aviso-quando">· {when}</span>}</span><span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`}>{text}</span></span>
@@ -89,7 +90,7 @@ export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, task
       </div>
     </div>);
   // o que ainda dá para adicionar: aviso da etapa (se há etapa e ainda não tem) e aviso geral (se ainda não tem)
-  const addable = [...(task && !stepNote ? (["etapa"] as const) : []), ...(!generalNote && !only ? (["geral"] as const) : [])];
+  const addable = [...((task || step) && !stepNote ? (["etapa"] as const) : []), ...(!generalNote && !only ? (["geral"] as const) : [])];
   return (
     <div data-testid="cartao-avisos">
       {stepNote && strip("etapa", stepNote)}
