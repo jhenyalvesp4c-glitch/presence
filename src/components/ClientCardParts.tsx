@@ -10,7 +10,7 @@ import { splitLinks } from "@/lib/linkify";
 import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
-import { seedSetup } from "@/lib/data/client-setup";
+import { receiveStep, seedSetup } from "@/lib/data/client-setup";
 import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
 
 const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
@@ -23,6 +23,12 @@ export function StepDoneButton({ taskId, title }: { taskId: string; title: strin
 export function CreateDefaultButton({ clientId }: { clientId: string }) {
   const qc = useQueryClient(), [busy, setBusy] = useState(false);
   return <button type="button" disabled={busy} data-testid="cartao-criar-padrao" onClick={(e) => { stop(e); setBusy(true); void createDefaultTasks(clientId, { force: true }).then((n) => { void qc.invalidateQueries({ queryKey: ["tasks"] }); toast.success(n ? `${n} tarefas padrão criadas` : "Nada novo para criar"); }).catch((er: Error) => toast.error(er.message)).finally(() => setBusy(false)); }} className="mt-1.5 rounded-full border border-cyan/50 px-3 py-1 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50">{busy ? "Criando…" : "Criar as tarefas padrão"}</button>;
+}
+
+/** Conclui a etapa atual da implantação direto no card (como nas tarefas). */
+export function SetupDoneButton({ stepId, title }: { stepId: string; title: string }) {
+  const qc = useQueryClient(), [busy, setBusy] = useState(false);
+  return <button type="button" disabled={busy} onClick={(e) => { stop(e); setBusy(true); void receiveStep(stepId).then(() => { void qc.invalidateQueries({ queryKey: ["client-setup"] }); toast.success("Etapa da implantação concluída"); }).catch((er: Error) => toast.error(er.message)).finally(() => setBusy(false)); }} aria-label={`Concluir etapa da implantação: ${title}`} title="Concluir esta etapa da implantação" data-testid="cliente-implantacao-concluir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90 disabled:opacity-50"><Check size={15} /></button>;
 }
 
 /** Cliente sem implantação: cria o roteiro do playbook do projeto (só se ele ainda não tem). */
