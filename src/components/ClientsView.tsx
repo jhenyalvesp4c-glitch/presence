@@ -124,7 +124,9 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
-  const atencaoCount = (a: Attention) => baseList(filtro).filter((c) => matchesAttention(stats.get(c.id)!, a)).length;
+  // a implantação também é pendência: etapas ainda não concluídas contam como pendentes (e como "tem tarefas" no filtro)
+  const filterStats = useMemo(() => new Map(clients.map((c) => { const t = stats.get(c.id)!, su = setupBy.get(c.id); return [c.id, su && su.total > 0 ? { ...t, total: t.total + su.total, done: t.done + su.finished, pending: t.pending + (su.total - su.finished) } : t] as const; })), [clients, stats, setupBy]);
+  const atencaoCount = (a: Attention) => baseList(filtro).filter((c) => matchesAttention(filterStats.get(c.id)!, a)).length;
   // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
   const latch = useRef<{ f: string; ids: Set<string> }>({ f: "", ids: new Set() });
   const shown = useMemo(() => {
@@ -132,7 +134,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
     if (latch.current.f !== atencao) latch.current = { f: atencao, ids: new Set() };
     const keep = latch.current.ids;
     const list = clients.filter((c) => {
-      const hit = only ? only.has(c.id) : matchesAttention(stats.get(c.id)!, atencao);
+      const hit = only ? only.has(c.id) : matchesAttention(filterStats.get(c.id)!, atencao);
       if (hit && !only) keep.add(c.id);
       return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
