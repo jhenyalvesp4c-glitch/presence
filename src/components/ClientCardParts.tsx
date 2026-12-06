@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } fro
 import { toast } from "sonner";
 
 import { ExternalAnchor } from "@/components/ExternalLink";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { splitLinks } from "@/lib/linkify";
 import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
@@ -15,9 +16,37 @@ import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, us
 
 const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
 
-export function StepDoneButton({ taskId, title }: { taskId: string; title: string }) {
-  const toggle = useToggleTask();
-  return <button type="button" onClick={(e) => { stop(e); toggle.mutate({ id: taskId, done: true }, { onSuccess: () => toast.success("Etapa concluída"), onError: (er) => toast.error(er.message) }); }} disabled={toggle.isPending} aria-label={`Concluir: ${title}`} title="Concluir esta etapa" data-testid="cliente-etapa-concluir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90 disabled:opacity-50"><Check size={15} /></button>;
+/** "Quem realizou?" (reunião/treinamento): padrão Jheny, lembra o último nome e aceita outra pessoa. */
+export const WHO_KEY = "orion.quemRealiza";
+export const lastWho = () => { try { return localStorage.getItem(WHO_KEY) || "Jheny"; } catch { return "Jheny"; } };
+export const rememberWho = (n: string) => { try { localStorage.setItem(WHO_KEY, n); } catch { /* sem armazenamento */ } };
+
+export function WhoPicker({ value, onChange, onSubmit, names = [] }: { value: string; onChange: (v: string) => void; onSubmit: () => void; names?: string[] }) {
+  const opts = [...new Set(["Jheny", lastWho(), ...names].map((x) => x.trim()).filter(Boolean))].slice(0, 5);
+  return (
+    <div className="space-y-2" data-testid="quem-realizou">
+      <div className="flex flex-wrap gap-1.5">{opts.map((n) => <button key={n} type="button" onClick={() => onChange(n)} aria-pressed={value.trim() === n} className={`rounded-full border px-2.5 py-0.5 text-xs transition ${value.trim() === n ? "border-cyan/60 bg-cyan/10 text-cyan" : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{n}</button>)}</div>
+      <input value={value} onChange={(e) => onChange(e.target.value.slice(0, 80))} placeholder="Ou escreva o nome de quem fez" aria-label="Quem realizou" data-testid="quem-realizou-nome" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onSubmit(); } }} className="w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-base outline-none focus:border-cyan/60 md:text-sm" />
+    </div>
+  );
+}
+
+export function StepDoneButton({ taskId, title, askWho = false }: { taskId: string; title: string; askWho?: boolean }) {
+  const toggle = useToggleTask(), [ask, setAsk] = useState(false), [quem, setQuem] = useState("");
+  const done = (by?: string) => toggle.mutate({ id: taskId, done: true, ...(by ? { by } : {}) }, { onSuccess: () => { setAsk(false); toast.success(askWho ? "Concluído" : "Etapa concluída"); }, onError: (er) => toast.error(er.message) });
+  const confirm = () => { const by = quem.trim() || lastWho(); rememberWho(by); done(by); };
+  return (<>
+    <button type="button" onClick={(e) => { stop(e); if (askWho) { setQuem(lastWho()); setAsk(true); } else done(); }} disabled={toggle.isPending} aria-label={`Concluir: ${title}`} title="Concluir esta etapa" data-testid="cliente-etapa-concluir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-emerald/60 text-emerald transition hover:bg-emerald/15 active:scale-90 disabled:opacity-50"><Check size={15} /></button>
+    {ask && (
+      <Dialog open onOpenChange={(o) => { if (!o) setAsk(false); }}>
+        <DialogContent className="max-w-sm" onClick={stop}>
+          <DialogHeader><DialogTitle>Quem realizou?</DialogTitle></DialogHeader>
+          <p className="-mt-2 truncate text-xs text-muted-foreground">{title}</p>
+          <WhoPicker value={quem} onChange={setQuem} onSubmit={confirm} />
+          <button type="button" onClick={confirm} disabled={toggle.isPending} data-testid="quem-realizou-ok" className="rounded-full border border-emerald/60 py-2 text-sm text-emerald transition hover:bg-emerald/10 disabled:opacity-50">Concluir</button>
+        </DialogContent>
+      </Dialog>)}
+  </>);
 }
 
 export function CreateDefaultButton({ clientId }: { clientId: string }) {
