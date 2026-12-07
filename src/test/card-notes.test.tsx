@@ -17,9 +17,9 @@ describe("avisos do card", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     render(<CardNotes clientId="c" clientNote="" step={step(longo)} />);
-    expect(screen.getByTestId("aviso-conteudo").className).toContain("line-clamp-4");
+    expect(screen.getByTestId("aviso-conteudo").style.overflow).toBe("hidden");
     fireEvent.click(screen.getByTestId("aviso-ver-mais"));
-    expect(screen.getByTestId("aviso-conteudo").className).not.toContain("line-clamp-4");
+    expect(screen.getByTestId("aviso-conteudo").style.overflow).toBe("");
     expect(screen.getByTestId("aviso-ver-mais").textContent).toBe("ver menos");
     fireEvent.click(screen.getByTestId("aviso-copiar"));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(longo));

@@ -107,7 +107,7 @@ export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, task
       <div className="flex items-start gap-2">
         <button type="button" onClick={open(which)} title={which === "etapa" ? "Aviso desta etapa (some quando ela for concluída)" : "Aviso geral do polo"} data-testid={which === "etapa" ? "etapa-aviso" : "aviso-geral"} className="min-w-0 flex-1 text-left">
           <span className={`block text-[0.52rem] font-semibold uppercase tracking-[0.16em] ${which === "etapa" ? "text-amber/70" : "text-violet/80"}`}>{which === "etapa" ? (taskLabel ?? "Aviso da etapa") : "Aviso geral"}{when && <span className="ml-1.5 font-normal normal-case tracking-normal opacity-80" data-testid="aviso-quando">· {when}</span>}</span>
-          <span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${long && !expanded ? "line-clamp-4" : ""} ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`} data-testid="aviso-conteudo">{text}</span>
+          <span className={`block whitespace-pre-wrap break-words text-[0.72rem] leading-snug ${which === "etapa" ? "text-amber/95" : "text-violet-100/95"}`} style={long && !expanded ? { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined} data-testid="aviso-conteudo">{text}</span>
         </button>
         <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-muted-foreground/70">
           <button type="button" onClick={copy(which, text)} aria-label="Copiar aviso" title="Copiar" data-testid="aviso-copiar" className="flex items-center gap-0.5 text-[0.62rem] transition hover:text-foreground">{copied === which ? <><Check size={11} className="text-emerald" /> copiado</> : <Copy size={11} />}</button>
