@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Lightbulb, Loader2, Pencil, Plus, Rocket, Sparkles, Trash2, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, Pencil, Plus, Rocket, Sparkles, Trash2, Trophy, X } from "lucide-react";
 
 import { ChasePanel } from "@/components/ChasePanel";
 import { Ring } from "@/components/finance/charts";
@@ -29,13 +29,15 @@ function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; 
   const move = (dir: -1 | 1) => { const o = samePhase[i + dir]; if (o) acts.move.mutate({ a: { id: s.id, position: s.position }, b: { id: o.id, position: o.position } }, { onError: err }); };
   const remove = () => { if (window.confirm(`Excluir o passo "${s.title}"?`)) acts.remove.mutate(s.id, { onError: err }); };
   const STS = ["todo", "doing", "blocked", "na"] as SetupStatus[], si = Math.max(0, STS.indexOf(s.status));
-  const [howOpen, setHowOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false), [statusOpen, setStatusOpen] = useState(false), [copied, setCopied] = useState(false);
+  const copyNote = () => { void navigator.clipboard?.writeText(note).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => toast.error("Não consegui copiar. Selecione o texto e copie à mão.")); };
   return (
     <div className="relative space-y-4 px-3.5 pb-3.5 pt-1" style={{ animation: "fin-rise .3s both", ...tint(TONE_OF[s.status]) }} data-testid={`passo-detalhe-${s.key}`}>
       <textarea value={title} rows={2} onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} onBlur={saveTitle} aria-label="Título do passo" className="w-full resize-none rounded-lg border border-transparent bg-transparent font-display text-[0.95rem] font-semibold leading-snug outline-none transition focus:border-cyan/40" />
-      <div role="radiogroup" aria-label="Situação do passo" className="relative grid grid-cols-4 rounded-full border border-white/10 bg-black/30 p-0.5">
-        <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(25%-2px)] rounded-full transition-transform duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateX(${si * 100}%)`, background: "color-mix(in oklab, var(--glow) 22%, transparent)", boxShadow: "0 0 14px -2px var(--glow), inset 0 0 0 1px color-mix(in oklab, var(--glow) 55%, transparent)" }} />
-        {STS.map((st) => <button key={st} type="button" role="radio" aria-checked={s.status === st} onClick={() => acts.setStatus.mutate({ id: s.id, status: st }, { onError: err })} className={`relative z-10 truncate rounded-full px-1.5 py-1.5 text-[0.68rem] transition ${s.status === st ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s.chaseDays && st === "doing" ? "Aguardando" : STATUS_LABEL[st]}</button>)}
+      <div className="rounded-xl border border-white/10 bg-black/20 px-3 pb-2.5 pt-2 transition focus-within:border-cyan/40 focus-within:shadow-[0_0_24px_-10px_var(--cyan)]" data-testid="passo-obs">
+        <div className="flex items-center justify-between"><span className="mono-caps">Observação ou mensagem</span>
+          <button type="button" onClick={copyNote} disabled={!note.trim()} aria-label="Copiar observação" data-testid="passo-obs-copiar" className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-30">{copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} rows={4} aria-label="Observação ou mensagem deste passo" placeholder="Escreva aqui a mensagem, o texto ou o que foi combinado. Depois é só copiar e colar no CRM." className="mt-1 min-h-[5.5rem] w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50" />
       </div>
       <div>
         <div className="flex items-center justify-between">
@@ -55,7 +57,13 @@ function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; 
           onUndoChase={(at) => acts.unchase.mutate({ id: s.id, at }, { onSuccess: () => toast.success("Cobrança desfeita"), onError: err })} onUndoRequest={() => acts.unrequest.mutate(s.id, { onSuccess: () => toast.success("Solicitação desfeita"), onError: err })}
           onConfig={(days, msg) => acts.setChase.mutate({ id: s.id, days, msg }, { onError: err })} />
         : <button type="button" onClick={() => acts.setChase.mutate({ id: s.id, days: 1, msg: "" }, { onError: err })} data-testid="cobranca-ativar" className="group inline-flex items-center gap-2 text-[0.7rem] text-muted-foreground transition hover:text-amber"><span className="relative h-4 w-7 rounded-full border border-white/15 bg-black/30 transition group-hover:border-amber/60"><span className="absolute left-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-muted-foreground/60 transition group-hover:translate-x-3 group-hover:bg-amber" /></span><Bell size={11} /> Ativar solicitação e cobrança neste passo</button>}
-      <label className="block space-y-1.5"><span className="mono-caps">Anotações deste cliente</span><textarea value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} rows={2} placeholder="O que foi combinado, acessos que faltam, quem respondeu…" className="w-full resize-none border-0 border-b border-white/10 bg-transparent px-0 py-1.5 text-xs outline-none transition placeholder:text-muted-foreground/50 focus:border-cyan/60" /></label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setStatusOpen((o) => !o)} aria-expanded={statusOpen} data-testid="passo-situacao" className="flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[0.68rem] text-muted-foreground transition hover:text-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--glow)", boxShadow: "0 0 8px var(--glow)" }} />Situação: {s.chaseDays && s.status === "doing" ? "Aguardando" : STATUS_LABEL[s.status]}<ChevronDown size={10} className={`transition ${statusOpen ? "rotate-180" : ""}`} /></button>
+        {statusOpen && <div role="radiogroup" aria-label="Situação do passo" className="relative grid min-w-[16rem] flex-1 grid-cols-4 rounded-full border border-white/10 bg-black/30 p-0.5" style={{ animation: "fin-rise .25s both" }}>
+          <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(25%-2px)] rounded-full transition-transform duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateX(${si * 100}%)`, background: "color-mix(in oklab, var(--glow) 22%, transparent)", boxShadow: "0 0 14px -2px var(--glow), inset 0 0 0 1px color-mix(in oklab, var(--glow) 55%, transparent)" }} />
+          {STS.map((st) => <button key={st} type="button" role="radio" aria-checked={s.status === st} onClick={() => acts.setStatus.mutate({ id: s.id, status: st }, { onError: err })} className={`relative z-10 truncate rounded-full px-1.5 py-1 text-[0.68rem] transition ${s.status === st ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s.chaseDays && st === "doing" ? "Aguardando" : STATUS_LABEL[st]}</button>)}
+        </div>}
+      </div>
       <div className="flex items-center justify-between text-muted-foreground opacity-70 transition hover:opacity-100">
         <span className="flex items-center gap-0.5"><button type="button" onClick={() => move(-1)} disabled={i <= 0} aria-label={`Subir ${s.title}`} className="grid h-7 w-7 place-items-center rounded-full transition hover:bg-white/10 hover:text-foreground disabled:opacity-30"><ArrowUp size={13} /></button><button type="button" onClick={() => move(1)} disabled={i < 0 || i >= samePhase.length - 1} aria-label={`Descer ${s.title}`} className="grid h-7 w-7 place-items-center rounded-full transition hover:bg-white/10 hover:text-foreground disabled:opacity-30"><ArrowDown size={13} /></button></span>
         <button type="button" onClick={remove} data-testid={`passo-excluir-${s.key}`} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={12} /> Excluir passo</button>
