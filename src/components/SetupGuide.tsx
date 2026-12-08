@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, Pencil, Plus, Rocket, Sparkles, Trash2, Trophy, X } from "lucide-react";
 
+import { HintView } from "@/components/HintView";
 import { ChasePanel } from "@/components/ChasePanel";
 import { Ring } from "@/components/finance/charts";
 import { useClients } from "@/lib/data/clients";
@@ -48,7 +49,7 @@ function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; 
         </div>
         {(howOpen || editHint) && <div className="mt-2 border-l-2 border-cyan/40 pl-3" style={{ animation: "fin-rise .25s both" }}>
           {editHint ? <textarea autoFocus value={hint} onChange={(e) => setHint(e.target.value)} onBlur={saveHint} rows={4} aria-label="Como fazer" className="w-full rounded-lg border border-cyan/40 bg-black/30 p-2 text-xs outline-none" />
-            : <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{s.hint || "Sem instruções ainda. Toque no lápis para escrever como fazer este passo."}</p>}
+            : s.hint ? <HintView hint={s.hint} /> : <p className="text-xs leading-relaxed text-muted-foreground">Sem instruções ainda. Toque no lápis para escrever como fazer este passo.</p>}
         </div>}
       </div>
       {s.chaseDays
