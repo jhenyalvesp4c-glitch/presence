@@ -99,6 +99,11 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
   // o que o playbook (do cliente) tem e este cliente ainda não: passos e etapas novos
   const tplPhases = (curPb ? pbs.find((p) => p.id === curPb)?.phases : tpl.data?.phases) ?? [], have = new Set(steps.map((s) => s.key));
   const missing = tplPhases.reduce((n, ph) => n + ph.steps.filter((s) => !have.has(s.key)).length, 0), missingPhases = tplPhases.filter((ph) => ph.steps.some((s) => !have.has(s.key)) && !steps.some((s) => s.phase === ph.name)).length;
+  // perfil do cliente: passos marcados na chave com ~ia / ~semia / ~api só valem para quem tem (ou não) IA e API Oficial
+  const withTag = (tag: string) => steps.filter((s) => s.key.endsWith(`~${tag}`)), ia = withTag("ia"), semia = withTag("semia"), api = withTag("api");
+  const hasProfile = ia.length + semia.length + api.length > 0, allNa = (l: SetupStep[]) => l.length > 0 && l.every((s) => s.status === "na");
+  const setNa = (list: SetupStep[], na: boolean) => { const ids = list.filter((s) => (na ? s.status === "todo" : s.status === "na")).map((s) => s.id); if (ids.length) acts.setStatusMany.mutate({ ids, status: na ? "na" : "todo" }, { onError: err }); };
+  const setIa = (com: boolean) => { setNa(ia, !com); setNa(semia, com); };
   const complete = prog.total > 0 && prog.pct === 100, currentPhase = prog.next?.phase ?? null;
   const toggleStep = (s: SetupStep) => acts.setStatus.mutate({ id: s.id, status: isFinished(s.status) ? "todo" : "done" }, { onError: err });
   const savePhaseName = () => { const to = phaseName.trim(); if (renaming && to && to !== renaming) acts.renamePhase.mutate({ from: renaming, to }, { onError: err }); setRenaming(null); };
@@ -113,6 +118,14 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
       </div>
       {pbs.length > 0 && <label className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[0.7rem] text-muted-foreground" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span>
         <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      {hasProfile && <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="implantacao-perfil">
+        <p className="mono-caps">Perfil deste cliente</p>
+        <p className="text-[0.7rem] leading-snug text-muted-foreground">Escolha e o roteiro se ajusta: os passos que não valem para este cliente ficam como “Não se aplica”.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(ia.length > 0 || semia.length > 0) && <div role="radiogroup" aria-label="Aloha IA" className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 p-0.5">{[["Com IA", true, allNa(semia) && !allNa(ia)], ["Sem IA", false, allNa(ia) && !allNa(semia)]].map(([l, com, on]) => <button key={String(l)} type="button" role="radio" aria-checked={!!on} onClick={() => setIa(!!com)} disabled={acts.setStatusMany.isPending} className={`flex-1 rounded-full px-3 py-1 text-xs transition ${on ? "bg-cyan/20 font-semibold text-foreground shadow-[0_0_14px_-4px_var(--cyan)]" : "text-muted-foreground hover:text-foreground"}`}>{String(l)}</button>)}</div>}
+          {api.length > 0 && <div role="radiogroup" aria-label="API Oficial" className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 p-0.5">{[["Com API Oficial", true, !allNa(api)], ["Sem API Oficial", false, allNa(api)]].map(([l, com, on]) => <button key={String(l)} type="button" role="radio" aria-checked={!!on} onClick={() => setNa(api, !com)} disabled={acts.setStatusMany.isPending} className={`flex-1 rounded-full px-3 py-1 text-xs transition ${on ? "bg-violet/25 font-semibold text-foreground shadow-[0_0_14px_-4px_var(--violet)]" : "text-muted-foreground hover:text-foreground"}`}>{String(l)}</button>)}</div>}
+        </div>
+      </div>}
       {missing > 0 && <div className="flex items-center gap-3 rounded-2xl border border-cyan/25 bg-cyan/[0.06] px-3.5 py-2.5" data-testid="implantacao-faltam">
         <Sparkles size={15} className="shrink-0 text-cyan" />
         <p className="min-w-0 flex-1 text-xs leading-snug text-muted-foreground"><b className="text-foreground">O playbook tem {missing} {missing === 1 ? "passo" : "passos"} que este cliente ainda não tem</b>{missingPhases > 0 ? ` (${missingPhases} ${missingPhases === 1 ? "etapa nova" : "etapas novas"})` : ""}. O que já existe não muda.</p>

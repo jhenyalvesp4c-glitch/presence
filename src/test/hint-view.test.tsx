@@ -14,4 +14,9 @@ describe("HintView", () => {
     render(<HintView hint="Só um texto solto" />);
     expect(screen.getByText("Só um texto solto")).toBeTruthy();
   });
+  it("blocos ``` viram caixa com Copiar e campos viram linhas", () => {
+    render(<HintView hint={"Onde: Conexões\n- Nome: Central\n- Cor: azul\nMensagem:\n```Mensagem do menu\nOlá, seja bem-vindo!\n```"} />);
+    expect(screen.getByText("Olá, seja bem-vindo!")).toBeTruthy(); expect(screen.getByLabelText("Copiar Mensagem do menu")).toBeTruthy();
+    expect(screen.getByText("Nome")).toBeTruthy(); expect(screen.getByText("Central")).toBeTruthy();
+  });
 });

@@ -125,7 +125,7 @@ export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
       if (!st || typeof st !== "object" || typeof st.title !== "string" || !st.title.trim()) continue;
       let key = typeof st.key === "string" && st.key.trim() ? st.key.trim().slice(0, 60) : `t-${rk()}`; while (keys.has(key)) key = `t-${rk()}`;
       const cd = typeof st.chaseDays === "number" && Number.isInteger(st.chaseDays) && st.chaseDays >= 1 && st.chaseDays <= 30 ? st.chaseDays : undefined;
-      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 1000) : "", ...(cd ? { chaseDays: cd } : {}), ...(cd && typeof st.chaseMsg === "string" && st.chaseMsg.trim() ? { chaseMsg: st.chaseMsg.trim().slice(0, 500) } : {}) });
+      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 4000) : "", ...(cd ? { chaseDays: cd } : {}), ...(cd && typeof st.chaseMsg === "string" && st.chaseMsg.trim() ? { chaseMsg: st.chaseMsg.trim().slice(0, 500) } : {}) });
     }
     if (steps.length) out.push({ id: typeof ph.id === "string" && ph.id ? ph.id : `p-${out.length}`, name: ph.name.trim().slice(0, 80), tone: TONES[out.length % TONES.length]!, goal: typeof ph.goal === "string" ? ph.goal.slice(0, 200) : "", steps });
   }
