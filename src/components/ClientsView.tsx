@@ -514,7 +514,7 @@ function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose,
   const people = (useAllPeople().data ?? []).filter((p) => p.client_id === c.id);
   const [confirm, setConfirm] = useState(false), tone = colorOf(c.id);
   const [menu, setMenu] = useState(false);
-  const tabs: [Tab, string, number, typeof FileText][] = [["tar", "Tarefas", clientTasks.filter((t) => !t.done).length, ListChecks], ["pes", "Pessoas", people.length, Users], ["ace", "Acessos", access.length + logins.length, KeyRound], ["docs", "Documentos", docs.length + (links?.libDocs.length ?? 0), FileText], ["reun", "Reuniões", meets.length, CalendarClock], ["dem", "Demandas", dem.filter((d) => d.status !== "done").length, ClipboardList], ["imp", "Implantação", 0, Rocket], ["lin", "Histórico", 0, Sparkles]];
+  const tabs: [Tab, string, number, typeof FileText][] = [["imp", "Implantação", 0, Rocket], ["tar", "Tarefas", clientTasks.filter((t) => !t.done).length, ListChecks], ["pes", "Pessoas", people.length, Users], ["ace", "Acessos", access.length + logins.length, KeyRound], ["docs", "Documentos", docs.length + (links?.libDocs.length ?? 0), FileText], ["reun", "Reuniões", meets.length, CalendarClock], ["dem", "Demandas", dem.filter((d) => d.status !== "done").length, ClipboardList], ["lin", "Histórico", 0, Sparkles]];
   const cur = tabs.find((x) => x[0] === tab);
   return (
     <aside className="glass scroll-thin space-y-4 rounded-3xl p-5 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain" data-testid="cliente-ficha">
