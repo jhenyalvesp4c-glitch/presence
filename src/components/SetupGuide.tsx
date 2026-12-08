@@ -34,7 +34,7 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
   const move = (dir: -1 | 1) => { const o = samePhase[i + dir]; if (o) acts.move.mutate({ a: { id: s.id, position: s.position }, b: { id: o.id, position: o.position } }, { onError: err }); };
   const remove = () => { if (window.confirm(`Excluir o passo "${s.title}"?`)) acts.remove.mutate(s.id, { onError: err }); };
   const STS = ["todo", "doing", "blocked", "na"] as SetupStatus[], si = Math.max(0, STS.indexOf(s.status));
-  const [howOpen, setHowOpen] = useState(openHow), [copied, setCopied] = useState(false);
+  const [howOpen, setHowOpen] = useState(openHow), [obsOpen, setObsOpen] = useState(false), [copied, setCopied] = useState(false);
   const copyNote = () => { void navigator.clipboard?.writeText(note).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => toast.error("Não consegui copiar. Selecione o texto e copie à mão.")); };
   return (
     <div className="relative space-y-4 px-3.5 pb-3.5 pt-1" style={{ animation: "fin-rise .3s both", ...tint(TONE_OF[s.status]) }} data-testid={`passo-detalhe-${s.key}`}>
@@ -53,11 +53,12 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
             : s.hint ? <HintView hint={s.hint} /> : <p className="text-xs leading-relaxed text-muted-foreground">Sem instruções ainda. Toque no lápis para escrever como fazer este passo.</p>}
         </div>}
       </div>
-      <div className="rounded-xl border border-white/10 bg-black/20 px-3 pb-2.5 pt-2 transition focus-within:border-cyan/40 focus-within:shadow-[0_0_24px_-10px_var(--cyan)]" data-testid="passo-obs">
+      {!note.trim() && !obsOpen && <button type="button" onClick={() => setObsOpen(true)} data-testid="passo-obs-abrir" className="group inline-flex items-center gap-2 self-start rounded-full border border-dashed border-white/15 px-3 py-1.5 text-[0.72rem] text-muted-foreground transition hover:border-cyan/50 hover:text-cyan"><Plus size={12} className="text-cyan" /> Adicionar observação ou mensagem</button>}
+      {(note.trim() || obsOpen) && <div className="rounded-xl border border-white/10 bg-black/20 px-3 pb-2.5 pt-2 transition focus-within:border-cyan/40 focus-within:shadow-[0_0_24px_-10px_var(--cyan)]" data-testid="passo-obs">
         <div className="flex items-center justify-between"><span className="mono-caps">Observação ou mensagem</span>
           <button type="button" onClick={copyNote} disabled={!note.trim()} aria-label="Copiar observação" data-testid="passo-obs-copiar" className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-30">{copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} rows={4} aria-label="Observação ou mensagem deste passo" placeholder="Escreva aqui a mensagem, o texto ou o que foi combinado. Depois é só copiar e colar no CRM." className="mt-1 min-h-[5.5rem] w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50" />
-      </div>
+        <textarea autoFocus={obsOpen && !note.trim()} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { saveNote(); if (!note.trim()) setObsOpen(false); }} rows={4} aria-label="Observação ou mensagem deste passo" placeholder="Escreva aqui a mensagem, o texto ou o que foi combinado. Depois é só copiar e colar no CRM." className="mt-1 min-h-[5.5rem] w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50" />
+      </div>}
       {s.chaseDays
         ? <ChasePanel key={`${s.id}-${s.chaseLog.length}-${s.chaseDays}`} chaseDays={s.chaseDays} chaseMsg={s.chaseMsg} chaseLog={s.chaseLog} since={stepSince(ordered, s.id)} busy={busy}
           onRequest={() => acts.request.mutate(s.id, { onSuccess: () => toast.success("Solicitação registrada: aguardando"), onError: err })}
