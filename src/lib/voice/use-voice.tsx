@@ -17,6 +17,7 @@ import { SLOW_AFTER_MS, SLOW_FILLER } from "./filler";
 import { endsConversation, isDismiss } from "./dismiss";
 import { silenceFor, silenceForSpeech } from "./endpoint";
 import { markStt, recordPerf, takeStt } from "./perf";
+import { isQuiet } from "./quiet";
 
 /** Marcas de tempo do pedido em andamento (para o medidor de velocidade). */
 const cur: { t0: number; text?: number; audio?: number; tools?: boolean } = { t0: 0 };
@@ -544,7 +545,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
   /** Fala um aviso (ex.: lembrete) sem abrir conversa. Se ela já está falando ou ouvindo, não atravessa. */
   const announce = useCallback((text: string): Promise<void> => {
-    if (!text.trim() || activeRef.current) return Promise.resolve();
+    if (!text.trim() || activeRef.current || isQuiet()) return Promise.resolve(); // modo foco: não fala (o aviso continua na tela)
     stopWake();
     const sp = spk(); sp.reset(); sp.enqueue(text.slice(0, 400));
     return sp.drained().then(() => setWakeTick((n) => n + 1));

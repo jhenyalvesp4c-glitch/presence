@@ -7,6 +7,7 @@ import type { Panel } from "@/lib/voice/agent";
 import { HudPanel } from "@/components/voice/HudPanel";
 import { VoicePanel } from "@/components/voice/VoicePanel";
 import { WhatsChat } from "@/components/voice/WhatsChat";
+import { FocusMenu } from "@/components/voice/FocusMenu";
 import { useVoice, type Phase } from "@/lib/voice/use-voice";
 
 const LABEL: Record<Phase, string> = { idle: "Pronta", listening: "Ouvindo…", thinking: "Pensando…", speaking: "Falando…" };
@@ -70,10 +71,12 @@ export function VoiceDock() {
           )}
           <div className="flex items-center gap-2">
             <MiniOrb phase={v.phase} onClick={v.toggle} />
+            <FocusMenu />
             {v.active && <span className="mono-caps rounded-full border border-border bg-background/80 px-3 py-1 !text-[0.62rem] backdrop-blur" style={{ color: COLOR[v.phase] }} data-testid="voz-fase">{v.phase === "thinking" && v.status ? v.status : SUBTITLE_LABEL[v.phase]}</span>}
           </div>
         </div>
       )}
+      {onHome && <FocusMenu className="fixed bottom-4 left-4 z-40 sm:bottom-5 sm:left-5" />}
       {onHome && v.active && v.note && (
         <p className="fixed bottom-4 left-1/2 z-40 w-[min(92vw,34rem)] -translate-x-1/2 rounded-xl border border-amber/40 bg-background/90 px-3 py-2 text-center text-[0.75rem] leading-snug text-amber backdrop-blur" role="alert" data-testid="voz-aviso">{v.note}</p>
       )}

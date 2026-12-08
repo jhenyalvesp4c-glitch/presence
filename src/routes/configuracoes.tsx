@@ -1,7 +1,9 @@
 import { refreshApp } from "@/lib/refresh-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Bell, Check, Loader2, LogOut, MessageCircle, Mic, Pause, Play, Power, RefreshCw, Settings, ShieldCheck, Sparkles, Trash2, Unplug, Volume2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bell, BellOff, Check, Loader2, LogOut, MessageCircle, Mic, Pause, Play, Power, RefreshCw, Settings, ShieldCheck, Sparkles, Trash2, Unplug, Volume2 } from "lucide-react";
+import { quietLabel } from "@/components/voice/FocusMenu";
+import { setQuiet, useQuiet } from "@/lib/voice/quiet";
 
 import { useAuth } from "@/lib/auth";
 import { openBriefing, useBriefingSafe } from "@/lib/use-briefing";
@@ -200,6 +202,19 @@ function PedidosMelhoria() {
   );
 }
 
+/** Modo foco: o Orion para de falar os avisos em voz alta (reunião); eles seguem aparecendo na tela. */
+function ModoFoco() {
+  const q = useQuiet();
+  return (
+    <section className={card} data-testid="cfg-foco">
+      <h2 className="font-display text-lg font-semibold">Modo foco (sem voz)</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Em reunião, o Orion não fala os lembretes nem os avisos de WhatsApp em voz alta. Eles continuam aparecendo na tela. Quando você chama o Orion, ele responde normalmente.</p>
+      <div className="mt-4"><Toggle on={q.quiet} onChange={(on) => setQuiet(on ? "sempre" : 0)} Icon={BellOff} label="Não falar os avisos" hint={q.quiet ? quietLabel(q) : "Ligue antes de uma reunião. Também dá para ligar pelo botão ao lado da esfera do Orion."} /></div>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Silenciar por um tempo">{[["30 min", 30], ["1 hora", 60], ["2 horas", 120]].map(([l, m]) => <button key={String(l)} type="button" onClick={() => setQuiet(m as number)} className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-muted-foreground transition hover:border-cyan/50 hover:text-foreground">Silenciar por {String(l)}</button>)}</div>
+    </section>
+  );
+}
+
 /** Chamar o Orion falando "Orion", como a Alexa. */
 function ChamarPorVoz() {
   const v = useVoice();
@@ -255,6 +270,7 @@ function Configuracoes() {
         </div>
       </section>
 
+      <ModoFoco />
       <ChamarPorVoz />
 
       <PushSettings />
