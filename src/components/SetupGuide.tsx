@@ -111,7 +111,8 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
         {prog.phases.map((p, pi) => {
           const tone = toneOfPhase(p.name, pi), list = ordered.filter((x) => x.phase === p.name), isOpen = phases[p.name] ?? p.name === currentPhase, done = p.pct === 100;
           return (
-            <li key={p.id} className="rounded-2xl border border-white/10 bg-white/[0.03]" style={{ ...tint(tone), animation: `fin-rise .4s ${pi * 0.05}s both` }} data-testid="implantacao-fase">
+            <li key={p.id} className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.015] shadow-[0_18px_40px_-28px_var(--glow)] backdrop-blur-md" style={{ ...tint(tone), animation: `fin-rise .4s ${pi * 0.05}s both` }} data-testid="implantacao-fase">
+              <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, var(--glow), transparent)", opacity: isOpen ? 0.9 : 0.35 }} />
               <div className="flex items-center gap-2 px-3 py-2.5">
                 <button type="button" onClick={() => setPhases((o) => ({ ...o, [p.name]: !isOpen }))} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <Ring pct={p.pct} size={38} thickness={4} color={`var(--${tone})`}>{done ? <Check size={13} className="text-emerald" /> : <span className="text-[0.6rem] font-semibold tabular-nums">{p.pct}%</span>}</Ring>
@@ -125,18 +126,19 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
                   <button type="button" onClick={() => { setRenaming(p.name); setPhaseName(p.name); }} aria-label="Renomear etapa" data-testid="fase-renomear" className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:text-foreground"><Pencil size={12} /></button>
                   <button type="button" onClick={() => removePhase(p.name)} aria-label="Excluir etapa" data-testid="fase-excluir" className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:text-destructive"><X size={13} /></button></span>}
               </div>
-              {isOpen && <div className="space-y-1.5 border-t border-white/10 px-2.5 pb-3 pt-2.5">
+              {isOpen && <div className="space-y-1 border-t border-white/[0.06] px-2 pb-3 pt-2.5">
                 {goalOfPhase(p.name) && <p className="px-1 pb-1 text-xs text-muted-foreground">{goalOfPhase(p.name)}</p>}
                 {list.map((s) => { const fin = isFinished(s.status), cur = prog.next?.id === s.id, on = openStep === s.id; return (
-                  <div key={s.id} className={`relative overflow-hidden rounded-xl border transition duration-300 ${on ? "border-white/15 bg-white/[0.045] shadow-[0_8px_30px_-12px_var(--glow)]" : "border-white/[0.07] bg-black/20 hover:border-white/15 hover:bg-white/[0.04]"}`} style={tint(on ? TONE_OF[s.status] : cur ? "violet" : TONE_OF[s.status])}>
+                  <div key={s.id} className={`group/passo relative overflow-hidden rounded-xl transition duration-300 ${on ? "bg-white/[0.05] ring-1 ring-white/15 shadow-[0_10px_34px_-14px_var(--glow)]" : "bg-transparent ring-1 ring-transparent hover:bg-white/[0.035] hover:ring-white/10"}`} style={tint(on ? TONE_OF[s.status] : cur ? "violet" : TONE_OF[s.status])}>
                     <span aria-hidden className={`absolute inset-y-2 left-0 w-[3px] rounded-full transition-all duration-300 ${on || cur ? "opacity-100" : "opacity-0"}`} style={{ background: "var(--glow)", boxShadow: "0 0 12px var(--glow)" }} />
-                    <div className="flex items-center gap-2.5 px-3 py-2.5">
-                      <button type="button" onClick={() => toggleStep(s)} aria-label={fin ? `Reabrir ${s.title}` : `Concluir ${s.title}`} data-testid={`passo-check-${s.key}`} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition active:scale-90 ${fin ? "border-emerald bg-emerald/20 text-emerald shadow-[0_0_12px_-2px_var(--emerald)]" : "border-white/25 text-transparent hover:border-emerald hover:text-emerald/60"}`}><Check size={13} /></button>
+                    <div className="flex items-center gap-3 px-3 py-3">
+                      <span aria-hidden className="w-5 shrink-0 text-center font-mono text-[0.6rem] tabular-nums tracking-wider text-muted-foreground/50">{String(list.indexOf(s) + 1).padStart(2, "0")}</span>
+                      <button type="button" onClick={() => toggleStep(s)} aria-label={fin ? `Reabrir ${s.title}` : `Concluir ${s.title}`} data-testid={`passo-check-${s.key}`} className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition duration-300 active:scale-90 ${fin ? "border-emerald bg-emerald/20 text-emerald shadow-[0_0_14px_-2px_var(--emerald)]" : cur ? "border-violet/70 text-transparent shadow-[0_0_12px_-3px_var(--violet)] hover:border-emerald hover:text-emerald/60" : "border-white/20 text-transparent hover:border-emerald hover:text-emerald/60"}`}><Check size={13} /></button>
                       <button type="button" onClick={() => setOpenStep(on ? null : s.id)} aria-expanded={on} data-testid={`passo-${s.key}`} className="min-w-0 flex-1 text-left">
                         {cur && !on && <span className="mono-caps block !text-[0.58rem] !text-violet">Etapa atual</span>}
                         <span className={`block break-words text-sm ${fin ? "text-muted-foreground line-through decoration-white/20" : "font-medium"}`}>{s.title}</span></button>
-                      {s.status !== "todo" && <span className="flex shrink-0 items-center gap-1.5 text-[0.65rem] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--glow)", boxShadow: "0 0 8px var(--glow)" }} />{s.chaseDays && s.status === "doing" ? "Aguardando" : STATUS_LABEL[s.status]}</span>}
-                      <button type="button" onClick={() => setOpenStep(on ? null : s.id)} aria-label="Abrir detalhes" className="shrink-0 text-muted-foreground"><ChevronDown size={14} className={`transition ${on ? "rotate-180" : ""}`} /></button>
+                      {s.status !== "todo" && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.04] px-2 py-0.5 text-[0.6rem] uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--glow)", boxShadow: "0 0 8px var(--glow)" }} />{s.chaseDays && s.status === "doing" ? "Aguardando" : STATUS_LABEL[s.status]}</span>}
+                      <button type="button" onClick={() => setOpenStep(on ? null : s.id)} aria-label="Abrir detalhes" className={`shrink-0 text-muted-foreground transition duration-300 ${on ? "opacity-100" : "opacity-40 group-hover/passo:opacity-100"}`}><ChevronDown size={14} className={`transition ${on ? "rotate-180" : ""}`} /></button>
                     </div>
                     {on && <StepDetail key={s.id} s={s} ordered={ordered} acts={acts} />}
                   </div>); })}
