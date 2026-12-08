@@ -101,6 +101,14 @@ export async function replaceSetup(clientId: string, projectId: string, playbook
   return "atualizado";
 }
 
+/** Puxa do roteiro (playbook) só o que falta neste cliente: passos e etapas novos. Não mexe em nada que já existe. Devolve quantos passos entraram. */
+export async function syncMissingSteps(clientId: string, projectId: string): Promise<number> {
+  const have = (must(await supabase.from("client_setup").select("key").eq("client_id", clientId)) as { key: string }[]).map((r) => r.key);
+  const rows = missingRows(await templateFor(clientId, projectId), have).map((r) => ({ ...r, client_id: clientId }));
+  if (rows.length) must(await supabase.from("client_setup").insert(rows).select("id"));
+  return rows.length;
+}
+
 /** Aplica o roteiro padrão atual em todos os clientes: cria onde não há e atualiza onde há o antigo. */
 export async function applyDefaultToAll(clientIds: string[], projectId: string): Promise<{ created: number; updated: number; failed: number }> {
   const out = { created: 0, updated: 0, failed: 0 };
@@ -115,6 +123,7 @@ export function useSetupActions(clientId: string, projectId: string) {
   return {
     seed: useMutation({ mutationFn: () => seedSetup(clientId, projectId), onSuccess: refresh }),
     /** Troca o roteiro do cliente por outro (null = padrão do projeto), mantendo o andamento dos passos que continuam. */
+    syncMissing: useMutation({ mutationFn: () => syncMissingSteps(clientId, projectId), onSuccess: refresh }),
     switchPlaybook: useMutation({ mutationFn: (playbookId: string | null) => replaceSetup(clientId, projectId, playbookId), onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["clients"] })]) }),
     setStatus: useMutation({ mutationFn: async (v: { id: string; status: SetupStatus }) => { must(await supabase.from("client_setup").update({ status: v.status, done_at: v.status === "done" ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     chase: useMutation({ mutationFn: (id: string) => addChase(id), onSuccess: refresh }),

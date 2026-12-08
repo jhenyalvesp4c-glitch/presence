@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Lightbulb, Loader2, Plus, RotateCcw, Rocket, Trash2 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useClients } from "@/lib/data/clients";
 import { useSetupPlaybookActions, type SetupPlaybook } from "@/lib/data/setup-playbooks";
 import { useSetupTemplate, useSetupTemplateActions } from "@/lib/data/setup-templates";
 import { SETUP_TEMPLATE, sanitizeTemplate, type SetupPhaseDef } from "@/lib/setup";
@@ -14,9 +15,23 @@ const rk = () => Math.random().toString(36).slice(2, 7);
 const clone = (p: SetupPhaseDef[]): SetupPhaseDef[] => p.map((x) => ({ ...x, steps: x.steps.map((s) => ({ ...s })) }));
 
 export function SetupTemplateEditor({ projectId, onClose }: { projectId: string; onClose: () => void }) {
-  const q = useSetupTemplate(projectId), acts = useSetupTemplateActions(projectId);
+  const q = useSetupTemplate(projectId), acts = useSetupTemplateActions(projectId), clients = useClients(projectId).data ?? [];
+  const [asking, setAsking] = useState(false);
+  const n = clients.filter((c) => !c.setupPlaybookId).length;
   if (q.isPending) return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}><DialogContent className="max-w-sm border-white/10 bg-background" aria-describedby={undefined}><DialogTitle className="sr-only">Carregando</DialogTitle><p className="py-6 text-center text-sm text-muted-foreground"><Loader2 size={14} className="mr-2 inline animate-spin" />Carregando…</p></DialogContent></Dialog>;
-  return <Editor key={q.dataUpdatedAt} initial={q.data?.phases.length ? q.data.phases : q.data?.custom ? SETUP_TEMPLATE : [{ id: "p-novo", name: "", tone: "cyan", goal: "", steps: [{ key: "t-novo", title: "", hint: "" }] }]} custom={!!q.data?.custom} onClose={onClose} save={(p) => acts.save.mutate(p, { onSuccess: (r) => { toast.success(r.total ? `Padrão salvo e aplicado em ${r.total} ${r.total === 1 ? "cliente" : "clientes"}${r.failed ? ` (${r.failed} com erro)` : ""}` : "Padrão do projeto salvo"); onClose(); }, onError: (e) => toast.error((e as Error).message) })} reset={() => acts.reset.mutate(undefined, { onSuccess: (r) => toast.success(r.total ? `Modelo inicial restaurado em ${r.total} ${r.total === 1 ? "cliente" : "clientes"}` : "Modelo inicial restaurado"), onError: (e) => toast.error((e as Error).message) })} busy={acts.save.isPending || acts.reset.isPending} />;
+  if (asking) return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-md rounded-[2rem] border-white/10 bg-[oklch(0.14_0.035_265/0.92)] backdrop-blur-2xl" aria-describedby={undefined} data-testid="implantacao-aplicar">
+        <DialogTitle className="font-display text-lg font-semibold">Padrão salvo. Alterar para todos?</DialogTitle>
+        <p className="text-sm leading-relaxed text-muted-foreground">Os clientes <b className="text-foreground">novos</b> já nascem com o padrão atualizado. {n > 0 ? <>Quer também alterar os {n} {n === 1 ? "cliente atual" : "clientes atuais"}? Eles passam para o roteiro novo, mantendo o andamento dos passos que continuam.</> : "Você ainda não tem clientes neste padrão."}</p>
+        <p className="text-xs text-muted-foreground">Se preferir, deixe como está e puxe só o que falta dentro de cada cliente, na aba Implantação.</p>
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} disabled={acts.applyAll.isPending} data-testid="implantacao-so-novos" className="rounded-full border border-white/15 px-5 py-2 text-sm text-muted-foreground transition hover:text-foreground">Só para novos</button>
+          {n > 0 && <button type="button" disabled={acts.applyAll.isPending} data-testid="implantacao-aplicar-todos" onClick={() => acts.applyAll.mutate(undefined, { onSuccess: (r) => { toast.success(`Alterado em ${r.total} ${r.total === 1 ? "cliente" : "clientes"}${r.failed ? ` (${r.failed} com erro)` : ""}`); onClose(); }, onError: (e) => toast.error((e as Error).message) })} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-violet px-6 py-2 text-sm font-semibold text-background disabled:opacity-60">{acts.applyAll.isPending && <Loader2 size={13} className="animate-spin" />}Alterar para todos ({n})</button>}
+        </div>
+      </DialogContent>
+    </Dialog>);
+  return <Editor key={q.dataUpdatedAt} initial={q.data?.phases.length ? q.data.phases : q.data?.custom ? SETUP_TEMPLATE : [{ id: "p-novo", name: "", tone: "cyan", goal: "", steps: [{ key: "t-novo", title: "", hint: "" }] }]} custom={!!q.data?.custom} onClose={onClose} save={(p) => acts.save.mutate(p, { onSuccess: () => { toast.success("Padrão do projeto salvo (clientes atuais não mudaram)"); setAsking(true); }, onError: (e) => toast.error((e as Error).message) })} reset={() => acts.reset.mutate(undefined, { onSuccess: () => { toast.success("Modelo inicial restaurado (clientes atuais não mudaram)"); onClose(); }, onError: (e) => toast.error((e as Error).message) })} busy={acts.save.isPending || acts.reset.isPending} />;
 }
 
 /** Editor de um roteiro alternativo (criar ou editar): tem nome próprio e não altera clientes que já existem. */
@@ -80,7 +95,7 @@ function Editor({ initial, custom, onClose, save, reset, busy, alt }: { initial:
 
           <div className="sticky -bottom-6 -mx-7 mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[oklch(0.14_0.035_265/0.92)] px-7 pb-5 pt-4 backdrop-blur-xl">
             {alt ? <button onClick={() => { if (alt.remove && window.confirm("Excluir este roteiro? Clientes que já usam ele mantêm os passos que têm.")) alt.remove(); }} disabled={busy || !alt.remove} className="flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-destructive disabled:opacity-0"><Trash2 size={12} /> Excluir roteiro</button> : <button onClick={() => { if (window.confirm("Voltar ao modelo inicial? O padrão que você salvou será apagado (clientes que já têm roteiro não mudam).")) reset(); }} disabled={busy || !custom} className="flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground disabled:opacity-40"><RotateCcw size={12} /> Restaurar modelo inicial</button>}
-            {!alt && <p className="mr-auto max-w-xs text-[0.68rem] leading-snug text-muted-foreground">Ao salvar, o padrão vale para <b className="text-foreground">todos os clientes</b>: os novos já nascem com ele e os atuais são atualizados, mantendo o andamento dos passos que continuam.</p>}
+            {!alt && <p className="mr-auto max-w-xs text-[0.68rem] leading-snug text-muted-foreground">Ao salvar, os clientes <b className="text-foreground">novos</b> já nascem com o padrão. Para os atuais, você escolhe depois se quer alterar todos ou só puxar o que falta em cada cliente.</p>}
             <div className="flex items-center gap-2"><button onClick={onClose} disabled={busy} className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Cancelar</button><button onClick={() => save(phases, pbName)} disabled={busy || !valid || (!!alt && !pbName.trim())} data-testid="modelo-salvar" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-violet px-6 py-2.5 text-sm font-semibold text-background shadow-[0_0_32px_-8px_var(--cyan)] transition active:scale-[0.97] disabled:opacity-40 disabled:shadow-none">{busy ? <Loader2 size={14} className="animate-spin" /> : null} Salvar como padrão</button></div>
           </div>
         </div>

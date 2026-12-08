@@ -27,12 +27,13 @@ export async function applyToAllClients(projectId: string): Promise<{ total: num
 export function useSetupTemplateActions(projectId: string) {
   const qc = useQueryClient(), refresh = () => Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["client-setup"] }), qc.invalidateQueries({ queryKey: ["clients"] })]);
   return {
-    /** Salvar o padrão já aplica em todos os clientes (novos já nascem com ele). */
+    /** Salvar o padrão vale só para clientes NOVOS. Aplicar nos atuais é uma escolha à parte (`applyAll`). */
     save: useMutation({ mutationFn: async (phases: SetupPhaseDef[]) => {
       const clean = sanitizeTemplate(phases); if (!clean) throw new Error("O roteiro precisa de ao menos uma fase com um passo.");
       must(await supabase.from("setup_templates").upsert({ project_id: projectId, phases: clean, updated_at: new Date().toISOString() }, { onConflict: "user_id,project_id" }).select("id"));
-      return applyToAllClients(projectId);
     }, onSuccess: refresh }),
-    reset: useMutation({ mutationFn: async () => { must(await supabase.from("setup_templates").delete().eq("project_id", projectId).select("id")); return applyToAllClients(projectId); }, onSuccess: refresh }),
+    reset: useMutation({ mutationFn: async () => { must(await supabase.from("setup_templates").delete().eq("project_id", projectId).select("id")); }, onSuccess: refresh }),
+    /** Só quando a usuária escolhe: aplica o padrão atual em todos os clientes do projeto. */
+    applyAll: useMutation({ mutationFn: () => applyToAllClients(projectId), onSuccess: refresh }),
   };
 }

@@ -96,6 +96,9 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
       {!!tpl.data?.phases.length && <button onClick={() => acts.seed.mutate(undefined, { onSuccess: () => toast.success("Roteiro criado"), onError: (e) => toast.error(`Não consegui criar: ${(e as Error).message}`) })} disabled={acts.seed.isPending} className="rounded-full bg-gradient-to-r from-cyan to-violet px-5 py-2 text-sm font-semibold text-background disabled:opacity-60">Criar roteiro</button>}
     </div>);
 
+  // o que o playbook (do cliente) tem e este cliente ainda não: passos e etapas novos
+  const tplPhases = (curPb ? pbs.find((p) => p.id === curPb)?.phases : tpl.data?.phases) ?? [], have = new Set(steps.map((s) => s.key));
+  const missing = tplPhases.reduce((n, ph) => n + ph.steps.filter((s) => !have.has(s.key)).length, 0), missingPhases = tplPhases.filter((ph) => ph.steps.some((s) => !have.has(s.key)) && !steps.some((s) => s.phase === ph.name)).length;
   const complete = prog.total > 0 && prog.pct === 100, currentPhase = prog.next?.phase ?? null;
   const toggleStep = (s: SetupStep) => acts.setStatus.mutate({ id: s.id, status: isFinished(s.status) ? "todo" : "done" }, { onError: err });
   const savePhaseName = () => { const to = phaseName.trim(); if (renaming && to && to !== renaming) acts.renamePhase.mutate({ from: renaming, to }, { onError: err }); setRenaming(null); };
@@ -110,6 +113,11 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
       </div>
       {pbs.length > 0 && <label className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[0.7rem] text-muted-foreground" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span>
         <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      {missing > 0 && <div className="flex items-center gap-3 rounded-2xl border border-cyan/25 bg-cyan/[0.06] px-3.5 py-2.5" data-testid="implantacao-faltam">
+        <Sparkles size={15} className="shrink-0 text-cyan" />
+        <p className="min-w-0 flex-1 text-xs leading-snug text-muted-foreground"><b className="text-foreground">O playbook tem {missing} {missing === 1 ? "passo" : "passos"} que este cliente ainda não tem</b>{missingPhases > 0 ? ` (${missingPhases} ${missingPhases === 1 ? "etapa nova" : "etapas novas"})` : ""}. O que já existe não muda.</p>
+        <button type="button" disabled={acts.syncMissing.isPending} onClick={() => acts.syncMissing.mutate(undefined, { onSuccess: (n) => toast.success(n ? `${n} ${n === 1 ? "passo adicionado" : "passos adicionados"} do playbook` : "Já está tudo em dia"), onError: err })} data-testid="implantacao-puxar" className="shrink-0 rounded-full border border-cyan/40 px-3 py-1 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50">{acts.syncMissing.isPending ? "Puxando…" : "Puxar o que falta"}</button>
+      </div>}
       {complete && <div className="flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/10 p-3" data-testid="implantacao-completa"><Trophy size={20} className="text-emerald" /><p className="text-sm font-semibold text-emerald">Implantação concluída</p></div>}
 
       <ol className="space-y-2.5">
