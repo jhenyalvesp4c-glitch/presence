@@ -41,6 +41,7 @@ import { ClientsPreview } from "@/components/ClientsPreview";
 import { SetupSummary } from "@/components/SetupGuide";
 import { MAX_PENDING, readPending, sizeLabel, toPending, type Pending } from "@/lib/brain-files";
 import { signedUrls } from "@/lib/data/brain";
+import { useSetupPlaybooks } from "@/lib/data/setup-playbooks";
 import { useAllClients, useSetClientNote, useClientActions, useClientExtras, useClientLinks, useClients, useFreeMeetings, useProjectDossiers } from "@/lib/data/clients";
 import { Linkified } from "@/components/Linkified";
 import { useQuickRecording } from "@/lib/quick-recording";
@@ -453,7 +454,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
       </>)}
 
       {importing && <ImportDossiers dossiers={dossiers} existing={new Set(clients.map((c) => c.dossierId).filter((x): x is string => !!x))} onClose={() => setImporting(false)} onImport={(list) => acts.importDossiers.mutate(list, { onSuccess: (n) => { setImporting(false); toast.success(`${n} cliente${n === 1 ? "" : "s"} criado${n === 1 ? "" : "s"} a partir dos dossiês`); }, onError: err })} busy={acts.importDossiers.isPending} />}
-      {form && <ClientForm key={form.edit?.id ?? "novo"} initial={form.edit} dossiers={dossiers} busy={acts.save.isPending} onClose={() => setForm(null)} onSave={(c) => acts.save.mutate(c, { onSuccess: (id) => { setForm(null); if (id) { setSelId(String(id)); setTab("tar"); } toast.success(c.id ? "Cliente atualizado" : "Cliente cadastrado"); }, onError: err })} />}
+      {form && <ClientForm key={form.edit?.id ?? "novo"} projectId={projectId} initial={form.edit} dossiers={dossiers} busy={acts.save.isPending} onClose={() => setForm(null)} onSave={(c) => acts.save.mutate(c, { onSuccess: (id) => { setForm(null); if (id) { setSelId(String(id)); setTab("tar"); } toast.success(c.id ? "Cliente atualizado" : "Cliente cadastrado"); }, onError: err })} />}
     </div>
   );
 }
@@ -987,9 +988,10 @@ function LogTab({ client, log, acts, err }: { client: Client; log: import("@/lib
   );
 }
 
-function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Client | null; dossiers: { id: string; name: string }[]; busy: boolean; onClose: () => void; onSave: (c: Omit<Client, "id" | "projectId"> & { id?: string | undefined }) => void }) {
+function ClientForm({ projectId, initial, dossiers, busy, onClose, onSave }: { projectId: string; initial: Client | null; dossiers: { id: string; name: string }[]; busy: boolean; onClose: () => void; onSave: (c: Omit<Client, "id" | "projectId"> & { id?: string | undefined }) => void }) {
   const [f, setF] = useState<Omit<Client, "id" | "projectId">>(initial ? { dossierId: initial.dossierId, name: initial.name, segment: initial.segment, contactName: initial.contactName, email: initial.email, phone: initial.phone, docNumber: initial.docNumber, status: initial.status, plan: initial.plan, monthlyValue: initial.monthlyValue, contractEnd: initial.contractEnd, notes: initial.notes, whatsappUrl: initial.whatsappUrl ?? "" } : BLANK);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const pbs = useSetupPlaybooks(projectId).data ?? [];
 
   const inp = "cf-input";
   const lab = (t: string, node: React.ReactNode) => <label className="cf-field block space-y-1.5"><span className="cf-label mono-caps">{t}</span>{node}</label>;
@@ -1034,6 +1036,13 @@ function ClientForm({ initial, dossiers, busy, onClose, onSave }: { initial: Cli
                       ))}
                     </div>
                   </motion.div>
+                  {!initial && pbs.length > 0 && <motion.div variants={rise} data-testid="cliente-roteiro">
+                    <span className="cf-label mono-caps">Roteiro de implantação</span>
+                    <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Roteiro de implantação">
+                      {[{ id: null as string | null, name: "Padrão do projeto" }, ...pbs].map((o) => { const on = (f.setupPlaybookId ?? null) === o.id; return (
+                        <button key={o.id ?? "padrao"} type="button" role="radio" aria-checked={on} onClick={() => set("setupPlaybookId", o.id)} data-testid={`cliente-roteiro-${o.id ?? "padrao"}`} className={`rounded-full border px-3.5 py-1.5 text-xs transition duration-300 ${on ? "border-cyan/60 bg-cyan/10 text-foreground shadow-[0_0_18px_-6px_var(--cyan)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>{o.name}</button>); })}
+                    </div>
+                  </motion.div>}
                   <motion.div variants={rise}>
                     {lab("Grupo do WhatsApp (link de convite)", <span className="cf-wa"><input value={f.whatsappUrl ?? ""} onChange={(e) => set("whatsappUrl", e.target.value)} placeholder="https://chat.whatsapp.com/…  ou whatsapp://chat?code=…" data-testid="cliente-whatsapp" className={inp} />{waOk && <Check className="cf-wa-ok" aria-label="Link válido" />}</span>)}
                     {(f.whatsappUrl ?? "").trim() && !waOk && <p className="mt-1 text-[0.7rem] text-destructive">Esse não parece um link do WhatsApp (chat.whatsapp.com, wa.me ou whatsapp://).</p>}

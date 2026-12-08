@@ -8,6 +8,8 @@ import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2,
 
 import { ChasePanel } from "@/components/ChasePanel";
 import { Ring } from "@/components/finance/charts";
+import { useClients } from "@/lib/data/clients";
+import { useSetupPlaybooks } from "@/lib/data/setup-playbooks";
 import { useClientSetup, useSetupActions } from "@/lib/data/client-setup";
 import { useSetupTemplate, useSetupTemplateActions } from "@/lib/data/setup-templates";
 import { STATUS_LABEL, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
@@ -75,6 +77,7 @@ function StepDetail({ s, ordered, acts }: { s: SetupStep; ordered: SetupStep[]; 
 /** Implantação na ficha do cliente, organizada por etapas. */
 export function SetupSummary({ clientId, projectId }: { clientId: string; clientName?: string; projectId: string }) {
   const q = useClientSetup(clientId), acts = useSetupActions(clientId, projectId), tpl = useSetupTemplate(projectId), tplActs = useSetupTemplateActions(projectId);
+  const pbs = useSetupPlaybooks(projectId).data ?? [], curPb = (useClients(projectId).data ?? []).find((c) => c.id === clientId)?.setupPlaybookId ?? null;
   const steps = q.data ?? [], prog = useMemo(() => progressOf(steps), [steps]);
   const ordered = useMemo(() => [...steps].sort((a, b) => a.phaseIndex - b.phaseIndex || a.position - b.position), [steps]);
   const [openStep, setOpenStep] = useState<string | null>(null), [phases, setPhases] = useState<Record<string, boolean>>({}), [adding, setAdding] = useState<Record<string, string>>({});
@@ -105,6 +108,8 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
         <div className="min-w-0 flex-1"><p className="mono-caps">Implantação</p><p className="font-display text-base font-semibold">{prog.finished} de {prog.total} passos</p>{prog.next ? <p className="truncate text-xs text-muted-foreground">Próximo: {prog.next.title}</p> : <p className="text-xs text-emerald">Tudo concluído</p>}</div>
         <button onClick={() => { if (!window.confirm("Usar o roteiro deste cliente como padrão do projeto? Os próximos clientes começam com estas etapas, passos e \"como fazer\" (sem status nem anotações).")) return; tplActs.save.mutate(templateFromSteps(steps), { onSuccess: () => toast.success("Padrão do projeto salvo. Os próximos clientes já começam com ele."), onError: (e) => toast.error(`Não consegui salvar o padrão: ${(e as Error).message}`) }); }} disabled={tplActs.save.isPending} data-testid="implantacao-salvar-padrao" title="Usar o roteiro deste cliente como padrão do projeto" className="flex shrink-0 items-center gap-1.5 rounded-full border border-cyan/40 px-3 py-1.5 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50"><Sparkles size={11} /> Padrão</button>
       </div>
+      {pbs.length > 0 && <label className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[0.7rem] text-muted-foreground" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span>
+        <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       {complete && <div className="flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/10 p-3" data-testid="implantacao-completa"><Trophy size={20} className="text-emerald" /><p className="text-sm font-semibold text-emerald">Implantação concluída</p></div>}
 
       <ol className="space-y-2.5">

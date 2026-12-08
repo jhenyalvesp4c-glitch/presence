@@ -18,7 +18,7 @@ export const useSetupTemplate = (projectId: string) => useQuery({ queryKey: [...
 
 /** Aplica o padrão atual a TODOS os clientes do projeto (os que já têm roteiro mantêm o andamento dos passos que continuam). */
 export async function applyToAllClients(projectId: string): Promise<{ total: number; created: number; updated: number; failed: number }> {
-  const ids = (must(await supabase.from("clients").select("id").eq("project_id", projectId)) as { id: string }[]).map((c) => c.id);
+  const ids = (must(await supabase.from("clients").select("id").eq("project_id", projectId).is("setup_playbook_id", null)) as { id: string }[]).map((c) => c.id);
   if (!ids.length) return { total: 0, created: 0, updated: 0, failed: 0 };
   const { applyDefaultToAll } = await import("./client-setup");
   return { total: ids.length, ...(await applyDefaultToAll(ids, projectId)) };

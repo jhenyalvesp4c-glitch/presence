@@ -10,7 +10,8 @@ import { todayBR, dateBR } from "@/lib/clients";
 import { addDays } from "@/lib/central";
 import { buildPlan, sanitizeSteps, stepsKey, summarizePlan, type Playbook, type PlaybookStep, type RunInput, type StepKind } from "@/lib/playbooks";
 import { runPlaybook, type RunResult } from "@/lib/data/playbooks";
-import { SetupTemplateEditor } from "@/components/SetupTemplateEditor";
+import { SetupPlaybookEditor, SetupTemplateEditor } from "@/components/SetupTemplateEditor";
+import { useSetupPlaybooks, type SetupPlaybook } from "@/lib/data/setup-playbooks";
 import { DefaultTasksDialog } from "@/components/DefaultTasksDialog";
 import { useDefaultTemplate } from "@/lib/data/client-default-tasks";
 import { useClients } from "@/lib/data/clients";
@@ -23,7 +24,7 @@ const BLANK: RunInput = { clientName: "", contactName: "", email: "", phone: "",
 
 export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { projectId: string; onOpenClients: () => void; onOpenLibrary: () => void }) {
   const [run, setRun] = useState<Playbook | null>(null), [editTpl, setEditTpl] = useState(false), [editTasks, setEditTasks] = useState(false), tpl = useSetupTemplate(projectId), tasksTpl = useDefaultTemplate(projectId), clients = useClients(projectId).data ?? [];
-  const pbs = usePlaybooks(projectId).data ?? [], [edit, setEdit] = useState<Playbook | "novo" | null>(null);
+  const pbs = usePlaybooks(projectId).data ?? [], [edit, setEdit] = useState<Playbook | "novo" | null>(null), altPbs = useSetupPlaybooks(projectId).data ?? [], [editAlt, setEditAlt] = useState<SetupPlaybook | "novo" | null>(null);
   const nPh = tpl.data?.phases.length ?? 0, nSt = (tpl.data?.phases ?? []).reduce((a, p) => a + p.steps.length, 0);
   return (
     <div className="relative space-y-5" data-testid="playbooks"><FinBackdrop />
@@ -52,6 +53,20 @@ export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { pro
             <p className="mt-4 flex items-center gap-2 text-sm text-violet"><Pencil size={14} /> Editar padrão</p>
           </button>
         </Tilt>
+        {altPbs.map((a) => <Tilt key={a.id} max={8}>
+          <button onClick={() => setEditAlt(a)} data-testid={`roteiro-alt-${a.id}`} className="ex-card block w-full p-5 text-left" style={{ "--rail": "var(--emerald)" } as CSSProperties}>
+            <div className="flex items-start gap-4"><span className="icon-tile h-14 w-14 shrink-0 !rounded-2xl shadow-[0_0_28px_-6px_var(--glow)]" style={tint("emerald")}><Rocket size={24} /></span><div className="min-w-0"><p className="mono-caps">Roteiro alternativo</p><h3 className="font-display text-xl font-semibold">{a.name}</h3><p className="mt-1 text-xs text-muted-foreground">{a.description || "Escolha este roteiro ao criar um cliente."}</p></div></div>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center">{[["Fases", a.phases.length], ["Passos", a.phases.reduce((n, p) => n + p.steps.length, 0)]].map(([l, n]) => <div key={String(l)} className="rounded-xl border border-white/10 bg-black/20 py-2"><p className="font-display text-lg font-semibold tabular-nums">{String(n)}</p><p className="text-[0.6rem] text-muted-foreground">{String(l)}</p></div>)}</div>
+            <p className="mt-4 flex items-center gap-2 text-sm text-emerald"><Pencil size={14} /> Editar roteiro</p>
+          </button>
+        </Tilt>)}
+        <Tilt max={8}>
+          <button onClick={() => setEditAlt("novo")} data-testid="roteiro-alt-novo" className="ex-card flex min-h-[11rem] w-full flex-col items-center justify-center gap-2 border-dashed p-5 text-center" style={{ "--rail": "var(--emerald)" } as CSSProperties}>
+            <span className="icon-tile h-12 w-12 !rounded-full" style={tint("emerald")}><Plus size={20} /></span>
+            <p className="font-display text-base font-semibold">Novo roteiro de implantação</p>
+            <p className="max-w-[16rem] text-xs text-muted-foreground">Crie outra versão e escolha qual usar ao cadastrar cada cliente.</p>
+          </button>
+        </Tilt>
         <Tilt max={8}>
           <button onClick={() => setEditTasks(true)} data-testid="tarefas-padrao-editar" className="ex-card block w-full p-5 text-left" style={{ "--rail": "var(--cyan)" } as CSSProperties}>
             <div className="flex items-start gap-4"><span className="icon-tile h-14 w-14 shrink-0 !rounded-2xl shadow-[0_0_28px_-6px_var(--glow)]" style={tint("cyan")}><ClipboardList size={24} /></span><div className="min-w-0"><p className="mono-caps">{tasksTpl.data?.saved ? "Padrão salvo" : "Modelo inicial"}</p><h3 className="font-display text-xl font-semibold">Tarefas padrão do cliente</h3><p className="mt-1 text-xs text-muted-foreground">As tarefas que todo cliente novo recebe (implantar, enviar acessos, criar usuários…). Depois você edita em cada cliente. É o mesmo modelo do botão “Tarefas padrão” em Clientes.</p></div></div>
@@ -62,6 +77,7 @@ export function PlaybooksView({ projectId, onOpenClients, onOpenLibrary }: { pro
         <button type="button" onClick={() => setEdit("novo")} data-testid="playbook-novo" className="group grid min-h-[12rem] place-items-center rounded-[1.25rem] border border-dashed border-white/15 p-5 text-center text-xs text-muted-foreground transition hover:-translate-y-0.5 hover:border-cyan/50 hover:text-foreground active:scale-[.99]"><span><span className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-full border border-white/15 text-cyan transition group-hover:scale-110 group-hover:shadow-[0_0_20px_-4px_var(--cyan)]"><Plus size={18} /></span><b className="block text-sm text-foreground">Novo playbook</b>Fechamento do mês, renovação, projeto… Monte o seu, ou diga o processo ao Orion.</span></button>
       </div>
       {edit && <PlaybookEditor key={edit === "novo" ? "novo" : edit.id} playbook={edit === "novo" ? null : edit} projectId={projectId} onClose={() => setEdit(null)} />}
+      {editAlt && <SetupPlaybookEditor key={editAlt === "novo" ? "novo" : editAlt.id} projectId={projectId} playbook={editAlt === "novo" ? null : editAlt} onClose={() => setEditAlt(null)} />}
       {editTpl && <SetupTemplateEditor projectId={projectId} onClose={() => setEditTpl(false)} />}
       {editTasks && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setEditTasks(false)} />}
       {run && <RunDialog key={run.id} playbook={run} projectId={projectId} onClose={() => setRun(null)} onOpenClients={() => { setRun(null); onOpenClients(); }} onOpenLibrary={() => { setRun(null); onOpenLibrary(); }} />}

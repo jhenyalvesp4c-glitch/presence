@@ -11,6 +11,8 @@ vi.mock("@/lib/data/client-setup", () => ({
   useSetupActions: () => ({ seed: m(), setStatus: m(), setNote: m(), addStep: m(), rename: m(), setHint: m(), move: m(), renamePhase: m(), removePhase: m(), addPhase: m(), remove: m(), chase: m(), request: m(), receive: m(), unchase: m(), unrequest: m(), setChase: m() }),
 }));
 vi.mock("@/lib/data/setup-templates", () => ({ useSetupTemplate: () => ({ data: { phases: [], custom: false }, isPending: false }), useSetupTemplateActions: () => ({ save: m() }) }));
+vi.mock("@/lib/data/setup-playbooks", () => ({ useSetupPlaybooks: () => ({ data: [] }) }));
+vi.mock("@/lib/data/clients", () => ({ useClients: () => ({ data: [] }) }));
 
 describe("Implantação direto na ficha", () => {
   it("mostra as etapas e abre o passo ali mesmo (sem modo guiado)", async () => {

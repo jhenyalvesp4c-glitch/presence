@@ -1,7 +1,7 @@
 /** Roteiro de implantação do cliente (client_setup): passos com status e anotação. Só as linhas do dono. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { chaseInfo, missingRows, planReplace, stepSince, type SetupStatus, type SetupStep } from "../setup";
+import { chaseInfo, missingRows, planReplace, stepSince, type SetupPhaseDef, type SetupStatus, type SetupStep } from "../setup";
 import { factoryTemplate, loadSetupTemplate } from "./setup-templates";
 import { must, supabase } from "./db";
 
@@ -68,22 +68,31 @@ export async function addChase(stepId: string): Promise<void> {
 }
 
 /** Cria os passos que faltam do modelo (idempotente). Usado pelo botão "Criar roteiro" e pelo playbook. */
-export async function seedSetup(clientId: string, projectId: string): Promise<number> {
+/** Modelo do cliente: o roteiro alternativo escolhido (ou já gravado no cliente) ou o padrão do projeto. */
+async function templateFor(clientId: string, projectId: string, playbookId?: string | null): Promise<SetupPhaseDef[]> {
+  let pb = playbookId;
+  if (pb === undefined) pb = ((must(await supabase.from("clients").select("setup_playbook_id").eq("id", clientId).limit(1)) as { setup_playbook_id: string | null }[])[0]?.setup_playbook_id) ?? null;
+  if (pb) { const { loadSetupPlaybook } = await import("./setup-playbooks"); const t = await loadSetupPlaybook(pb).catch(() => null); if (t?.length) return t; }
+  return (await loadSetupTemplate(projectId).catch(() => null)) ?? factoryTemplate(projectId);
+}
+export async function seedSetup(clientId: string, projectId: string, playbookId?: string | null): Promise<number> {
   const have = (must(await supabase.from("client_setup").select("key").eq("client_id", clientId)) as { key: string }[]).map((r) => r.key);
   // só cria o modelo num cliente sem roteiro: quem já tem (e editou, apagou ou acrescentou passos) não recebe de volta o que apagou
   if (have.length) return 0;
-  // o padrão do projeto (se a usuária configurou) vale no lugar do modelo de fábrica
-  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? factoryTemplate(projectId);
+  if (playbookId !== undefined) must(await supabase.from("clients").update({ setup_playbook_id: playbookId }).eq("id", clientId).select("id"));
+  // o roteiro escolhido (ou o padrão do projeto, se a usuária configurou) vale no lugar do modelo de fábrica
+  const template = await templateFor(clientId, projectId, playbookId);
   const rows = missingRows(template, have).map((r) => ({ ...r, client_id: clientId }));
   if (rows.length) must(await supabase.from("client_setup").insert(rows).select("id"));
   return rows.length;
 }
 
 /** Troca o roteiro de UM cliente pelo modelo padrão atual, preservando o andamento dos passos que continuam. */
-export async function replaceSetup(clientId: string, projectId: string): Promise<"criado" | "atualizado"> {
+export async function replaceSetup(clientId: string, projectId: string, playbookId?: string | null): Promise<"criado" | "atualizado"> {
+  if (playbookId !== undefined) must(await supabase.from("clients").update({ setup_playbook_id: playbookId }).eq("id", clientId).select("id"));
   const existing = must(await supabase.from("client_setup").select("id, key, status, note").eq("client_id", clientId)) as { id: string; key: string; status: SetupStatus; note: string }[];
   if (!existing.length) { await seedSetup(clientId, projectId); return "criado"; }
-  const template = (await loadSetupTemplate(projectId).catch(() => null)) ?? factoryTemplate(projectId);
+  const template = await templateFor(clientId, projectId);
   if (!template.length) return "atualizado"; // projeto sem roteiro próprio: não mexe nos passos que o cliente já tem
   const plan = planReplace(template, existing);
   await Promise.all(plan.update.map(async ({ id, ...v }) => { must(await supabase.from("client_setup").update({ ...v, updated_at: new Date().toISOString() }).eq("id", id).select("id")); }));
@@ -105,6 +114,8 @@ export function useSetupActions(clientId: string, projectId: string) {
   const qc = useQueryClient(), refresh = () => Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["central"] })]);
   return {
     seed: useMutation({ mutationFn: () => seedSetup(clientId, projectId), onSuccess: refresh }),
+    /** Troca o roteiro do cliente por outro (null = padrão do projeto), mantendo o andamento dos passos que continuam. */
+    switchPlaybook: useMutation({ mutationFn: (playbookId: string | null) => replaceSetup(clientId, projectId, playbookId), onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["clients"] })]) }),
     setStatus: useMutation({ mutationFn: async (v: { id: string; status: SetupStatus }) => { must(await supabase.from("client_setup").update({ status: v.status, done_at: v.status === "done" ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     chase: useMutation({ mutationFn: (id: string) => addChase(id), onSuccess: refresh }),
     unchase: useMutation({ mutationFn: (v: { id: string; at?: string }) => removeChase(v.id, v.at), onSuccess: refresh }),
