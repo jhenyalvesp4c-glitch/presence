@@ -68,6 +68,7 @@ import { matchesTraining, trainingInfo, type PeriodF, type TrainingF } from "@/l
 import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
+import { WaitingPanel } from "@/components/WaitingPanel";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, CardHowTo, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
 
@@ -281,7 +282,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
           </span>
           </div>
           <div className="flex min-w-0 items-center gap-1.5 max-md:order-3 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:order-2 md:flex-wrap" role="group" aria-label="Filtrar pelas tarefas" data-testid="clientes-atencao">
-            {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"]] as const).map(([k, l, cls]) => (
+            {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"], ["aguardando", "Aguardando cliente", "text-violet border-violet/50"]] as const).map(([k, l, cls]) => (
               <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
                 className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
           </div>
@@ -399,6 +400,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>{su && su.total > 0 ? "Tarefa atual" : "Etapa atual"} · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
                                   <div className="mt-0.5 flex items-start gap-2"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold leading-snug" title={sp.next!.title}>{sp.next!.title}</p><StepDoneButton taskId={sp.next!.id} title={sp.next!.title} askWho={!!compCat && (() => { const x = allTasks.find((y) => y.id === sp.next!.id); return x?.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title)); })()} /></div>
                                   <CardNotes task={allTasks.find((x) => x.id === sp.next!.id) ?? { id: sp.next!.id }} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} only={su && su.total > 0 ? "task" : undefined} taskLabel={su && su.total > 0 ? "Aviso da tarefa" : undefined} />
+                                  {(() => { const wt = allTasks.find((x) => x.id === sp.next!.id); return wt ? <WaitingPanel task={wt} /> : null; })()}
                                   <p className="mt-1 flex items-center gap-0.5" aria-hidden>{sp.steps.map((x, k) => <i key={x.id} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald" : k + 1 === sp.current ? "bg-cyan shadow-[0_0_8px_var(--cyan)]" : "bg-white/15"}`} />)}</p>
                                   {sp.missing.length > 1 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={sp.missing.slice(1).map((x) => x.title).join(" · ")}>Depois: {sp.missing.slice(1, 3).map((x) => x.title).join(" · ")}{sp.missing.length > 3 ? ` · +${sp.missing.length - 3}` : ""}</p>}
                                 </>

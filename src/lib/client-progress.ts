@@ -4,18 +4,18 @@ export function clientTaskProgress(tasks: { client_id?: string | null | undefine
   return { total: mine.length, done, pct: mine.length ? Math.round((done / mine.length) * 100) : 0 };
 }
 
-export type TaskStats = { total: number; done: number; pending: number; overdue: number; today: number; pct: number };
-export type Attention = "todos" | "atrasadas" | "hoje" | "pendentes" | "sem" | "emdia";
-type T = { client_id?: string | null | undefined; done: boolean; due_date?: string | null | undefined };
+export type TaskStats = { total: number; done: number; pending: number; overdue: number; today: number; pct: number; waiting?: number };
+export type Attention = "todos" | "atrasadas" | "hoje" | "pendentes" | "sem" | "emdia" | "aguardando";
+type T = { client_id?: string | null | undefined; done: boolean; due_date?: string | null | undefined; waiting_since?: string | null | undefined };
 
 /** Situação das tarefas de um cliente: quantas pendentes, quantas atrasadas (data já passou) e quantas vencem hoje. */
 export function clientTaskStats(tasks: T[], clientId: string, todayIso: string): TaskStats {
   const mine = tasks.filter((t) => t.client_id === clientId), open = mine.filter((t) => !t.done), done = mine.length - open.length;
-  return { total: mine.length, done, pending: open.length, overdue: open.filter((t) => t.due_date && t.due_date < todayIso).length, today: open.filter((t) => t.due_date === todayIso).length, pct: mine.length ? Math.round((done / mine.length) * 100) : 0 };
+  return { total: mine.length, done, pending: open.length, overdue: open.filter((t) => t.due_date && t.due_date < todayIso).length, today: open.filter((t) => t.due_date === todayIso).length, waiting: open.filter((t) => !!t.waiting_since).length, pct: mine.length ? Math.round((done / mine.length) * 100) : 0 };
 }
 /** O cliente entra neste filtro de atenção? */
 export const matchesAttention = (s: TaskStats, a: Attention): boolean =>
-  a === "todos" || (a === "atrasadas" ? s.overdue > 0 : a === "hoje" ? s.today > 0 : a === "pendentes" ? s.pending > 0 : a === "sem" ? s.total === 0 : s.total > 0 && s.pending === 0);
+  a === "todos" || (a === "atrasadas" ? s.overdue > 0 : a === "hoje" ? s.today > 0 : a === "pendentes" ? s.pending > 0 : a === "aguardando" ? (s.waiting ?? 0) > 0 : a === "sem" ? s.total === 0 : s.total > 0 && s.pending === 0);
 /** Momento da tarefa aberta com data mais próxima do cliente: vencida, de hoje ou futura, reuniões e treinamentos marcados incluídos ("AAAA-MM-DDTHH:MM"; sem hora vale o fim do dia); null se nenhuma tarefa aberta tem data. */
 export function urgentKey(tasks: (T & { due_time?: string | null | undefined })[], clientId: string, _todayIso?: string): string | null {
   let best: string | null = null;

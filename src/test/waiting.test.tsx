@@ -1,0 +1,60 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { clientTaskStats, matchesAttention } from "@/lib/client-progress";
+import { countWaiting, waitingInfo } from "@/lib/waiting";
+
+const m = () => ({ mutate: vi.fn(), isPending: false });
+const acts = { start: m(), ok: m(), doubt: m(), cancel: m() };
+vi.mock("@/lib/data/tasks", () => ({ useWaitingActions: () => acts }));
+import { WaitingPanel } from "@/components/WaitingPanel";
+
+const NOW = new Date(2026, 11, 9, 12, 0, 0).getTime();
+const ago = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
+
+describe("waitingInfo", () => {
+  it("sem espera", () => { expect(waitingInfo({ waiting_since: null }, NOW).waiting).toBe(false); });
+  it("conta os dias e avisa quando passa do prazo", () => {
+    expect(waitingInfo({ waiting_since: ago(0) }, NOW).label).toBe("desde hoje");
+    expect(waitingInfo({ waiting_since: ago(1) }, NOW).label).toBe("há 1 dia");
+    const i = waitingInfo({ waiting_since: ago(3), waiting_days: 2 }, NOW);
+    expect(i.label).toBe("há 3 dias");
+    expect(i.due).toBe(true);
+    expect(waitingInfo({ waiting_since: ago(1), waiting_days: 2 }, NOW).due).toBe(false);
+    expect(waitingInfo({ waiting_since: ago(9) }, NOW).due).toBe(false);
+  });
+});
+
+describe("filtro aguardando", () => {
+  const tasks = [{ client_id: "a", done: false, waiting_since: ago(1) }, { client_id: "a", done: true, waiting_since: null }, { client_id: "b", done: false }];
+  it("só entra quem tem tarefa aberta esperando", () => {
+    expect(countWaiting(tasks, "a")).toBe(1);
+    expect(matchesAttention(clientTaskStats(tasks, "a", "2026-12-09"), "aguardando")).toBe(true);
+    expect(matchesAttention(clientTaskStats(tasks, "b", "2026-12-09"), "aguardando")).toBe(false);
+  });
+});
+
+describe("WaitingPanel", () => {
+  it("marca que respondi, com o prazo para lembrar", () => {
+    render(<WaitingPanel task={{ id: "t1", done: false }} />);
+    fireEvent.click(screen.getByTestId("aguardando-iniciar"));
+    fireEvent.change(screen.getByTestId("aguardando-texto"), { target: { value: "Não dá para importar" } });
+    fireEvent.change(screen.getByTestId("aguardando-dias"), { target: { value: "3" } });
+    fireEvent.click(screen.getByTestId("aguardando-confirmar"));
+    expect(acts.start.mutate).toHaveBeenCalledWith({ id: "t1", note: "Não dá para importar", days: 3 }, expect.anything());
+  });
+  it("mostra a espera e os dois desfechos", () => {
+    render(<WaitingPanel task={{ id: "t1", done: false, waiting_since: ago(3), waiting_days: 2, waiting_note: "Não dá" }} />);
+    expect(screen.getByTestId("aguardando-tempo").textContent).toBe("há 3 dias");
+    expect(screen.getByTestId("aguardando-cobrar")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("aguardando-ok"));
+    expect(acts.ok.mutate).toHaveBeenCalledWith("t1", expect.anything());
+    fireEvent.click(screen.getByTestId("aguardando-duvida"));
+    fireEvent.change(screen.getByTestId("aguardando-duvida-texto"), { target: { value: "E o WhatsApp antigo?" } });
+    fireEvent.click(screen.getByTestId("aguardando-duvida-ok"));
+    expect(acts.doubt.mutate).toHaveBeenCalledWith({ id: "t1", text: "E o WhatsApp antigo?" }, expect.anything());
+  });
+  it("não aparece em tarefa concluída", () => {
+    const { container } = render(<WaitingPanel task={{ id: "t1", done: true }} />);
+    expect(container.innerHTML).toBe("");
+  });
+});

@@ -43,6 +43,13 @@ export type Task = {
   /** Frente (tarefa-mãe): "par" = subtarefas ao mesmo tempo, "seq" = em ordem. Nulo = tarefa comum. */
   sub_mode?: "par" | "seq" | null;
   subtasks?: { id: string; title: string; done: boolean }[] | null;
+  /** "Aguardando o cliente": desde quando espero a resposta dele (nulo = não estou esperando). */
+  waiting_since?: string | null;
+  /** Depois de quantos dias lembrar de cobrar. */
+  waiting_days?: number | null;
+  /** O que respondi ao cliente. */
+  waiting_note?: string | null;
+  waiting_log?: unknown;
 };
 
 export type RoutineItem = {
