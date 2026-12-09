@@ -1,4 +1,5 @@
 /** Passo de espera da implantação: "Solicitei" → Aguardando → cobranças ("Cobrei") → "Recebi". Mostra quantas vezes e quando, e copia a mensagem pronta. */
+import { copyText } from "@/lib/clipboard";
 import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Pencil, Send, Undo2, X } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { agoLabel, chaseInfo } from "@/lib/setup";
 
 export const copyChaseMsg = (msg: string) => {
   if (!msg.trim()) { toast.info("Este passo ainda não tem mensagem pronta. Escreva uma em “Configurar cobrança”."); return; }
-  void navigator.clipboard?.writeText(msg).then(() => toast.success("Mensagem copiada"), () => toast.error("Não consegui copiar."));
+  void copyText(msg).then((ok) => (ok ? toast.success("Mensagem copiada") : toast.error("Não consegui copiar.")));
 };
 
 type Chase = { enabled: boolean; requested: boolean; requestedAt: string | null; count: number; last: string | null; due: boolean; msg: string };

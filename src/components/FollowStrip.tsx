@@ -1,4 +1,5 @@
 import { Check, Copy, Play, RotateCcw } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 import { toast } from "sonner";
 import { followInfo } from "@/lib/setup";
 
@@ -7,7 +8,7 @@ type Info = ReturnType<typeof followInfo>;
  *  Dia passado sem marcação fica âmbar; o dia de hoje pulsa em violeta. Só desenha se o passo tem acompanhamento. */
 export function FollowStrip({ info, msg, busy, onStart, onMark, onReset, compact }: { info: Info; msg: string; busy?: boolean; onStart: () => void; onMark: () => void; onReset?: () => void; compact?: boolean }) {
   if (!info.enabled) return null;
-  const copy = () => { void navigator.clipboard?.writeText(msg).then(() => toast.success("Mensagem do dia copiada"), () => toast.error("Não consegui copiar")); };
+  const copy = () => { void copyText(msg).then((ok) => (ok ? toast.success("Mensagem do dia copiada") : toast.error("Não consegui copiar"))); };
   const btn = "inline-flex items-center gap-1.5 rounded-full border border-violet/30 bg-violet/10 px-3 py-1 text-[0.7rem] font-medium text-violet transition hover:border-violet/60 hover:bg-violet/20 hover:shadow-[0_0_14px_-4px_var(--violet)] disabled:opacity-50";
   if (!info.started) return (
     <div data-testid="acompanhamento-iniciar" className="rounded-xl border border-dashed border-violet/25 bg-violet/[0.04] p-2.5" onClick={(e) => e.stopPropagation()}>

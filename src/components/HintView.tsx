@@ -1,5 +1,6 @@
 /** Mostra o "Como fazer" de um passo organizado em blocos (O que fazer / Onde / Ligar / Mensagem…), sem mudar o texto salvo.
  *  Formato: linhas "Rótulo: texto"; itens com "- " ou "• " (os do tipo "Campo: valor" viram linhas de formulário); blocos ``` viram caixas com botão Copiar. */
+import { copyText } from "@/lib/clipboard";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 
@@ -49,7 +50,7 @@ const dot = (b: Block) => <span aria-hidden className="mt-[0.45rem] h-1 w-1 shri
 
 function CodeBox({ code }: { code: { title: string; body: string } }) {
   const [done, setDone] = useState(false);
-  const copy = () => { void navigator.clipboard?.writeText(code.body).then(() => { setDone(true); setTimeout(() => setDone(false), 1600); }, () => undefined); };
+  const copy = () => { void copyText(code.body).then((ok) => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1600); } }); };
   return (
     <div className="overflow-hidden rounded-xl border border-white/10 bg-black/30" data-testid="como-fazer-texto">
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1"><span className="font-mono text-[0.58rem] uppercase tracking-[0.18em] text-muted-foreground">{code.title || "Texto"}</span>

@@ -2,6 +2,7 @@
  * Implantação do cliente: o roteiro aparece direto na ficha, organizado por etapas (fases), sem janela à parte.
  * Cada passo abre ali mesmo: como fazer, situação, solicitação/cobranças, anotações.
  */
+import { copyText } from "@/lib/clipboard";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, Pencil, Plus, Rocket, Sparkles, Trash2, Trophy, X } from "lucide-react";
@@ -47,7 +48,7 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
   const remove = () => { if (window.confirm(`Excluir o passo "${s.title}"?`)) acts.remove.mutate(s.id, { onError: err }); };
   const STS = ["todo", "doing", "blocked", "na"] as SetupStatus[], si = Math.max(0, STS.indexOf(s.status));
   const [howOpen, setHowOpen] = useState(openHow), [obsOpen, setObsOpen] = useState(false), [copied, setCopied] = useState(false);
-  const copyNote = () => { void navigator.clipboard?.writeText(note).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => toast.error("Não consegui copiar. Selecione o texto e copie à mão.")); };
+  const copyNote = () => { void copyText(note).then((ok) => { if (!ok) { toast.error("Não consegui copiar. Selecione o texto e copie à mão."); return; } setCopied(true); setTimeout(() => setCopied(false), 1600); }); };
   return (
     <div className="relative space-y-4 px-3.5 pb-3.5 pt-1" style={{ animation: "fin-rise .3s both", ...tint(TONE_OF[s.status]) }} data-testid={`passo-detalhe-${s.key}`}>
       <textarea value={title} rows={2} onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} onBlur={saveTitle} aria-label="Título do passo" className="w-full resize-none rounded-lg border border-transparent bg-transparent font-display text-[0.95rem] font-semibold leading-snug outline-none transition focus:border-violet/40" />

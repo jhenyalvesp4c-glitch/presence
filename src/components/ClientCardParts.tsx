@@ -1,4 +1,5 @@
 /** Ações rápidas dentro do card do cliente (sem abrir a ficha): concluir a etapa, criar tarefa e criar as tarefas padrão. */
+import { copyText } from "@/lib/clipboard";
 import { avisoWhen } from "@/lib/aviso-time";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, ChevronDown, Copy, Lightbulb, Pencil, Plus, Rocket, X } from "lucide-react";
@@ -102,7 +103,7 @@ export function CardNotes({ task, clientId, clientNote, clientNoteAt, only, task
   const stamp = () => { const d = new Date(), tag = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} · `; setTxt((v) => (v.trim() ? `${v.replace(/\s+$/, "")}\n${tag}` : tag)); };
   const has = edit === "etapa" ? !!stepNote : !!generalNote;
   const [more, setMore] = useState<{ etapa?: boolean; geral?: boolean }>({}), [copied, setCopied] = useState<"etapa" | "geral" | null>(null);
-  const copy = (which: "etapa" | "geral", text: string) => (e: MouseEvent) => { stop(e); void navigator.clipboard?.writeText(text).then(() => { setCopied(which); setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600); }, () => toast.error("Não consegui copiar. Abra o aviso e copie à mão.")); };
+  const copy = (which: "etapa" | "geral", text: string) => (e: MouseEvent) => { stop(e); void copyText(text).then((ok) => { if (!ok) { toast.error("Não consegui copiar. Abra o aviso e copie à mão."); return; } setCopied(which); setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600); }); };
   const strip = (which: "etapa" | "geral", text: string) => { const when = avisoWhen(which === "etapa" ? (step ? step.noteAt : task?.description_at) : clientNoteAt), long = text.length > 180 || text.split("\n").length > 4, expanded = !!more[which]; return (
     <div key={which} data-testid={`${which === "etapa" ? "etapa-aviso" : "aviso-geral"}-caixa`} className={`mt-2 rounded-lg border-l-2 px-2.5 py-1.5 transition ${which === "etapa" ? "border-amber/70 bg-amber/[0.08] hover:bg-amber/[0.14]" : "border-violet/70 bg-violet/[0.10] hover:bg-violet/[0.17]"}`}>
       <div className="flex items-start gap-2">
