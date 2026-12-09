@@ -8,12 +8,14 @@ import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2,
 
 import { HintView } from "@/components/HintView";
 import { ChasePanel } from "@/components/ChasePanel";
+import { FollowStrip } from "@/components/FollowStrip";
+import { followMsg } from "@/lib/data/client-setup";
 import { Ring } from "@/components/finance/charts";
 import { useClients } from "@/lib/data/clients";
 import { useSetupPlaybooks } from "@/lib/data/setup-playbooks";
 import { useClientSetup, useSetupActions } from "@/lib/data/client-setup";
 import { useSetupTemplate, useSetupTemplateActions } from "@/lib/data/setup-templates";
-import { ALOHA_PROJECT_ID, STATUS_LABEL, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
+import { ALOHA_PROJECT_ID, STATUS_LABEL, followInfo, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
 const TONE_OF: Record<SetupStatus, string> = { todo: "violet", doing: "pink", done: "emerald", blocked: "destructive", na: "muted-foreground" };
@@ -69,6 +71,10 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
           <button type="button" onClick={copyNote} disabled={!note.trim()} aria-label="Copiar observação" data-testid="passo-obs-copiar" className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10 disabled:opacity-30">{copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
         <textarea autoFocus={obsOpen && !note.trim()} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { saveNote(); if (!note.trim()) setObsOpen(false); }} rows={4} aria-label="Observação ou mensagem deste passo" placeholder="Escreva aqui a mensagem, o texto ou o que foi combinado. Depois é só copiar e colar no CRM." className="mt-1 min-h-[5.5rem] w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50" />
       </div>}
+      {s.followDays ? (() => { const fi = followInfo(s, Date.now()); return <FollowStrip info={fi} msg={followMsg(s.hint, fi.day)} busy={acts.followStart.isPending || acts.followMark.isPending}
+        onStart={() => acts.followStart.mutate({ id: s.id, days: s.followDays! }, { onSuccess: () => toast.success("Acompanhamento iniciado: hoje é o Dia 1"), onError: err })}
+        onMark={() => acts.followMark.mutate(s.id, { onSuccess: () => { toast.success("Dia marcado"); if (fi.marked.length + 1 >= fi.total) acts.setStatus.mutate({ id: s.id, status: "done" }, { onError: err }); }, onError: err })}
+        onReset={() => { if (window.confirm("Reiniciar o acompanhamento? Os dias marcados serão apagados.")) acts.followReset.mutate(s.id, { onError: err }); }} />; })() : null}
       {s.chaseDays
         ? <ChasePanel key={`${s.id}-${s.chaseLog.length}-${s.chaseDays}`} chaseDays={s.chaseDays} chaseMsg={s.chaseMsg} chaseLog={s.chaseLog} since={stepSince(ordered, s.id)} busy={busy}
           onRequest={() => acts.request.mutate(s.id, { onSuccess: () => toast.success("Solicitação registrada: aguardando"), onError: err })}

@@ -1,9 +1,9 @@
 /** Roteiro de implantação: fases e passos para colocar o sistema do cliente no ar, do zero. Regras puras (sem rede). */
 export type SetupStatus = "todo" | "doing" | "done" | "blocked" | "na";
 /** `chaseDays`: depois de quantos dias cobrar o cliente de novo (só em passos de espera); `chaseMsg`: texto pronto da cobrança. */
-export type SetupStepDef = { key: string; title: string; hint: string; chaseDays?: number; chaseMsg?: string };
+export type SetupStepDef = { key: string; title: string; hint: string; chaseDays?: number; chaseMsg?: string; followDays?: number };
 export type SetupPhaseDef = { id: string; name: string; tone: "cyan" | "violet" | "emerald" | "amber" | "pink"; goal: string; steps: SetupStepDef[] };
-export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg"> & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null; chaseDays: number | null; chaseMsg: string; chaseLog: string[]; createdAt: string };
+export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg" | "followDays"> & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null; chaseDays: number | null; chaseMsg: string; chaseLog: string[]; followDays?: number | null; followStartedAt?: string | null; followLog?: string[]; createdAt: string };
 
 /** Cobranças de um passo: quantas, a última e se já é hora de cobrar de novo.
  *  `since` = quando o passo virou o atual (criação do roteiro ou conclusão do passo anterior). */
@@ -104,8 +104,8 @@ export function progressOf(steps: SetupStep[]): SetupProgress {
 
 /** Linhas a inserir para o modelo (sem tocar no que já existe, que é identificado pela `key`). */
 export function missingRows(template: SetupPhaseDef[], existingKeys: Iterable<string>) {
-  const have = new Set(existingKeys), out: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
-  template.forEach((ph, pi) => ph.steps.forEach((s, si) => { if (!have.has(s.key)) out.push({ key: s.key, phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "" }); }));
+  const have = new Set(existingKeys), out: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string; follow_days: number | null }[] = [];
+  template.forEach((ph, pi) => ph.steps.forEach((s, si) => { if (!have.has(s.key)) out.push({ key: s.key, phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "", follow_days: s.followDays ?? null }); }));
   return out;
 }
 export const toneOfPhase = (name: string, index = 0): SetupPhaseDef["tone"] => SETUP_TEMPLATE.find((p) => p.name === name)?.tone ?? (["violet", "pink", "cyan", "amber", "emerald"] as const)[index % 5]!;
@@ -118,7 +118,7 @@ const rk = () => Math.random().toString(36).slice(2, 7);
 /** Valida um modelo salvo: cada fase precisa de nome e ao menos um passo com título; gera chaves únicas. `null` = inválido/vazio (usa o modelo de fábrica). */
 export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
   if (!Array.isArray(raw)) return null;
-  type P = { id?: unknown; name?: unknown; goal?: unknown; steps?: unknown }; type S = { key?: unknown; title?: unknown; hint?: unknown; chaseDays?: unknown; chaseMsg?: unknown };
+  type P = { id?: unknown; name?: unknown; goal?: unknown; steps?: unknown }; type S = { key?: unknown; title?: unknown; hint?: unknown; chaseDays?: unknown; chaseMsg?: unknown; followDays?: unknown };
   const out: SetupPhaseDef[] = [], keys = new Set<string>();
   for (const ph of (raw as P[]).slice(0, 30)) {
     if (!ph || typeof ph !== "object" || typeof ph.name !== "string" || !ph.name.trim() || !Array.isArray(ph.steps)) continue;
@@ -127,7 +127,8 @@ export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
       if (!st || typeof st !== "object" || typeof st.title !== "string" || !st.title.trim()) continue;
       let key = typeof st.key === "string" && st.key.trim() ? st.key.trim().slice(0, 60) : `t-${rk()}`; while (keys.has(key)) key = `t-${rk()}`;
       const cd = typeof st.chaseDays === "number" && Number.isInteger(st.chaseDays) && st.chaseDays >= 1 && st.chaseDays <= 30 ? st.chaseDays : undefined;
-      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 4000) : "", ...(cd ? { chaseDays: cd } : {}), ...(cd && typeof st.chaseMsg === "string" && st.chaseMsg.trim() ? { chaseMsg: st.chaseMsg.trim().slice(0, 500) } : {}) });
+      const fd = typeof st.followDays === "number" && Number.isInteger(st.followDays) && st.followDays >= 1 && st.followDays <= 30 ? st.followDays : undefined;
+      keys.add(key); steps.push({ key, title: st.title.trim().slice(0, 200), hint: typeof st.hint === "string" ? st.hint.slice(0, 4000) : "", ...(fd ? { followDays: fd } : {}), ...(cd ? { chaseDays: cd } : {}), ...(cd && typeof st.chaseMsg === "string" && st.chaseMsg.trim() ? { chaseMsg: st.chaseMsg.trim().slice(0, 500) } : {}) });
     }
     if (steps.length) out.push({ id: typeof ph.id === "string" && ph.id ? ph.id : `p-${out.length}`, name: ph.name.trim().slice(0, 80), tone: TONES[out.length % TONES.length]!, goal: typeof ph.goal === "string" ? ph.goal.slice(0, 200) : "", steps });
   }
@@ -137,7 +138,7 @@ export function sanitizeTemplate(raw: unknown): SetupPhaseDef[] | null {
 export function templateFromSteps(steps: SetupStep[]): SetupPhaseDef[] {
   const phases = new Map<string, SetupStep[]>(), order: string[] = [];
   for (const s of [...steps].sort((a, b) => a.phaseIndex - b.phaseIndex || a.position - b.position)) { if (!phases.has(s.phase)) { phases.set(s.phase, []); order.push(s.phase); } phases.get(s.phase)!.push(s); }
-  return order.map((name, i) => ({ id: `p-${i}`, name, tone: TONES[i % TONES.length]!, goal: goalOfPhase(name), steps: phases.get(name)!.map((s) => ({ key: s.key.startsWith("custom-") ? `t-${rk()}` : s.key, title: s.title, hint: s.hint, ...(s.chaseDays ? { chaseDays: s.chaseDays } : {}), ...(s.chaseDays && s.chaseMsg ? { chaseMsg: s.chaseMsg } : {}) })) }));
+  return order.map((name, i) => ({ id: `p-${i}`, name, tone: TONES[i % TONES.length]!, goal: goalOfPhase(name), steps: phases.get(name)!.map((s) => ({ key: s.key.startsWith("custom-") ? `t-${rk()}` : s.key, title: s.title, hint: s.hint, ...(s.followDays ? { followDays: s.followDays } : {}), ...(s.chaseDays ? { chaseDays: s.chaseDays } : {}), ...(s.chaseDays && s.chaseMsg ? { chaseMsg: s.chaseMsg } : {}) })) }));
 }
 
 export type SetupExisting = { id: string; key: string; status: SetupStatus; note: string };
@@ -145,13 +146,28 @@ export type SetupExisting = { id: string; key: string; status: SetupStatus; note
  *  cria os novos e apaga só os antigos que ninguém mexeu (a fazer, sem anotação, não criados à mão). */
 export function planReplace(template: SetupPhaseDef[], existing: SetupExisting[]) {
   const byKey = new Map(existing.map((e) => [e.key, e])), keys = new Set<string>();
-  const update: { id: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
-  const insert: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string }[] = [];
+  const update: { id: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string; follow_days: number | null }[] = [];
+  const insert: { key: string; phase: string; phase_position: number; position: number; title: string; hint: string; chase_days: number | null; chase_msg: string; follow_days: number | null }[] = [];
   template.forEach((ph, pi) => ph.steps.forEach((s, si) => {
     keys.add(s.key);
-    const row = { phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "" }, e = byKey.get(s.key);
+    const row = { phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "", follow_days: s.followDays ?? null }, e = byKey.get(s.key);
     if (e) update.push({ id: e.id, ...row }); else insert.push({ key: s.key, ...row });
   }));
   const remove = existing.filter((e) => !keys.has(e.key) && e.status === "todo" && !e.note.trim() && !e.key.startsWith("custom-")).map((e) => e.id);
   return { update, insert, remove };
+}
+
+/** Acompanhamento por dias (ex.: "Acompanhar de 5 a 7 dias"): o dia 1 é o dia em que o acompanhamento começa
+ *  (dias de calendário, no fuso local). `log` guarda os dias já marcados, "AAAA-MM-DD". */
+const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const followDayKey = dayKey;
+export function followInfo(s: { followDays?: number | null; followStartedAt?: string | null; followLog?: string[] }, now: number) {
+  const total = s.followDays ?? 0, enabled = total > 0, startMs = s.followStartedAt ? new Date(s.followStartedAt).getTime() : NaN, started = enabled && Number.isFinite(startMs);
+  if (!started) return { enabled, started: false, total, day: 0, marked: [] as number[], missed: [] as number[], todayMarked: false, over: false, allDone: false };
+  const base = new Date(startMs); base.setHours(12, 0, 0, 0);
+  const days = Array.from({ length: total }, (_, i) => dayKey(base.getTime() + i * 86_400_000));
+  const nowKey = dayKey(now), log = new Set(s.followLog ?? []), idx = days.indexOf(nowKey);
+  const day = idx >= 0 ? idx + 1 : nowKey > days[total - 1]! ? total : 0, over = nowKey > days[total - 1]!;
+  const marked = days.flatMap((k, i) => (log.has(k) ? [i + 1] : [])), missed = days.flatMap((k, i) => (k < nowKey && !log.has(k) ? [i + 1] : []));
+  return { enabled, started: true, total, day, marked, missed, todayMarked: idx >= 0 && log.has(nowKey), over, allDone: marked.length >= total };
 }

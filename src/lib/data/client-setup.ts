@@ -1,23 +1,24 @@
 /** Roteiro de implantação do cliente (client_setup): passos com status e anotação. Só as linhas do dono. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { chaseInfo, missingRows, planReplace, stepSince, type SetupPhaseDef, type SetupStatus, type SetupStep } from "../setup";
+import { chaseInfo, followDayKey, followInfo, missingRows, planReplace, stepSince, type SetupPhaseDef, type SetupStatus, type SetupStep } from "../setup";
 import { factoryTemplate, loadSetupTemplate } from "./setup-templates";
 import { must, supabase } from "./db";
 
-type Row = { id: string; client_id: string; key: string; phase: string; phase_position: number; position: number; title: string; hint: string; status: SetupStatus; note: string; done_at: string | null; created_at: string; chase_days: number | null; chase_msg: string; chase_log: unknown };
-const COLS = "id, client_id, key, phase, phase_position, position, title, hint, status, note, done_at, created_at, chase_days, chase_msg, chase_log";
-const toStep = (r: Row): SetupStep => ({ id: r.id, key: r.key, phase: r.phase, phaseIndex: r.phase_position, position: r.position, title: r.title, hint: r.hint, status: r.status, note: r.note, doneAt: r.done_at, createdAt: r.created_at, chaseDays: r.chase_days, chaseMsg: r.chase_msg, chaseLog: Array.isArray(r.chase_log) ? (r.chase_log as unknown[]).filter((x): x is string => typeof x === "string") : [] });
+type Row = { id: string; client_id: string; key: string; phase: string; phase_position: number; position: number; title: string; hint: string; status: SetupStatus; note: string; done_at: string | null; created_at: string; chase_days: number | null; chase_msg: string; chase_log: unknown; follow_days: number | null; follow_started_at: string | null; follow_log: unknown };
+const COLS = "id, client_id, key, phase, phase_position, position, title, hint, status, note, done_at, created_at, chase_days, chase_msg, chase_log, follow_days, follow_started_at, follow_log";
+const strs = (v: unknown): string[] => (Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string") : []);
+const toStep = (r: Row): SetupStep => ({ id: r.id, key: r.key, phase: r.phase, phaseIndex: r.phase_position, position: r.position, title: r.title, hint: r.hint, status: r.status, note: r.note, doneAt: r.done_at, createdAt: r.created_at, chaseDays: r.chase_days, chaseMsg: r.chase_msg, chaseLog: strs(r.chase_log), followDays: r.follow_days, followStartedAt: r.follow_started_at, followLog: strs(r.follow_log) });
 const KEY = ["client-setup"] as const;
 
 export const useClientSetup = (clientId: string) => useQuery({ queryKey: [...KEY, clientId], queryFn: async () => (must(await supabase.from("client_setup").select(COLS).eq("client_id", clientId).order("phase_position").order("position")) as Row[]).map(toStep) });
 
 /** Andamento de todas as implantações (Central do dia). */
-export type SetupSummary = { clientId: string; client: string; total: number; finished: number; blocked: number; next: string | null; nextId: string | null; nextHint: string; nextNote: string; nextNoteAt: string | null; chase: { enabled: boolean; requested: boolean; requestedAt: string | null; count: number; last: string | null; due: boolean; msg: string } };
+export type SetupSummary = { clientId: string; client: string; total: number; finished: number; blocked: number; next: string | null; nextId: string | null; nextHint: string; nextNote: string; nextNoteAt: string | null; chase: { enabled: boolean; requested: boolean; requestedAt: string | null; count: number; last: string | null; due: boolean; msg: string }; follow: ReturnType<typeof followInfo> & { msg: string } };
 export const useSetupSummaries = () => useQuery({
   queryKey: [...KEY, "summaries"],
   queryFn: async (): Promise<SetupSummary[]> => {
-    const rows = must(await supabase.from("client_setup").select("id, client_id, title, hint, status, phase_position, position, done_at, created_at, note, note_at, chase_days, chase_msg, chase_log, clients(name)").limit(3000)) as unknown as { id: string; client_id: string; title: string; hint: string | null; status: SetupStatus; phase_position: number; position: number; done_at: string | null; created_at: string; note: string; note_at: string | null; chase_days: number | null; chase_msg: string; chase_log: unknown; clients: { name: string } | { name: string }[] | null }[];
+    const rows = must(await supabase.from("client_setup").select("id, client_id, title, hint, status, phase_position, position, done_at, created_at, note, note_at, chase_days, chase_msg, chase_log, follow_days, follow_started_at, follow_log, clients(name)").limit(3000)) as unknown as { id: string; client_id: string; title: string; hint: string | null; status: SetupStatus; phase_position: number; position: number; done_at: string | null; created_at: string; note: string; note_at: string | null; chase_days: number | null; chase_msg: string; chase_log: unknown; follow_days: number | null; follow_started_at: string | null; follow_log: unknown; clients: { name: string } | { name: string }[] | null }[];
     const by = new Map<string, typeof rows>();
     for (const r of rows) (by.get(r.client_id) ?? by.set(r.client_id, []).get(r.client_id)!).push(r);
     const now = Date.now();
@@ -27,11 +28,33 @@ export const useSetupSummaries = () => useQuery({
       const cur = open.find((r) => r.status === "doing") ?? open.find((r) => r.status !== "blocked") ?? open[0];
       const log = Array.isArray(cur?.chase_log) ? (cur!.chase_log as unknown[]).filter((x): x is string => typeof x === "string") : [];
       const info = cur ? chaseInfo({ chaseDays: cur.chase_days, chaseLog: log }, stepSince(sorted.map((r) => ({ id: r.id, doneAt: r.done_at, createdAt: r.created_at })), cur.id), now) : { enabled: false, requested: false, requestedAt: null, count: 0, last: null, due: false };
-      return { clientId, client: name ?? "Cliente", total: list.length, finished: list.length - open.length, blocked: list.filter((r) => r.status === "blocked").length, next: cur?.title ?? null, nextId: cur?.id ?? null, nextHint: cur?.hint ?? "", nextNote: cur?.note ?? "", nextNoteAt: cur?.note_at ?? null, chase: { enabled: info.enabled, requested: info.requested, requestedAt: info.requestedAt, count: info.count, last: info.last, due: info.due, msg: cur?.chase_msg ?? "" } };
+      return { clientId, client: name ?? "Cliente", total: list.length, finished: list.length - open.length, blocked: list.filter((r) => r.status === "blocked").length, next: cur?.title ?? null, nextId: cur?.id ?? null, nextHint: cur?.hint ?? "", nextNote: cur?.note ?? "", nextNoteAt: cur?.note_at ?? null, chase: { enabled: info.enabled, requested: info.requested, requestedAt: info.requestedAt, count: info.count, last: info.last, due: info.due, msg: cur?.chase_msg ?? "" }, follow: { ...followInfo({ followDays: cur?.follow_days ?? null, followStartedAt: cur?.follow_started_at ?? null, followLog: strs(cur?.follow_log) }, now), msg: followMsg(cur?.hint ?? "", followInfo({ followDays: cur?.follow_days ?? null, followStartedAt: cur?.follow_started_at ?? null, followLog: strs(cur?.follow_log) }, now).day) } };
     });
   },
 });
 
+/** Mensagem pronta de um dia do acompanhamento: o bloco ``` do "Como fazer" cujo título começa com "Dia N". */
+export function followMsg(hint: string, day: number): string {
+  if (day < 1) return "";
+  const re = /```[^\n]*\n([\s\S]*?)```/g; let m: RegExpExecArray | null;
+  while ((m = re.exec(hint))) { const head = hint.slice(Math.max(0, m.index - 80), m.index).split("\n").filter(Boolean).pop() ?? "", first = (m[0].split("\n")[0] ?? "").replace(/`/g, ""); if (new RegExp(`^\\s*(?:\\w+:\\s*)?dia\\s*${day}\\b`, "i").test(first.trim()) || new RegExp(`dia\\s*${day}\\b`, "i").test(head)) return m[1]!.trim(); }
+  return "";
+}
+/** Começa o acompanhamento por dias: hoje é o Dia 1 e o passo fica "fazendo". */
+export async function followStartStep(stepId: string, days: number): Promise<void> {
+  must(await supabase.from("client_setup").update({ follow_days: days, follow_started_at: new Date().toISOString(), follow_log: [], status: "doing", done_at: null, updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
+/** Conclui o passo (usado ao marcar o último dia). */
+export async function followFinishStep(stepId: string): Promise<void> {
+  must(await supabase.from("client_setup").update({ status: "done", done_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
+/** Marca o dia de hoje como "mensagem enviada" no acompanhamento. */
+export async function followMarkToday(stepId: string): Promise<void> {
+  const row = must(await supabase.from("client_setup").select("follow_log").eq("id", stepId).single()) as unknown as { follow_log: unknown };
+  const key = followDayKey(Date.now()), log = strs(row.follow_log);
+  if (log.includes(key)) return;
+  must(await supabase.from("client_setup").update({ follow_log: [...log, key], updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+}
 /** Aviso (anotação) de uma etapa da implantação, direto do card. */
 export async function setStepNote(stepId: string, note: string): Promise<void> {
   must(await supabase.from("client_setup").update({ note: note.slice(0, 1000), note_at: note.trim() ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
@@ -133,6 +156,10 @@ export function useSetupActions(clientId: string, projectId: string) {
     unrequest: useMutation({ mutationFn: (id: string) => undoRequest(id), onSuccess: refresh }),
     request: useMutation({ mutationFn: (id: string) => requestStep(id), onSuccess: refresh }),
     receive: useMutation({ mutationFn: (id: string) => receiveStep(id), onSuccess: refresh }),
+    followStart: useMutation({ mutationFn: (v: { id: string; days: number }) => followStartStep(v.id, v.days), onSuccess: refresh }),
+    followMark: useMutation({ mutationFn: (id: string) => followMarkToday(id), onSuccess: refresh }),
+    followReset: useMutation({ mutationFn: async (id: string) => { must(await supabase.from("client_setup").update({ follow_started_at: null, follow_log: [], updated_at: new Date().toISOString() }).eq("id", id).select("id")); }, onSuccess: refresh }),
+    setFollowDays: useMutation({ mutationFn: async (v: { id: string; days: number | null }) => { must(await supabase.from("client_setup").update({ follow_days: v.days, ...(v.days ? {} : { follow_started_at: null, follow_log: [] }), updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     setChase: useMutation({ mutationFn: async (v: { id: string; days: number | null; msg: string }) => { must(await supabase.from("client_setup").update({ chase_days: v.days, chase_msg: v.msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     setNote: useMutation({ mutationFn: async (v: { id: string; note: string }) => { must(await supabase.from("client_setup").update({ note: v.note.slice(0, 2000), note_at: v.note.trim() ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", v.id).select("id")); }, onSuccess: refresh }),
     addStep: useMutation({ mutationFn: async (v: { phase: string; phaseIndex: number; title: string; position: number }) => { must(await supabase.from("client_setup").insert({ client_id: clientId, key: `custom-${Date.now().toString(36)}`, phase: v.phase, phase_position: v.phaseIndex, position: v.position, title: v.title.trim().slice(0, 200) }).select("id")); }, onSuccess: refresh }),
