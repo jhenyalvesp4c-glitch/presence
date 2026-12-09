@@ -108,7 +108,7 @@ export function missingRows(template: SetupPhaseDef[], existingKeys: Iterable<st
   template.forEach((ph, pi) => ph.steps.forEach((s, si) => { if (!have.has(s.key)) out.push({ key: s.key, phase: ph.name, phase_position: pi, position: si, title: s.title, hint: s.hint, chase_days: s.chaseDays ?? null, chase_msg: s.chaseMsg ?? "" }); }));
   return out;
 }
-export const toneOfPhase = (name: string, index = 0): SetupPhaseDef["tone"] => SETUP_TEMPLATE.find((p) => p.name === name)?.tone ?? (["cyan", "violet", "emerald", "amber", "pink"] as const)[index % 5]!;
+export const toneOfPhase = (name: string, index = 0): SetupPhaseDef["tone"] => SETUP_TEMPLATE.find((p) => p.name === name)?.tone ?? (["violet", "pink", "cyan", "amber", "emerald"] as const)[index % 5]!;
 export const goalOfPhase = (name: string) => SETUP_TEMPLATE.find((p) => p.name === name)?.goal ?? "";
 
 const TONES = ["cyan", "violet", "emerald", "amber", "pink"] as const;

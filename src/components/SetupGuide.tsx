@@ -16,12 +16,24 @@ import { useSetupTemplate, useSetupTemplateActions } from "@/lib/data/setup-temp
 import { STATUS_LABEL, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
-const TONE_OF: Record<SetupStatus, string> = { todo: "muted-foreground", doing: "cyan", done: "emerald", blocked: "destructive", na: "muted-foreground" };
+const TONE_OF: Record<SetupStatus, string> = { todo: "violet", doing: "pink", done: "emerald", blocked: "destructive", na: "muted-foreground" };
 type Acts = ReturnType<typeof useSetupActions>;
 
 /** No projeto Aloha o "Como fazer" já nasce aberto (os passos têm instruções detalhadas). */
 const ALOHA_PROJECT_ID = "c42d204d-0a0f-4efd-adf4-3bf94adb993c";
 const err = (e: unknown) => toast.error(`Não consegui salvar: ${(e as Error).message}`);
+
+/** Seletor de duas opções, fino e com pílula que desliza (violeta). */
+function Seg2({ label, opts, value, onPick, disabled }: { label: string; opts: [string, string]; value: 0 | 1 | null; onPick: (i: 0 | 1) => void; disabled?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5" role="radiogroup" aria-label={label}>
+      <span className="w-[4.6rem] shrink-0 text-[0.7rem] text-muted-foreground">{label}</span>
+      <div className="relative grid h-7 flex-1 grid-cols-2 rounded-full ring-1 ring-white/10">
+        {value !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-transform duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateX(${value * 100}%)`, background: "linear-gradient(120deg, color-mix(in oklab, var(--violet) 32%, transparent), color-mix(in oklab, var(--pink) 22%, transparent))", boxShadow: "0 0 16px -4px var(--violet), inset 0 0 0 1px color-mix(in oklab, var(--violet) 55%, transparent)" }} />}
+        {opts.map((o, i) => <button key={o} type="button" role="radio" aria-checked={value === i} disabled={disabled} onClick={() => onPick(i as 0 | 1)} className={`relative z-10 rounded-full text-[0.72rem] transition duration-300 ${value === i ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{o}</button>)}
+      </div>
+    </div>);
+}
 
 /** Detalhe de um passo, aberto ali mesmo na lista. */
 function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: SetupStep[]; acts: Acts; openHow: boolean }) {
@@ -38,25 +50,25 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
   const copyNote = () => { void navigator.clipboard?.writeText(note).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => toast.error("Não consegui copiar. Selecione o texto e copie à mão.")); };
   return (
     <div className="relative space-y-4 px-3.5 pb-3.5 pt-1" style={{ animation: "fin-rise .3s both", ...tint(TONE_OF[s.status]) }} data-testid={`passo-detalhe-${s.key}`}>
-      <textarea value={title} rows={2} onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} onBlur={saveTitle} aria-label="Título do passo" className="w-full resize-none rounded-lg border border-transparent bg-transparent font-display text-[0.95rem] font-semibold leading-snug outline-none transition focus:border-cyan/40" />
+      <textarea value={title} rows={2} onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} onBlur={saveTitle} aria-label="Título do passo" className="w-full resize-none rounded-lg border border-transparent bg-transparent font-display text-[0.95rem] font-semibold leading-snug outline-none transition focus:border-violet/40" />
       <div role="radiogroup" aria-label="Situação do passo" data-testid="passo-situacao" className="relative grid grid-cols-4 rounded-full border border-white/10 bg-black/30 p-0.5">
         <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(25%-2px)] rounded-full transition-transform duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateX(${si * 100}%)`, background: "color-mix(in oklab, var(--glow) 22%, transparent)", boxShadow: "0 0 14px -2px var(--glow), inset 0 0 0 1px color-mix(in oklab, var(--glow) 55%, transparent)" }} />
         {STS.map((st) => <button key={st} type="button" role="radio" aria-checked={s.status === st} onClick={() => acts.setStatus.mutate({ id: s.id, status: st }, { onError: err })} className={`relative z-10 truncate rounded-full px-1.5 py-1 text-[0.68rem] transition ${s.status === st ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s.chaseDays && st === "doing" ? "Aguardando" : STATUS_LABEL[st]}</button>)}
       </div>
       <div>
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => setHowOpen((o) => !o)} aria-expanded={howOpen || editHint} className="mono-caps flex items-center gap-1.5 !text-cyan/80 transition hover:!text-cyan"><Lightbulb size={11} /> Como fazer <ChevronDown size={11} className={`transition ${howOpen || editHint ? "rotate-180" : ""}`} /></button>
+          <button type="button" onClick={() => setHowOpen((o) => !o)} aria-expanded={howOpen || editHint} className="mono-caps flex items-center gap-1.5 !text-violet/80 transition hover:!text-violet"><Lightbulb size={11} /> Como fazer <ChevronDown size={11} className={`transition ${howOpen || editHint ? "rotate-180" : ""}`} /></button>
           {(howOpen || editHint) && <button type="button" onClick={() => { setHowOpen(true); setEditHint((o) => !o); }} aria-label="Editar como fazer" className="text-muted-foreground transition hover:text-foreground"><Pencil size={12} /></button>}
         </div>
-        {(howOpen || editHint) && <div className="mt-2 border-l-2 border-cyan/40 pl-3" style={{ animation: "fin-rise .25s both" }}>
-          {editHint ? <textarea autoFocus value={hint} onChange={(e) => setHint(e.target.value)} onBlur={saveHint} rows={4} aria-label="Como fazer" className="w-full rounded-lg border border-cyan/40 bg-black/30 p-2 text-xs outline-none" />
+        {(howOpen || editHint) && <div className="mt-2 border-l-2 border-violet/40 pl-3" style={{ animation: "fin-rise .25s both" }}>
+          {editHint ? <textarea autoFocus value={hint} onChange={(e) => setHint(e.target.value)} onBlur={saveHint} rows={4} aria-label="Como fazer" className="w-full rounded-lg border border-violet/40 bg-black/30 p-2 text-xs outline-none" />
             : s.hint ? <HintView hint={s.hint} /> : <p className="text-xs leading-relaxed text-muted-foreground">Sem instruções ainda. Toque no lápis para escrever como fazer este passo.</p>}
         </div>}
       </div>
-      {!note.trim() && !obsOpen && <button type="button" onClick={() => setObsOpen(true)} data-testid="passo-obs-abrir" className="group inline-flex items-center gap-2 self-start rounded-full border border-dashed border-white/15 px-3 py-1.5 text-[0.72rem] text-muted-foreground transition hover:border-cyan/50 hover:text-cyan"><Plus size={12} className="text-cyan" /> Adicionar observação ou mensagem</button>}
-      {(note.trim() || obsOpen) && <div className="rounded-xl border border-white/10 bg-black/20 px-3 pb-2.5 pt-2 transition focus-within:border-cyan/40 focus-within:shadow-[0_0_24px_-10px_var(--cyan)]" data-testid="passo-obs">
+      {!note.trim() && !obsOpen && <button type="button" onClick={() => setObsOpen(true)} data-testid="passo-obs-abrir" className="group inline-flex items-center gap-2 self-start rounded-full border border-dashed border-white/15 px-3 py-1.5 text-[0.72rem] text-muted-foreground transition hover:border-violet/50 hover:text-violet"><Plus size={12} className="text-violet" /> Adicionar observação ou mensagem</button>}
+      {(note.trim() || obsOpen) && <div className="rounded-xl border border-white/10 bg-black/20 px-3 pb-2.5 pt-2 transition focus-within:border-violet/40 focus-within:shadow-[0_0_24px_-10px_var(--violet)]" data-testid="passo-obs">
         <div className="flex items-center justify-between"><span className="mono-caps">Observação ou mensagem</span>
-          <button type="button" onClick={copyNote} disabled={!note.trim()} aria-label="Copiar observação" data-testid="passo-obs-copiar" className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-30">{copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
+          <button type="button" onClick={copyNote} disabled={!note.trim()} aria-label="Copiar observação" data-testid="passo-obs-copiar" className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10 disabled:opacity-30">{copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
         <textarea autoFocus={obsOpen && !note.trim()} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { saveNote(); if (!note.trim()) setObsOpen(false); }} rows={4} aria-label="Observação ou mensagem deste passo" placeholder="Escreva aqui a mensagem, o texto ou o que foi combinado. Depois é só copiar e colar no CRM." className="mt-1 min-h-[5.5rem] w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50" />
       </div>}
       {s.chaseDays
@@ -90,11 +102,11 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
   if (q.isError) return <p className="py-4 text-center text-sm text-muted-foreground">Não consegui carregar a implantação agora.</p>;
   if (steps.length === 0 && acts.seed.isPending) return <p className="py-6 text-center text-sm text-muted-foreground"><Loader2 size={14} className="mr-2 inline animate-spin" />Montando o roteiro do projeto…</p>;
   if (steps.length === 0) return (
-    <div className="space-y-3 rounded-2xl border border-dashed border-cyan/30 p-5 text-center" data-testid="implantacao-vazia">
-      <span className="icon-tile mx-auto h-12 w-12 !rounded-2xl" style={tint("cyan")}><Rocket size={20} /></span>
+    <div className="space-y-3 rounded-2xl border border-dashed border-violet/30 p-5 text-center" data-testid="implantacao-vazia">
+      <span className="icon-tile mx-auto h-12 w-12 !rounded-2xl" style={tint("violet")}><Rocket size={20} /></span>
       <p className="font-display text-base font-semibold">Roteiro de implantação</p>
       <p className="text-xs text-muted-foreground">{tpl.data?.phases.length ? <>Passo a passo para colocar o sistema do cliente no ar. {tpl.data.custom ? "Usa o padrão que você configurou neste projeto" : "Modelo inicial"}: {tpl.data.phases.length} etapas.</> : "Este projeto ainda não tem um roteiro padrão. Monte o playbook do projeto para os clientes já nascerem com a implantação."}</p>
-      {!!tpl.data?.phases.length && <button onClick={() => acts.seed.mutate(undefined, { onSuccess: () => toast.success("Roteiro criado"), onError: (e) => toast.error(`Não consegui criar: ${(e as Error).message}`) })} disabled={acts.seed.isPending} className="rounded-full bg-gradient-to-r from-cyan to-violet px-5 py-2 text-sm font-semibold text-background disabled:opacity-60">Criar roteiro</button>}
+      {!!tpl.data?.phases.length && <button onClick={() => acts.seed.mutate(undefined, { onSuccess: () => toast.success("Roteiro criado"), onError: (e) => toast.error(`Não consegui criar: ${(e as Error).message}`) })} disabled={acts.seed.isPending} className="rounded-full bg-gradient-to-r from-violet to-pink px-5 py-2 text-sm font-semibold text-background disabled:opacity-60">Criar roteiro</button>}
     </div>);
 
   // o que o playbook (do cliente) tem e este cliente ainda não: passos e etapas novos
@@ -112,25 +124,28 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
   const createPhase = () => { const n = (newPhase ?? "").trim(); if (n) acts.addPhase.mutate({ name: n, phaseIndex: Math.max(-1, ...prog.phases.map((p) => p.index)) + 1 }, { onSuccess: () => setNewPhase(null), onError: err }); else setNewPhase(null); };
 
   return (
-    <div className="space-y-4" data-testid="implantacao-resumo">
-      <div className="flex items-center gap-4"><Ring pct={prog.pct} size={72} thickness={7} color={complete ? "var(--emerald)" : "var(--cyan)"}><span className="text-sm font-semibold tabular-nums">{prog.pct}%</span></Ring>
+    <div className="relative isolate space-y-4" data-testid="implantacao-resumo">
+      <span aria-hidden className="pointer-events-none absolute -right-10 -top-12 -z-10 h-56 w-56 rounded-full bg-[var(--violet)] opacity-[0.16] blur-3xl" style={{ animation: "fin-aurora 20s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute -bottom-10 -left-12 -z-10 h-48 w-48 rounded-full bg-[var(--pink)] opacity-[0.10] blur-3xl" style={{ animation: "fin-aurora 26s ease-in-out infinite reverse" }} />
+      <div className="flex items-center gap-4"><Ring pct={prog.pct} size={72} thickness={7} color={complete ? "var(--emerald)" : "var(--pink)"}><span className="text-sm font-semibold tabular-nums">{prog.pct}%</span></Ring>
         <div className="min-w-0 flex-1"><p className="mono-caps">Implantação</p><p className="font-display text-base font-semibold">{prog.finished} de {prog.total} passos</p>{prog.next ? <p className="truncate text-xs text-muted-foreground">Próximo: {prog.next.title}</p> : <p className="text-xs text-emerald">Tudo concluído</p>}</div>
-        <button onClick={() => { if (!window.confirm("Usar o roteiro deste cliente como padrão do projeto? Os próximos clientes começam com estas etapas, passos e \"como fazer\" (sem status nem anotações).")) return; tplActs.save.mutate(templateFromSteps(steps), { onSuccess: () => toast.success("Padrão do projeto salvo. Os próximos clientes já começam com ele."), onError: (e) => toast.error(`Não consegui salvar o padrão: ${(e as Error).message}`) }); }} disabled={tplActs.save.isPending} data-testid="implantacao-salvar-padrao" title="Usar o roteiro deste cliente como padrão do projeto" className="flex shrink-0 items-center gap-1.5 rounded-full border border-cyan/40 px-3 py-1.5 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50"><Sparkles size={11} /> Padrão</button>
+        <button onClick={() => { if (!window.confirm("Usar o roteiro deste cliente como padrão do projeto? Os próximos clientes começam com estas etapas, passos e \"como fazer\" (sem status nem anotações).")) return; tplActs.save.mutate(templateFromSteps(steps), { onSuccess: () => toast.success("Padrão do projeto salvo. Os próximos clientes já começam com ele."), onError: (e) => toast.error(`Não consegui salvar o padrão: ${(e as Error).message}`) }); }} disabled={tplActs.save.isPending} data-testid="implantacao-salvar-padrao" title="Usar o roteiro deste cliente como padrão do projeto" className="group/pad flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.7rem] text-violet/80 ring-1 ring-violet/25 transition duration-300 hover:text-violet hover:ring-violet/60 hover:shadow-[0_0_18px_-6px_var(--violet)] disabled:opacity-50"><Sparkles size={11} /> Padrão</button>
       </div>
-      {pbs.length > 0 && <label className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[0.7rem] text-muted-foreground" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span>
-        <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-      {hasProfile && <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="implantacao-perfil">
-        <p className="mono-caps">Perfil deste cliente</p>
-        <p className="text-[0.7rem] leading-snug text-muted-foreground">Escolha e o roteiro se ajusta: os passos que não valem para este cliente ficam como “Não se aplica”.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(ia.length > 0 || semia.length > 0) && <div role="radiogroup" aria-label="Aloha IA" className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 p-0.5">{[["Com IA", true, allNa(semia) && !allNa(ia)], ["Sem IA", false, allNa(ia) && !allNa(semia)]].map(([l, com, on]) => <button key={String(l)} type="button" role="radio" aria-checked={!!on} onClick={() => setIa(!!com)} disabled={acts.setStatusMany.isPending} className={`flex-1 rounded-full px-3 py-1 text-xs transition ${on ? "bg-cyan/20 font-semibold text-foreground shadow-[0_0_14px_-4px_var(--cyan)]" : "text-muted-foreground hover:text-foreground"}`}>{String(l)}</button>)}</div>}
-          {api.length > 0 && <div role="radiogroup" aria-label="API Oficial" className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 p-0.5">{[["Com API Oficial", true, !allNa(api)], ["Sem API Oficial", false, allNa(api)]].map(([l, com, on]) => <button key={String(l)} type="button" role="radio" aria-checked={!!on} onClick={() => setNa(api, !com)} disabled={acts.setStatusMany.isPending} className={`flex-1 rounded-full px-3 py-1 text-xs transition ${on ? "bg-violet/25 font-semibold text-foreground shadow-[0_0_14px_-4px_var(--violet)]" : "text-muted-foreground hover:text-foreground"}`}>{String(l)}</button>)}</div>}
+      {pbs.length > 0 && <label className="group/rot relative flex items-center gap-3 border-b border-white/[0.08] pb-2 text-xs transition hover:border-violet/50 focus-within:border-violet/70" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span><span aria-hidden className="h-1 w-1 rounded-full bg-[var(--violet)] shadow-[0_0_8px_var(--violet)]" />
+        <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent text-[0.8rem] font-medium text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <ChevronDown size={12} className="shrink-0 text-muted-foreground transition group-hover/rot:text-violet" /></label>}
+      {hasProfile && <div className="space-y-2.5" data-testid="implantacao-perfil">
+        <p className="flex items-center gap-2"><span className="mono-caps !text-[0.58rem]">Perfil do cliente</span><span aria-hidden className="h-px flex-1 bg-gradient-to-r from-violet/40 to-transparent" /></p>
+        <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          {(ia.length > 0 || semia.length > 0) && <Seg2 label="Aloha IA" opts={["Com", "Sem"]} value={allNa(semia) && !allNa(ia) ? 0 : allNa(ia) && !allNa(semia) ? 1 : null} onPick={(i) => setIa(i === 0)} disabled={acts.setStatusMany.isPending} />}
+          {api.length > 0 && <Seg2 label="API Oficial" opts={["Com", "Sem"]} value={allNa(api) ? 1 : 0} onPick={(i) => setNa(api, i === 1)} disabled={acts.setStatusMany.isPending} />}
         </div>
+        <p className="text-[0.66rem] leading-snug text-muted-foreground/80">Os passos que não valem para este cliente ficam como “Não se aplica”.</p>
       </div>}
-      {missing > 0 && <div className="flex items-center gap-3 rounded-2xl border border-cyan/25 bg-cyan/[0.06] px-3.5 py-2.5" data-testid="implantacao-faltam">
-        <Sparkles size={15} className="shrink-0 text-cyan" />
+      {missing > 0 && <div className="flex items-center gap-3 rounded-2xl border border-violet/25 bg-violet/[0.06] px-3.5 py-2.5" data-testid="implantacao-faltam">
+        <Sparkles size={15} className="shrink-0 text-violet" />
         <p className="min-w-0 flex-1 text-xs leading-snug text-muted-foreground"><b className="text-foreground">O playbook tem {missing} {missing === 1 ? "passo" : "passos"} que este cliente ainda não tem</b>{missingPhases > 0 ? ` (${missingPhases} ${missingPhases === 1 ? "etapa nova" : "etapas novas"})` : ""}. O que já existe não muda.</p>
-        <button type="button" disabled={acts.syncMissing.isPending} onClick={() => acts.syncMissing.mutate(undefined, { onSuccess: (n) => toast.success(n ? `${n} ${n === 1 ? "passo adicionado" : "passos adicionados"} do playbook` : "Já está tudo em dia"), onError: err })} data-testid="implantacao-puxar" className="shrink-0 rounded-full border border-cyan/40 px-3 py-1 text-[0.7rem] text-cyan transition hover:bg-cyan/10 disabled:opacity-50">{acts.syncMissing.isPending ? "Puxando…" : "Puxar o que falta"}</button>
+        <button type="button" disabled={acts.syncMissing.isPending} onClick={() => acts.syncMissing.mutate(undefined, { onSuccess: (n) => toast.success(n ? `${n} ${n === 1 ? "passo adicionado" : "passos adicionados"} do playbook` : "Já está tudo em dia"), onError: err })} data-testid="implantacao-puxar" className="shrink-0 rounded-full border border-violet/40 px-3 py-1 text-[0.7rem] text-violet transition hover:bg-violet/10 disabled:opacity-50">{acts.syncMissing.isPending ? "Puxando…" : "Puxar o que falta"}</button>
       </div>}
       {complete && <div className="flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/10 p-3" data-testid="implantacao-completa"><Trophy size={20} className="text-emerald" /><p className="text-sm font-semibold text-emerald">Implantação concluída</p></div>}
 
@@ -144,7 +159,7 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
                 <button type="button" onClick={() => setPhases((o) => ({ ...o, [p.name]: !isOpen }))} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <Ring pct={p.pct} size={38} thickness={4} color={`var(--${tone})`}>{done ? <Check size={13} className="text-emerald" /> : <span className="text-[0.6rem] font-semibold tabular-nums">{p.pct}%</span>}</Ring>
                   <span className="min-w-0 flex-1">{renaming === p.name
-                    ? <input autoFocus value={phaseName} onClick={(e) => e.stopPropagation()} onChange={(e) => setPhaseName(e.target.value)} onBlur={savePhaseName} onKeyDown={(e) => { if (e.key === "Enter") savePhaseName(); if (e.key === "Escape") setRenaming(null); }} aria-label="Nome da etapa" className="w-full rounded-md border border-cyan/40 bg-black/30 px-2 py-0.5 text-sm outline-none" />
+                    ? <input autoFocus value={phaseName} onClick={(e) => e.stopPropagation()} onChange={(e) => setPhaseName(e.target.value)} onBlur={savePhaseName} onKeyDown={(e) => { if (e.key === "Enter") savePhaseName(); if (e.key === "Escape") setRenaming(null); }} aria-label="Nome da etapa" className="w-full rounded-md border border-violet/40 bg-black/30 px-2 py-0.5 text-sm outline-none" />
                     : <span className="block break-words text-sm font-semibold leading-tight">{p.name}</span>}
                     <span className="block text-[0.65rem] text-muted-foreground">{p.finished} de {p.total} passos{p.blocked > 0 ? ` · ${p.blocked} travado${p.blocked === 1 ? "" : "s"}` : ""}{p.name === currentPhase ? " · etapa atual" : ""}</span></span>
                   <ChevronDown size={14} className={`shrink-0 text-muted-foreground transition ${isOpen ? "rotate-180" : ""}`} />
@@ -169,13 +184,13 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
                     </div>
                     {on && <StepDetail key={s.id} s={s} ordered={ordered} acts={acts} openHow={projectId === ALOHA_PROJECT_ID} />}
                   </div>); })}
-                <form onSubmit={(e) => { e.preventDefault(); const t = (adding[p.name] ?? "").trim(); if (!t) return; acts.addStep.mutate({ phase: p.name, phaseIndex: p.index, title: t, position: Math.max(-1, ...list.map((x) => x.position)) + 1 }, { onSuccess: () => setAdding((a) => ({ ...a, [p.name]: "" })), onError: err }); }} className="flex items-center gap-2 rounded-full border border-dashed border-white/15 px-3 py-1.5 focus-within:border-cyan/50"><Plus size={13} className="text-cyan" /><input value={adding[p.name] ?? ""} onChange={(e) => setAdding((a) => ({ ...a, [p.name]: e.target.value }))} placeholder="Adicionar passo nesta etapa" aria-label="Novo passo" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/60" /></form>
+                <form onSubmit={(e) => { e.preventDefault(); const t = (adding[p.name] ?? "").trim(); if (!t) return; acts.addStep.mutate({ phase: p.name, phaseIndex: p.index, title: t, position: Math.max(-1, ...list.map((x) => x.position)) + 1 }, { onSuccess: () => setAdding((a) => ({ ...a, [p.name]: "" })), onError: err }); }} className="flex items-center gap-2 rounded-full border border-dashed border-white/15 px-3 py-1.5 focus-within:border-violet/50"><Plus size={13} className="text-violet" /><input value={adding[p.name] ?? ""} onChange={(e) => setAdding((a) => ({ ...a, [p.name]: e.target.value }))} placeholder="Adicionar passo nesta etapa" aria-label="Novo passo" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/60" /></form>
               </div>}
             </li>); })}
       </ol>
       {newPhase === null
-        ? <button onClick={() => setNewPhase("")} data-testid="fase-nova" className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-muted-foreground transition hover:border-cyan/50 hover:text-cyan"><Plus size={13} /> Nova etapa</button>
-        : <input autoFocus value={newPhase} onChange={(e) => setNewPhase(e.target.value)} onBlur={createPhase} onKeyDown={(e) => { if (e.key === "Enter") createPhase(); if (e.key === "Escape") setNewPhase(null); }} placeholder="Nome da nova etapa" aria-label="Nome da nova etapa" className="w-full rounded-2xl border border-cyan/40 bg-black/30 px-3 py-2 text-sm outline-none" />}
+        ? <button onClick={() => setNewPhase("")} data-testid="fase-nova" className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-muted-foreground transition hover:border-violet/50 hover:text-violet"><Plus size={13} /> Nova etapa</button>
+        : <input autoFocus value={newPhase} onChange={(e) => setNewPhase(e.target.value)} onBlur={createPhase} onKeyDown={(e) => { if (e.key === "Enter") createPhase(); if (e.key === "Escape") setNewPhase(null); }} placeholder="Nome da nova etapa" aria-label="Nome da nova etapa" className="w-full rounded-2xl border border-violet/40 bg-black/30 px-3 py-2 text-sm outline-none" />}
     </div>
   );
 }

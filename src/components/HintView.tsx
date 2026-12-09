@@ -6,14 +6,14 @@ import { Check, Copy } from "lucide-react";
 const TONES: { re: RegExp; tone: string }[] = [
   { re: /^o que fazer/i, tone: "violet" }, { re: /^onde/i, tone: "cyan" }, { re: /^ligar \/ deixar/i, tone: "amber" }, { re: /^ligar/i, tone: "emerald" },
   { re: /^deixar de fora/i, tone: "pink" }, { re: /^(antes|regra de ouro|aten[cç][ãa]o|importante|cuidado)/i, tone: "amber" },
-  { re: /^(mensagem|texto|resposta|pergunta|sem ia|com ia|quando|ent[ãa]o)/i, tone: "emerald" }, { re: /^(campos|preencher|criar|configurar)/i, tone: "violet" },
+  { re: /^(mensagem|texto|resposta|pergunta|sem ia|com ia|quando|ent[ãa]o)/i, tone: "pink" }, { re: /^(campos|preencher|criar|configurar)/i, tone: "violet" },
 ];
-const toneOf = (label: string) => TONES.find((t) => t.re.test(label))?.tone ?? "cyan";
+const toneOf = (label: string) => TONES.find((t) => t.re.test(label))?.tone ?? "violet";
 type Block = { label: string; tone: string; text: string; items: string[]; codes: { title: string; body: string }[] };
 
 function parse(hint: string): Block[] | null {
   const out: Block[] = []; let cur: Block | null = null, any = false, fence: string[] | null = null, fenceTitle = "";
-  const ensure = () => cur ?? (cur = out[out.push({ label: "", tone: "cyan", text: "", items: [], codes: [] }) - 1]!);
+  const ensure = () => cur ?? (cur = out[out.push({ label: "", tone: "violet", text: "", items: [], codes: [] }) - 1]!);
   for (const raw of hint.split("\n")) {
     const line = raw.trim();
     if (line.startsWith("```")) {
@@ -43,7 +43,7 @@ function CodeBox({ code }: { code: { title: string; body: string } }) {
   return (
     <div className="overflow-hidden rounded-xl border border-white/10 bg-black/30" data-testid="como-fazer-texto">
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1"><span className="font-mono text-[0.58rem] uppercase tracking-[0.18em] text-muted-foreground">{code.title || "Texto"}</span>
-        <button type="button" onClick={copy} aria-label={`Copiar ${code.title || "texto"}`} className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] text-cyan transition hover:bg-cyan/10">{done ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
+        <button type="button" onClick={copy} aria-label={`Copiar ${code.title || "texto"}`} className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] text-violet transition hover:bg-violet/10">{done ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}</button></div>
       <pre className="whitespace-pre-wrap break-words px-3 py-2.5 font-sans text-xs leading-relaxed text-foreground/85">{code.body}</pre>
     </div>);
 }
