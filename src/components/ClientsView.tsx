@@ -69,6 +69,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { ClientTaskList } from "@/components/ClientTaskList";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, CardHowTo, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
 
@@ -366,7 +367,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                         {(() => {
                           const st = stats.get(c.id)!, sp = clientSteps(allTasks.filter((x) => !isFront(x)), c.id), frentes = allTasks.filter((x) => x.client_id === c.id && isFront(x));
                           const tone2 = sp.total === 0 ? "border-white/10 bg-white/[0.03]" : sp.current === 0 ? "border-emerald/50 bg-emerald/10" : st.overdue > 0 ? "border-rose-400/60 bg-rose-400/10" : "border-cyan/50 bg-cyan/10";
-                          const su = setupBy.get(c.id), suCur = su ? Math.min(su.finished + 1, su.total) : 0;
+                          const su = setupBy.get(c.id), suCur = su ? Math.min(su.finished + 1, su.total) : 0; const listMode = !!(su && su.total > 0) || c.projectId === ALOHA_PROJECT_ID;
                           return (<>
                             {!(su && su.total > 0) && <div className="flex"><AddSetupButton clientId={c.id} projectId={c.projectId} /></div>}
                             {su && su.total > 0 && <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setSelId(c.id); setTab("imp"); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelId(c.id); setTab("imp"); } }} data-testid="cliente-implantacao" className={`mt-3 rounded-xl border px-3 py-2 transition hover:brightness-125 ${su.finished >= su.total ? "border-emerald/50 bg-emerald/10" : su.blocked > 0 ? "border-amber/60 bg-amber/10" : "border-violet/50 bg-violet/10"}`}>
@@ -397,12 +398,17 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                 </div>
                               ) : (
                                 <>
+                                  {listMode ? (
+                                    <ClientTaskList tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} todayIso={hoje} overdue={st.overdue} today={st.today}
+                                      askWho={(x) => !!compCat && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title))} />
+                                  ) : (<>
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>{su && su.total > 0 ? "Tarefa atual" : "Etapa atual"} · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
                                   <div className="mt-0.5 flex items-start gap-2"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold leading-snug" title={sp.next!.title}>{sp.next!.title}</p><StepDoneButton taskId={sp.next!.id} title={sp.next!.title} askWho={!!compCat && (() => { const x = allTasks.find((y) => y.id === sp.next!.id); return x?.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title)); })()} /></div>
                                   <CardNotes task={allTasks.find((x) => x.id === sp.next!.id) ?? { id: sp.next!.id }} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} only={su && su.total > 0 ? "task" : undefined} taskLabel={su && su.total > 0 ? "Aviso da tarefa" : undefined} />
                                   {(() => { const wt = allTasks.find((x) => x.id === sp.next!.id); return wt ? <WaitingPanel task={wt} /> : null; })()}
                                   <p className="mt-1 flex items-center gap-0.5" aria-hidden>{sp.steps.map((x, k) => <i key={x.id} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald" : k + 1 === sp.current ? "bg-cyan shadow-[0_0_8px_var(--cyan)]" : "bg-white/15"}`} />)}</p>
                                   {sp.missing.length > 1 && <p className="mt-1 truncate text-[0.66rem] text-muted-foreground" title={sp.missing.slice(1).map((x) => x.title).join(" · ")}>Depois: {sp.missing.slice(1, 3).map((x) => x.title).join(" · ")}{sp.missing.length > 3 ? ` · +${sp.missing.length - 3}` : ""}</p>}
+                                  </>)}
                                 </>
                               )}
                             </div>}

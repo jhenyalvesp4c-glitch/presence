@@ -1,0 +1,44 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { Task } from "@/lib/types";
+
+vi.mock("@/components/ClientCardParts", () => ({
+  CardNotes: ({ task }: { task: { id: string } }) => <div data-testid={`notas-${task.id}`} />,
+  StepDoneButton: ({ taskId }: { taskId: string }) => <button data-testid={`concluir-${taskId}`} />,
+}));
+vi.mock("@/components/WaitingPanel", () => ({ WaitingPanel: ({ task }: { task: { id: string } }) => <div data-testid={`espera-${task.id}`} /> }));
+import { ClientTaskList } from "@/components/ClientTaskList";
+
+const mk = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: `Tarefa ${id}`, description: null, category_id: null, priority: "media", due_date: null, due_time: null, done: false, done_at: null, position: 0, created_at: "2026-12-09T10:00:00Z", ...extra });
+const props = { clientId: "c1", clientNote: "", todayIso: "2026-12-09", askWho: () => false, overdue: 0, today: 0 };
+
+describe("ClientTaskList", () => {
+  it("lista as tarefas uma debaixo da outra, com contador", () => {
+    render(<ClientTaskList {...props} tasks={[mk("a"), mk("b")]} />);
+    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(2);
+    expect(screen.getByText(/2 abertas/)).toBeTruthy();
+    expect(screen.queryByTestId("cliente-tarefa-detalhe")).toBeNull();
+  });
+  it("clicar abre a tarefa e só uma fica aberta", () => {
+    render(<ClientTaskList {...props} tasks={[mk("a"), mk("b")]} />);
+    const [ta, tb] = screen.getAllByTestId("cliente-tarefa-abrir");
+    fireEvent.click(ta!);
+    expect(screen.getByTestId("notas-a")).toBeTruthy();
+    expect(screen.getByTestId("espera-a")).toBeTruthy();
+    fireEvent.click(tb!);
+    expect(screen.queryByTestId("notas-a")).toBeNull();
+    expect(screen.getByTestId("notas-b")).toBeTruthy();
+    fireEvent.click(tb!);
+    expect(screen.queryByTestId("cliente-tarefa-detalhe")).toBeNull();
+  });
+  it("mostra espera e prazo na linha, e esconde o excedente", () => {
+    const many = ["a", "b", "c", "d", "e", "f"].map((i) => mk(i));
+    many[0] = mk("a", { waiting_since: new Date(Date.now() - 2 * 86_400_000).toISOString(), due_date: "2026-12-01" });
+    render(<ClientTaskList {...props} tasks={many} />);
+    expect(screen.getByTestId("cliente-tarefa-espera").textContent).toContain("há 2 dias");
+    expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
+    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(4);
+    fireEvent.click(screen.getByTestId("cliente-tarefas-mais"));
+    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(6);
+  });
+});
