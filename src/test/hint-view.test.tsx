@@ -19,4 +19,12 @@ describe("HintView", () => {
     expect(screen.getByText("Olá, seja bem-vindo!")).toBeTruthy(); expect(screen.getByLabelText("Copiar Mensagem do menu")).toBeTruthy();
     expect(screen.getByText("Nome")).toBeTruthy(); expect(screen.getByText("Central")).toBeTruthy();
   });
+  it("mostra a chave ativado/desativado só quando pedido (Aloha)", () => {
+    const hint = "Onde: CRM > Configurações\n- Desativar: campos obrigatórios\n- Padrão: ativado\n- Fechar ticket: sempre ativado\n- Cor: preto";
+    const { unmount } = render(<HintView hint={hint} toggles />);
+    expect(screen.getAllByTestId("chave-ativada")).toHaveLength(2); expect(screen.getAllByTestId("chave-desativada")).toHaveLength(1);
+    unmount();
+    render(<HintView hint={hint} />);
+    expect(screen.queryByTestId("chave-ativada")).toBeNull();
+  });
 });

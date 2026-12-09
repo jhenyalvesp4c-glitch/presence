@@ -109,6 +109,8 @@ export function missingRows(template: SetupPhaseDef[], existingKeys: Iterable<st
   return out;
 }
 export const toneOfPhase = (name: string, index = 0): SetupPhaseDef["tone"] => SETUP_TEMPLATE.find((p) => p.name === name)?.tone ?? (["violet", "pink", "cyan", "amber", "emerald"] as const)[index % 5]!;
+/** Projeto Aloha: o "Como fazer" abre sozinho e mostra chaves liga/desliga nas instruções. */
+export const ALOHA_PROJECT_ID = "c42d204d-0a0f-4efd-adf4-3bf94adb993c";
 export const goalOfPhase = (name: string) => SETUP_TEMPLATE.find((p) => p.name === name)?.goal ?? "";
 
 const TONES = ["cyan", "violet", "emerald", "amber", "pink"] as const;

@@ -169,13 +169,13 @@ export function MeetingBadge({ task, todayIso, treino = false }: { task: { id: s
 }
 
 /** "Como fazer" da etapa atual direto no card: abre o passo a passo e os textos prontos (com botão Copiar), sem entrar na ficha. */
-export function CardHowTo({ hint }: { hint: string }) {
+export function CardHowTo({ hint, toggles = false }: { hint: string; toggles?: boolean }) {
   const [open, setOpen] = useState(false);
   if (!hint.trim()) return null;
   const stop = { onClick: (e: React.SyntheticEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
   return (
     <div className="mt-1.5" {...stop} data-testid="card-como-fazer">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="card-como-fazer-botao" className="mono-caps flex items-center gap-1.5 !text-[0.6rem] !text-cyan/80 transition hover:!text-cyan"><Lightbulb size={10} /> Como fazer <ChevronDown size={10} className={`transition ${open ? "rotate-180" : ""}`} /></button>
-      {open && <div className="mt-2 max-h-[22rem] overflow-y-auto border-l-2 border-cyan/40 pl-3 scroll-thin" style={{ animation: "fin-rise .25s both" }}><HintView hint={hint} /></div>}
+      {open && <div className="mt-2 max-h-[22rem] overflow-y-auto border-l-2 border-cyan/40 pl-3 scroll-thin" style={{ animation: "fin-rise .25s both" }}><HintView hint={hint} toggles={toggles} /></div>}
     </div>);
 }

@@ -34,6 +34,16 @@ function parse(hint: string): Block[] | null {
 const flag = (s: string): ReactNode[] => s.split(/(\[não verificado\]|\[a confirmar\])/gi).map((p, i) => /^\[(não verificado|a confirmar)\]$/i.test(p) ? <span key={i} className="mx-0.5 rounded-full border border-amber/40 bg-amber/10 px-1.5 py-px text-[0.6rem] text-amber">a confirmar</span> : <span key={i}>{p}</span>);
 /** "A; B; C" com 2 ou mais itens vira lista. */
 const split = (t: string) => { const parts = t.split(/;\s+/).map((x) => x.replace(/\.$/, "").trim()).filter(Boolean); return parts.length >= 2 ? parts : null; };
+/** Chave liga/desliga (só visual): mostra se o passo pede para ATIVAR ou DESATIVAR algo. */
+const ON_RE = /^(sempre |somente |apenas )?(ativad[oa]s?|ativo|ligad[oa]s?|habilitad[oa]s?|marcad[oa]s?)\b/i, OFF_RE = /^(sempre |somente |apenas )?(desativad[oa]s?|desligad[oa]s?|desabilitad[oa]s?|desmarcad[oa]s?|inativo)\b/i;
+const ON_KEY = /^(ativar|ligar|habilitar|marcar|deixar (ativad|ligad|habilitad|marcad))/i, OFF_KEY = /^(desativar|desligar|desabilitar|desmarcar|deixar (desativad|desligad|desabilitad|desmarcad))/i;
+const toggleOf = (k: string, v: string): boolean | null => OFF_RE.test(v) || OFF_KEY.test(k) ? false : ON_RE.test(v) || ON_KEY.test(k) ? true : null;
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span role="img" aria-label={on ? "Ativado" : "Desativado"} data-testid={on ? "chave-ativada" : "chave-desativada"} className={`relative inline-block h-[15px] w-[27px] shrink-0 rounded-full transition ${on ? "bg-gradient-to-r from-violet to-pink shadow-[0_0_12px_-2px_var(--violet)]" : "bg-white/12 ring-1 ring-white/15"}`}>
+      <span className={`absolute top-[2px] h-[11px] w-[11px] rounded-full bg-white shadow transition-all ${on ? "left-[14px]" : "left-[2px] opacity-70"}`} />
+    </span>);
+}
 const kv = (s: string) => { const m = s.match(/^([^:]{1,40}):\s+(.+)$/); return m ? { k: m[1]!, v: m[2]! } : null; };
 const dot = (b: Block) => <span aria-hidden className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full opacity-70" style={{ background: "var(--glow)" }} data-t={b.tone} />;
 
@@ -48,7 +58,7 @@ function CodeBox({ code }: { code: { title: string; body: string } }) {
     </div>);
 }
 
-export function HintView({ hint }: { hint: string }) {
+export function HintView({ hint, toggles = false }: { hint: string; toggles?: boolean }) {
   const blocks = parse(hint);
   if (!blocks) return <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{flag(hint)}</p>;
   return (
@@ -64,7 +74,7 @@ export function HintView({ hint }: { hint: string }) {
               : list ? <ul className="space-y-1">{list.map((x, k) => <li key={k} className="flex gap-2 text-xs leading-relaxed text-foreground/80">{dot(b)}<span>{flag(x)}</span></li>)}</ul>
               : b.text && <p className="text-xs leading-relaxed text-foreground/80">{flag(b.text)}</p>}
             {b.items.length > 0 && (allKv
-              ? <dl className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">{pairs.map((p, k) => <div key={k} className="grid grid-cols-[minmax(0,9rem)_1fr] gap-3 px-3 py-1.5 text-xs"><dt className="text-muted-foreground">{p!.k}</dt><dd className="min-w-0 break-words text-foreground/90">{flag(p!.v)}</dd></div>)}</dl>
+              ? <dl className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">{pairs.map((p, k) => { const sw = toggles ? toggleOf(p!.k, p!.v) : null; return <div key={k} className="grid grid-cols-[minmax(0,9rem)_1fr] gap-3 px-3 py-1.5 text-xs"><dt className="text-muted-foreground">{p!.k}</dt><dd className="flex min-w-0 items-start gap-2 break-words text-foreground/90">{sw !== null && <span className="mt-px"><Switch on={sw} /></span>}<span className="min-w-0">{flag(p!.v)}</span></dd></div>; })}</dl>
               : <ul className="space-y-1">{b.items.map((x, k) => <li key={k} className="flex gap-2 text-xs leading-relaxed text-foreground/80">{dot(b)}<span>{flag(x)}</span></li>)}</ul>)}
             {b.codes.map((c, k) => <CodeBox key={k} code={c} />)}
           </div>);

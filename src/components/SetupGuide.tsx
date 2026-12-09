@@ -13,14 +13,12 @@ import { useClients } from "@/lib/data/clients";
 import { useSetupPlaybooks } from "@/lib/data/setup-playbooks";
 import { useClientSetup, useSetupActions } from "@/lib/data/client-setup";
 import { useSetupTemplate, useSetupTemplateActions } from "@/lib/data/setup-templates";
-import { STATUS_LABEL, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
+import { ALOHA_PROJECT_ID, STATUS_LABEL, goalOfPhase, isFinished, progressOf, stepSince, templateFromSteps, toneOfPhase, type SetupStatus, type SetupStep } from "@/lib/setup";
 
 const tint = (v: string) => ({ "--glow": `var(--${v})` }) as CSSProperties;
 const TONE_OF: Record<SetupStatus, string> = { todo: "violet", doing: "pink", done: "emerald", blocked: "destructive", na: "muted-foreground" };
 type Acts = ReturnType<typeof useSetupActions>;
 
-/** No projeto Aloha o "Como fazer" já nasce aberto (os passos têm instruções detalhadas). */
-const ALOHA_PROJECT_ID = "c42d204d-0a0f-4efd-adf4-3bf94adb993c";
 const err = (e: unknown) => toast.error(`Não consegui salvar: ${(e as Error).message}`);
 
 /** Seletor de duas opções, fino e com pílula que desliza (violeta). */
@@ -62,7 +60,7 @@ function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: Setu
         </div>
         {(howOpen || editHint) && <div className="mt-2 border-l-2 border-violet/40 pl-3" style={{ animation: "fin-rise .25s both" }}>
           {editHint ? <textarea autoFocus value={hint} onChange={(e) => setHint(e.target.value)} onBlur={saveHint} rows={4} aria-label="Como fazer" className="w-full rounded-lg border border-violet/40 bg-black/30 p-2 text-xs outline-none" />
-            : s.hint ? <HintView hint={s.hint} /> : <p className="text-xs leading-relaxed text-muted-foreground">Sem instruções ainda. Toque no lápis para escrever como fazer este passo.</p>}
+            : s.hint ? <HintView hint={s.hint} toggles={openHow} /> : <p className="text-xs leading-relaxed text-muted-foreground">Sem instruções ainda. Toque no lápis para escrever como fazer este passo.</p>}
         </div>}
       </div>
       {!note.trim() && !obsOpen && <button type="button" onClick={() => setObsOpen(true)} data-testid="passo-obs-abrir" className="group inline-flex items-center gap-2 self-start rounded-full border border-dashed border-white/15 px-3 py-1.5 text-[0.72rem] text-muted-foreground transition hover:border-violet/50 hover:text-violet"><Plus size={12} className="text-violet" /> Adicionar observação ou mensagem</button>}
