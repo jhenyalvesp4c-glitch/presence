@@ -69,6 +69,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { Masonry, useColumns } from "@/components/Masonry";
 import { ClientTaskList } from "@/components/ClientTaskList";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, CardHowTo, MeetingBadge } from "@/components/ClientCardParts";
 import { DOC_KINDS, STATUS_LABEL, STATUS_TONE, brl, dateBR, dueOf, quickAnswer, summarize, todayBR, type Client, type ClientStatus, type QuickAnswer } from "@/lib/clients";
@@ -97,6 +98,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const dossiers = useProjectDossiers(projectId).data ?? [], acts = useClientActions(projectId);
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
   const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
+  const colunas = useColumns(selId ? 2 : 3);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
   const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), [etapaTab, setEtapaTab] = useState<"atual" | "todas">("atual"), [iaBusy, setIaBusy] = useState(false), [soFrente, setSoFrente] = useState(false), [iaSaved, setIaSaved] = useState<{ key: string; groups: TaskGroup[] } | null>(() => { try { const v = JSON.parse(localStorage.getItem("orion:grupos-tarefas") ?? "null"); return v && typeof v.key === "string" && Array.isArray(v.groups) ? v : null; } catch { return null; } }), dict = useDictation();
 
@@ -353,7 +355,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
         <div className={`grid gap-4 ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
           <section className={vista === "cards" ? "" : "glass overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (
-              <div className={`grid gap-4 sm:grid-cols-2 ${sel ? "" : "xl:grid-cols-3"}`}>{shown.map((c, i) => {
+              <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
                 const p = perClient(c.id), tone = colorOf(c.id), d = dueOf(c), nDocs = docs.filter((x) => x.clientId === c.id).length + (links[c.id]?.libDocs.length ?? 0);
                 return (
                   <div key={c.id} style={{ animation: `fin-pop .55s ${Math.min(i, 8) * 0.06}s both` }}>
@@ -441,7 +443,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                       </div>
                     </Tilt>
                   </div>);
-              })}</div>
+              })}</Masonry>
             ) : vista === "tab" ? (
               <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b border-white/10 text-left">{["Cliente", "Situação", ...(sel ? [] : ["Plano", "Valor/mês"]), "Fim do contrato", ...(sel ? [] : ["Docs"])].map((h) => <th key={h} className="mono-caps whitespace-nowrap px-4 py-3 font-normal">{h}</th>)}</tr></thead>
                 <tbody>{shown.map((c) => (
