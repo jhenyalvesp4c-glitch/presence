@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupExamples, moveBlock, normalizeLibrary, removeBlock, removeExample, removeScript, seedLibrary, setShowItem, upsertExample, upsertScript } from "@/lib/training-library";
+import { groupExamples, hubExamples, moveBlock, normalizeLibrary, removeBlock, removeExample, removeScript, seedLibrary, setShowItem, upsertExample, upsertScript } from "@/lib/training-library";
 
 describe("roteiros e exemplos de treinamento", () => {
   it("excluir um exemplo tira ele de todos os blocos que o usavam", () => {
@@ -85,5 +85,20 @@ describe("para que serve por assunto", () => {
   it("apaga todas se vier vazio e cria se não havia", () => {
     expect(setGroupWhy(["Tags: a", "Outra"], "Tags", [])).toEqual(["Outra"]);
     expect(setGroupWhy(["Outra"], "Tags", ["x"])).toEqual(["Outra", "Tags: x"]);
+  });
+});
+
+describe("hubExamples", () => {
+  const ex = (id: string, cat: string, group?: string) => ({ id, title: id, situation: "", text: "", cat, color: "violet", group });
+  it("junta assuntos do mesmo grupo num cartão-pai na posição do primeiro", () => {
+    const { groups } = groupExamples([ex("1", "Tags"), ex("2", "Visão", "Kanban"), ex("3", "Maria", "Kanban"), ex("4", "Anotações")], []);
+    const items = hubExamples(groups);
+    expect(items.map((i) => (i.kind === "hub" ? `hub:${i.hub}` : i.g.cat))).toEqual(["Tags", "hub:Kanban", "Anotações"]);
+    const hub = items[1]!;
+    expect(hub.kind === "hub" && hub.children.map((c) => c.cat)).toEqual(["Visão", "Maria"]);
+  });
+  it("grupo com um assunto só continua solto", () => {
+    const { groups } = groupExamples([ex("1", "Tags", "Sozinho"), ex("2", "Anotações")], []);
+    expect(hubExamples(groups).every((i) => i.kind === "cat")).toBe(true);
   });
 });

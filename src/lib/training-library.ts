@@ -6,7 +6,7 @@
 export type Pin = { x: number; y: number; label: string; text: string };
 /** `img` é a chave de uma imagem do app (ver training-images.ts). */
 export type Visual = { img: string; title: string; caption: string; pins: Pin[] };
-export type Example = { id: string; title: string; situation: string; text: string; cat: string; color: string; visual?: Visual | undefined };
+export type Example = { id: string; title: string; situation: string; text: string; cat: string; color: string; /** Agrupa assuntos (cat) sob um cartão-pai, como "Kanban" ou "Templates". */ group?: string | undefined; visual?: Visual | undefined };
 export type Faq = { q: string; a: string };
 /** Arquivo anexado a um passo (imagem, PDF, planilha…), guardado no Storage. */
 export type MediaFile = { path: string; name: string; mime: string; size: number };
@@ -221,7 +221,7 @@ export const removeFolder = (lib: Library, name: string): Library => ({
   ...lib, folders: (lib.folders ?? []).filter((f) => f !== name), scripts: lib.scripts.map((s) => (s.folder === name ? { ...s, folder: undefined } : s)),
 });
 
-export type ExampleGroup = { cat: string; color: string; examples: Example[]; /** "para que serve" deste grupo (linhas do bloco que começam com "Categoria:") */ why: string[] };
+export type ExampleGroup = { cat: string; color: string; group?: string | undefined; examples: Example[]; /** "para que serve" deste grupo (linhas do bloco que começam com "Categoria:") */ why: string[] };
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /**
@@ -233,7 +233,7 @@ export function groupExamples(exs: Example[], why: string[] | undefined): { grou
   for (const e of exs) {
     const cat = e.cat?.trim() || "Exemplos";
     const g = groups.find((x) => norm(x.cat) === norm(cat));
-    if (g) g.examples.push(e); else groups.push({ cat, color: e.color || "violet", examples: [e], why: [] });
+    if (g) g.examples.push(e); else groups.push({ cat, color: e.color || "violet", group: e.group?.trim() || undefined, examples: [e], why: [] });
   }
   const restWhy: string[] = [];
   for (const w of why ?? []) {
@@ -253,4 +253,20 @@ export function setGroupWhy(why: string[] | undefined, cat: string, lines: strin
   if (first < 0) return [...rest, ...fresh];
   const before = list.slice(0, first).filter((w) => !mine(w));
   return [...before, ...fresh, ...rest.slice(before.length)];
+}
+
+/** Um cartão da página de exemplos: um assunto solto ou um cartão-pai ("Kanban") que guarda vários assuntos dentro. */
+export type ExampleHub = { hub: string; color: string; children: ExampleGroup[] };
+export type ExampleItem = { kind: "cat"; g: ExampleGroup } | ({ kind: "hub" } & ExampleHub);
+
+/** Junta os assuntos que têm o mesmo `group` num só cartão, na posição do primeiro. Grupo com um assunto só continua solto. */
+export function hubExamples(groups: ExampleGroup[]): ExampleItem[] {
+  const out: ExampleItem[] = [];
+  for (const g of groups) {
+    const name = g.group?.trim();
+    const members = name ? groups.filter((x) => x.group && norm(x.group) === norm(name)) : [];
+    if (!name || members.length < 2) { out.push({ kind: "cat", g }); continue; }
+    if (!out.some((i) => i.kind === "hub" && norm(i.hub) === norm(name))) out.push({ kind: "hub", hub: name, color: g.color, children: members });
+  }
+  return out;
 }

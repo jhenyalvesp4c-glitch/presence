@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, Eye, GraduationCap, Grid3x3, Lightbulb, Maximize, MessageCircleQuestion,
+  ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, Eye, GraduationCap, Grid3x3, Kanban, Lightbulb, Maximize, MessageCircleQuestion,
   Minimize, MousePointerClick, Mic, Pencil, Sparkles, StickyNote, Tag, Target, ThumbsUp, Users, X, Zap, Image as ImageIcon,
 } from "lucide-react";
 
 import { createPortal } from "react-dom";
-import { groupExamples, mediaOf, setGroupWhy, type ExampleGroup, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
+import { groupExamples, hubExamples, mediaOf, setGroupWhy, type ExampleGroup, type ExampleHub, type ExampleItem, type Block, type Example, type Faq, type MediaFile, type Panel, type Script, type Table, type Visual } from "@/lib/training-library";
 import { BracketText } from "./BracketText";
 import { ExampleEditor } from "./training-editors";
 import { MediaViewer } from "./media-viewer";
@@ -133,25 +133,60 @@ export function TableBox({ t }: { t: Table }) {
 type EditCtx = { saveExample?: ((e: Example) => void) | undefined; deleteExample?: ((e: Example) => void) | undefined; saveBlock?: ((b: Block) => void) | undefined; categories: string[] };
 const EditContext = createContext<EditCtx | null>(null);
 
-const groupIcon = (cat: string) => (/tag|etiqueta/i.test(cat) ? Tag : /anota/i.test(cat) ? StickyNote : /resposta|r[aá]pid/i.test(cat) ? Zap : Sparkles);
+const groupIcon = (cat: string) => (/kanban/i.test(cat) ? Kanban : /tag|etiqueta/i.test(cat) ? Tag : /anota/i.test(cat) ? StickyNote : /resposta|r[aá]pid/i.test(cat) ? Zap : Sparkles);
 
 /** Página de exemplos enxuta: um cartão grande por assunto (Tags, Anotações, Respostas rápidas…). Tocar abre tudo daquele assunto. */
-function ExampleGroups({ groups, onOpen }: { groups: ExampleGroup[]; onOpen: (g: ExampleGroup) => void }) {
+function ExampleGroups({ items, onOpen }: { items: ExampleItem[]; onOpen: (it: ExampleItem) => void }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-3" data-testid="grupos-exemplos">
-      {groups.map((g, i) => { const Icon = groupIcon(g.cat); return (
-        <button key={g.cat} onClick={() => onOpen(g)} data-testid="grupo-exemplo" style={{ ...tint(g.color), ...delay(i) }}
+      {items.map((it, i) => { const g = it.kind === "hub" ? { cat: it.hub, color: it.color, examples: it.children.flatMap((c) => c.examples), why: [] as string[] } : it.g; const Icon = groupIcon(g.cat); return (
+        <button key={g.cat} onClick={() => onOpen(it)} data-testid="grupo-exemplo" style={{ ...tint(g.color), ...delay(i) }}
           className={`${rise} card-sheen group relative flex min-h-[clamp(9rem,22vh,15rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[linear-gradient(150deg,color-mix(in_oklab,var(--glow)_14%,transparent),transparent_70%)] p-6 text-left shadow-[0_30px_80px_-40px_var(--glow)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_80px_-24px_var(--glow)] active:scale-[0.99]`}>
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
           <Icon aria-hidden size={150} strokeWidth={1} className="pointer-events-none absolute -bottom-6 -right-4 text-[var(--glow)] opacity-[0.09] transition duration-500 group-hover:scale-110 group-hover:opacity-[0.16]" />
           <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)] shadow-[0_0_30px_-8px_var(--glow)]"><Icon size={26} /></span>
           <span>
             <span className="block font-display text-[clamp(1.8rem,3.4vw,3rem)] font-semibold leading-none tracking-tight">{g.cat}</span>
-            <span className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{g.examples.length} exemplo{g.examples.length === 1 ? "" : "s"}{g.why.length ? " · para que serve" : ""}</span><span className="flex items-center gap-1 text-[var(--glow)] transition group-hover:translate-x-1">Abrir <ChevronRight size={16} /></span></span>
+            <span className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{it.kind === "hub" ? `${it.children.length} assuntos · ${g.examples.length} exemplos` : <>{g.examples.length} exemplo{g.examples.length === 1 ? "" : "s"}{g.why.length ? " · para que serve" : ""}</>}</span><span className="flex items-center gap-1 text-[var(--glow)] transition group-hover:translate-x-1">Abrir <ChevronRight size={16} /></span></span>
           </span>
         </button>); })}
     </div>
   );
+}
+
+/** Cartão-pai aberto (ex.: Kanban): mostra os assuntos de dentro como cartões. Esc fecha; quando um assunto está aberto por cima, as teclas ficam com ele. */
+function GroupHub({ hub, viewerOpen, onOpenChild, onClose }: { hub: ExampleHub; viewerOpen: boolean; onOpenChild: (g: ExampleGroup) => void; onClose: () => void }) {
+  useEffect(() => {
+    if (viewerOpen) return;
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+      else if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " "].includes(e.key) && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.stopPropagation();
+    };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, [onClose, viewerOpen]);
+  const Icon = groupIcon(hub.hub), items = hub.children.map((g): ExampleItem => ({ kind: "cat", g }));
+  return createPortal(
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-[oklch(0.09_0.03_265)]" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-label={hub.hub} data-testid="grupo-pai-aberto" style={tint(hub.color)}>
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <span className="absolute -left-40 -top-32 h-[36rem] w-[36rem] rounded-full bg-[var(--glow)] opacity-[0.2] blur-3xl" style={{ animation: "fin-aurora 18s ease-in-out infinite" }} />
+        <span className="absolute -right-40 top-1/3 h-[30rem] w-[30rem] rounded-full bg-[var(--violet)] opacity-[0.16] blur-3xl" style={{ animation: "fin-aurora 22s ease-in-out infinite reverse" }} />
+        <div className="fin-dots absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_top,#000,transparent_70%)]" />
+      </div>
+      <div className="relative mx-auto max-w-6xl space-y-8 px-4 pb-20 pt-6 sm:px-8 sm:pt-8" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className={`${rise} flex items-center gap-5`}>
+          <span className="relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center rounded-3xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)] shadow-[0_0_44px_-8px_var(--glow)]">
+            <span aria-hidden className="absolute inset-0 animate-pulse-ring rounded-3xl border border-[var(--glow)] opacity-40" /><Icon size={32} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="mono-caps flex items-center gap-2 text-[var(--glow)]"><span className="h-px w-8 bg-[var(--glow)]" />{hub.children.length} assuntos</p>
+            <h2 className="font-display text-[clamp(2.6rem,6vw,5rem)] font-bold leading-[0.95] tracking-tight"><span className="text-gradient">{hub.hub}</span></h2>
+          </div>
+          <button onClick={onClose} aria-label="Fechar" data-testid="fechar-grupo-pai" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.03] text-muted-foreground transition hover:scale-105 hover:text-foreground"><X size={22} /></button>
+        </div>
+        <ExampleGroups items={items} onOpen={(it) => { if (it.kind === "cat") onOpenChild(it.g); }} />
+      </div>
+    </div>, document.body);
 }
 
 function CopyPill({ text }: { text: string }) {
@@ -240,7 +275,8 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
   useEffect(() => { primePaths(Object.values(b.media ?? {}).flat().map((f) => f.path)).then((any) => { if (any) setTick((t) => t + 1); }).catch(() => undefined); }, [b.media]);
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
   const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2, whyList = grouped ? grp.restWhy : b.why ?? [];
-  const [openGroup, setOpenGroup] = useState<number | null>(null);
+  const items = useMemo(() => hubExamples(grp.groups), [grp.groups]);
+  const [groupView, setViewerState] = useState<{ groups: ExampleGroup[]; start: number } | null>(null), [hub, setHub] = useState<ExampleHub | null>(null);
   // Com os cards de exemplos na tela (Tags, Anotações...), a lista "O que vamos mostrar" só repete os mesmos nomes: some, a menos que algum item tenha imagem/arquivo para abrir.
   const showList = b.show.length > 0 && !(grouped && b.show.every((_, i) => mediaOf(b, i).length === 0));
   let n = 1;
@@ -317,7 +353,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
           </Section>
         )}
 
-        {grouped ? <ExampleGroups groups={grp.groups} onOpen={(g) => setOpenGroup(grp.groups.indexOf(g))} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
+        {grouped ? <ExampleGroups items={items} onOpen={(it) => { if (it.kind === "hub") { setHub(it); return; } const loose = items.flatMap((x) => (x.kind === "cat" ? [x.g] : [])); setViewerState({ groups: loose, start: loose.indexOf(it.g) }); }} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
 
         {(b.faq ?? []).length > 0 && (
           <Section icon={MessageCircleQuestion} title="Perguntas que podem aparecer" color="cyan" i={next()} className="lg:col-span-2">
@@ -333,7 +369,8 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
       </div>
       {viewer && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
-      {openGroup !== null && <GroupViewer groups={grp.groups} start={openGroup} block={b} onClose={() => setOpenGroup(null)} />}
+      {hub && <GroupHub hub={hub} viewerOpen={groupView !== null} onOpenChild={(g) => setViewerState({ groups: hub.children, start: hub.children.indexOf(g) })} onClose={() => setHub(null)} />}
+      {groupView && <GroupViewer groups={groupView.groups} start={groupView.start} block={b} onClose={() => setViewerState(null)} />}
     </div>
   );
 }
