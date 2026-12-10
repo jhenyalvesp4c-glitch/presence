@@ -247,16 +247,18 @@ function GroupViewer({ groups, start, block, onClose }: { groups: ExampleGroup[]
             </ul>}
           </section>
         )}
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-5" data-testid="exemplos-do-grupo">
           {g.examples.map((e, i) => e.visual ? <ExamplePanel key={e.id} e={e} i={i + 3} /> : (
-            <article key={e.id} className={`${rise} ex-card ex-glass card-sheen p-5 sm:p-6`} style={{ ...delay(i + 3), "--rail": "var(--glow)" } as CSSProperties}>
+            <article key={e.id} className={`${rise} ex-card ex-glass card-sheen grid items-start gap-x-8 gap-y-3 p-5 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]`} style={{ ...delay(i + 3), "--rail": "var(--glow)" } as CSSProperties}>
+              <div className="min-w-0">
               <div className="flex items-start justify-between gap-3">
                 <span className="font-display text-[3.4rem] font-bold leading-none text-transparent [-webkit-text-stroke:1.5px_color-mix(in_oklab,var(--glow)_45%,transparent)]">{String(i + 1).padStart(2, "0")}</span>
                 <span className="mt-2 flex items-center gap-2"><span className="mono-caps flex items-center gap-1.5 text-[var(--glow)]"><Sparkles size={13} /> Exemplo</span>{ctx?.saveExample && <button onClick={() => setEditEx(e)} aria-label={`Editar ${e.title}`} data-testid="editar-exemplo" className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:border-[var(--glow)] hover:text-[var(--glow)]"><Pencil size={13} /></button>}</span>
               </div>
               <h3 className="mt-1 font-display text-[clamp(1.4rem,2.4vw,2.1rem)] font-semibold leading-tight">{e.title}</h3>
               {e.situation && <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[clamp(.95rem,1.35vw,1.15rem)] leading-snug text-muted-foreground"><b className="mono-caps mr-2 !text-[0.68em] text-[var(--glow)]">Situação</b>{e.situation}</p>}
-              <blockquote className="relative mt-3 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] p-5 text-[clamp(1.1rem,1.9vw,1.6rem)] leading-snug shadow-[0_0_48px_-22px_var(--glow)]">
+              </div>
+              <blockquote className="relative min-w-0 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] p-5 text-[clamp(1.1rem,1.9vw,1.6rem)] leading-snug shadow-[0_0_48px_-22px_var(--glow)]">
                 <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow)] to-transparent" />
                 <BracketText text={e.text} />
                 <div><CopyPill text={e.text} /></div>
