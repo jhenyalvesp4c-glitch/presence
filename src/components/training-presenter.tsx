@@ -241,6 +241,8 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
   const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2, whyList = grouped ? grp.restWhy : b.why ?? [];
   const [openGroup, setOpenGroup] = useState<number | null>(null);
+  // Com os cards de exemplos na tela (Tags, Anotações...), a lista "O que vamos mostrar" só repete os mesmos nomes: some, a menos que algum item tenha imagem/arquivo para abrir.
+  const showList = b.show.length > 0 && !(grouped && b.show.every((_, i) => mediaOf(b, i).length === 0));
   let n = 1;
   const next = () => n++;
   return (
@@ -252,14 +254,14 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
           <h1 className={`font-display text-[clamp(1.8rem,3.8vw,3.4rem)] font-semibold leading-[1.05] tracking-tight ${rise}`} style={delay(1)}>{b.title}</h1>
           <div className={`${rise} mt-3 flex flex-wrap gap-2`} style={delay(2)}>
             <span className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/30 px-3 py-1 text-sm"><Clock size={14} className="text-[var(--glow)]" /> {b.minutes} min</span>
-            {b.show.length > 0 && <span className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/30 px-3 py-1 text-sm"><Eye size={14} className="text-[var(--glow)]" /> {b.show.filter((_, i) => shown[`${b.id}:${i}`]).length}/{b.show.length} mostrados</span>}
+            {showList && <span className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/30 px-3 py-1 text-sm"><Eye size={14} className="text-[var(--glow)]" /> {b.show.filter((_, i) => shown[`${b.id}:${i}`]).length}/{b.show.length} mostrados</span>}
           </div>
         </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {b.show.length > 0 && (
-          <Section icon={Eye} title="O que vamos mostrar" color="cyan" i={next()} className={b.say ? "" : b.why?.length ? "" : "lg:col-span-2"}>
+        {showList && (
+          <Section icon={Eye} title="O que vamos mostrar" color="cyan" i={next()} className={b.say ? "" : whyList.length ? "" : "lg:col-span-2"}>
             <ul className="space-y-2">
               {b.show.map((t, i) => {
                 const k = `${b.id}:${i}`, ok = !!shown[k], files = mediaOf(b, i), has = files.length > 0;
@@ -284,7 +286,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
 
         {b.say ? (
-          <Section icon={Mic} title="O que falar" color="violet" i={next()} className={b.show.length ? "" : "lg:col-span-2"}>
+          <Section icon={Mic} title="O que falar" color="violet" i={next()} className={showList ? "" : "lg:col-span-2"}>
             <div className="space-y-3" data-testid="falar-bloco">
               {b.say.split(/\n{2,}/).map((p, i) => <p key={i} className={`whitespace-pre-wrap rounded-2xl border border-violet/30 bg-violet/5 p-3 ${big}`}>{p}</p>)}
             </div>
@@ -295,7 +297,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         {(b.tables ?? []).map((t, ti) => <TableBox key={`t${ti}`} t={t} />)}
 
         {whyList.length ? (
-          <Section icon={ThumbsUp} title="Por que isso ajuda no dia a dia" color="emerald" i={next()} className={b.show.length ? "" : "lg:col-span-2"}>
+          <Section icon={ThumbsUp} title="Por que isso ajuda no dia a dia" color="emerald" i={next()} className={showList ? "" : "lg:col-span-2"}>
             <ul className="space-y-2.5">
               {whyList.map((w, i) => <li key={i} className="flex items-start gap-3 rounded-2xl border border-emerald/30 bg-emerald/5 p-3"><CheckCircle2 size={22} className="mt-0.5 shrink-0 text-emerald" /><span className={big}>{w}</span></li>)}
             </ul>
