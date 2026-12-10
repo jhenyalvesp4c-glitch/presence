@@ -89,9 +89,9 @@ function ExamplePanel({ e, i }: { e: Example; i: number }) {
   return (
     <Section icon={Sparkles} title={`Exemplo · ${e.title}`} color={e.color || "violet"} i={i} className={e.visual ? "lg:col-span-2" : ""}>
       <div className={`grid items-start gap-5 ${e.visual ? "xl:grid-cols-[1fr_1fr]" : ""}`}>
-        <div>
+        <div className={e.visual ? "" : "grid items-start gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}>
           <p className="rounded-2xl border border-border bg-secondary/25 p-3 text-[clamp(.9rem,1.35vw,1.2rem)] leading-snug"><b className="mono-caps mr-2 !text-[0.7em]">Situação</b>{e.situation}</p>
-          <blockquote className={`relative mt-3 rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_8%,transparent)] p-4 ${big}`}>
+          <blockquote className={`relative ${e.visual ? "mt-3" : ""} rounded-2xl border border-[color-mix(in_oklab,var(--glow)_50%,transparent)] bg-[color-mix(in_oklab,var(--glow)_8%,transparent)] p-4 ${big}`}>
             <BracketText text={e.text} />
             <button onClick={() => { navigator.clipboard?.writeText(e.text).catch(() => undefined); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
               className="mt-3 flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-[var(--glow)] hover:text-[var(--glow)]">{copied ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar exemplo</>}</button>
@@ -297,7 +297,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="flex flex-col gap-5">
         {showList && (
           <Section icon={Eye} title="O que vamos mostrar" color="cyan" i={next()} className={b.say ? "" : whyList.length ? "" : "lg:col-span-2"}>
             <ul className="space-y-2">
