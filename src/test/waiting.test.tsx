@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientTaskStats, matchesAttention } from "@/lib/client-progress";
 import { countWaiting, waitingInfo } from "@/lib/waiting";
 
@@ -34,6 +34,8 @@ describe("filtro aguardando", () => {
 });
 
 describe("WaitingPanel", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
   it("marca que respondi, com o prazo para lembrar", () => {
     render(<WaitingPanel task={{ id: "t1", done: false }} />);
     fireEvent.click(screen.getByTestId("aguardando-iniciar"));

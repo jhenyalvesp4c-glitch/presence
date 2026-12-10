@@ -352,8 +352,8 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
         {ligarWa && <ClientWhatsLinks clients={clients} onClose={() => setLigarWa(false)} />}
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
-        <div className={`grid gap-4 ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
-          <section className={vista === "cards" ? "" : "glass overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
+        <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
+          <section className={vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (
               <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
                 const p = perClient(c.id), tone = colorOf(c.id), d = dueOf(c), nDocs = docs.filter((x) => x.clientId === c.id).length + (links[c.id]?.libDocs.length ?? 0);

@@ -20,5 +20,5 @@ export function useColumns(max = 3): number {
 export function Masonry({ cols, children, gap = "gap-4", testId }: { cols: number; children: ReactNode; gap?: string; testId?: string }) {
   const items = Children.toArray(children), n = Math.max(1, cols);
   const columns = Array.from({ length: n }, (_, k) => items.filter((_, i) => i % n === k));
-  return <div className={`flex items-start ${gap}`} data-testid={testId}>{columns.map((col, k) => <div key={k} className={`flex min-w-0 flex-1 flex-col ${gap}`}>{col}</div>)}</div>;
+  return <div className={`flex w-full min-w-0 items-start ${gap}`} data-testid={testId}>{columns.map((col, k) => <div key={k} className={`flex min-w-0 basis-0 flex-1 flex-col ${gap} [&>*]:min-w-0`}>{col}</div>)}</div>;
 }
