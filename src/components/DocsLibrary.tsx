@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { signedUrls, syncMirrors, type Attachment, type Mirror } from "@/lib/data/brain";
 import { defaultProjectId } from "@/lib/dossiers";
 import { generalFolderId, loadLibraryRows, removeDocRow, removeFiles, removeFolderRow, saveDocRow, saveFolderRow, type DocRow, type FolderRow } from "@/lib/data/library";
@@ -155,7 +156,8 @@ const mapFolders = (fs: FolderT[], id: string, fn: (f: FolderT) => FolderT): Fol
   fs.map((f) => (f.id === id ? fn(f) : { ...f, subs: f.subs && mapFolders(f.subs, id, fn) }));
 
 export function DocsLibrary({ projectId, initialSection, onOpenClients }: { projectId: string; initialSection?: "lib" | "tre" | "cli" | "pla" | "apr" | undefined; onOpenClients?: (() => void) | undefined }) {
-  const [section, setSection] = useState<"lib" | "tre" | "pla" | "apr">(initialSection === "tre" || initialSection === "pla" || initialSection === "apr" ? initialSection : "lib");
+  const [section, setSection] = useState<"lib" | "tre" | "pla" | "apr">(() => initialSection === "tre" || initialSection === "pla" || initialSection === "apr" ? initialSection : restorePlace("secao", (v): v is "tre" => v === "lib" || v === "tre" || v === "pla" || v === "apr") ?? "lib");
+  useEffect(() => { keepPlace("secao", section); }, [section]);
   useEffect(() => { if (initialSection === "cli") onOpenClients?.(); else if (initialSection) setSection(initialSection); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSection]);
   return (

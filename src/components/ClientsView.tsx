@@ -69,6 +69,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { Masonry, useColumns } from "@/components/Masonry";
 import { ClientTaskList } from "@/components/ClientTaskList";
 import { SetupDoneButton, AddSetupButton, CreateDefaultButton, QuickTask, StepDoneButton, CardNotes, CardHowTo, MeetingBadge } from "@/components/ClientCardParts";
@@ -93,11 +94,13 @@ function Venc({ c }: { c: Client }) {
 }
 
 export function ClientsView({ projectId }: { projectId: string }) {
+  const back = useMemo(() => restorePlace("cliente", (v): v is { id: string; tab: Tab } => !!v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string" && typeof (v as { tab?: unknown }).tab === "string"), []);
   const clientsQ = useClients(projectId), clients = clientsQ.data ?? [];
   const extrasQ = useClientExtras(projectId, clients), ex = extrasQ.data, linksQ = useClientLinks(projectId, clients), links = linksQ.data ?? {};
   const dossiers = useProjectDossiers(projectId).data ?? [], acts = useClientActions(projectId);
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
-  const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(null), [tab, setTab] = useState<Tab>("tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
+  const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(() => back?.id ?? null), [tab, setTab] = useState<Tab>(() => back?.tab ?? "tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
+  useEffect(() => { keepPlace("cliente", selId ? { id: selId, tab } : null); }, [selId, tab]);
   const colunas = useColumns(selId ? 2 : 3);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
   const [ai, setAi] = useState<ClientsAnswer | null>(null), [thinking, setThinking] = useState(false), [idsFilter, setIdsFilter] = useState<{ label: string; ids: string[] } | null>(null), [etapaOpen, setEtapaOpen] = useState(false), [etapaTab, setEtapaTab] = useState<"atual" | "todas">("atual"), [iaBusy, setIaBusy] = useState(false), [soFrente, setSoFrente] = useState(false), [iaSaved, setIaSaved] = useState<{ key: string; groups: TaskGroup[] } | null>(() => { try { const v = JSON.parse(localStorage.getItem("orion:grupos-tarefas") ?? "null"); return v && typeof v.key === "string" && Array.isArray(v.groups) ? v : null; } catch { return null; } }), dict = useDictation();

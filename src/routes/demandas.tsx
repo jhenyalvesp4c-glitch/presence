@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { backdropProps } from "@/lib/backdrop";
 import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { useMeetings } from "@/lib/data/meetings";
@@ -166,7 +167,8 @@ function Demandas() {
   const tm = typeMetaFor(L);
   const [items, setItems, itemsReady] = useDbState<Demand[]>(pid, [], () => loadDemands(pid!), (p, n) => saveDemands(pid!, p, n));
   const ready = pid !== null && stReady && itemsReady;
-  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "clientes" | "tarefas">((abaUrl as "docs" | undefined) ?? "clientes");
+  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "clientes" | "tarefas">(() => (abaUrl as "docs" | undefined) ?? restorePlace("aba", (v): v is "docs" => typeof v === "string" && ["overview", "notas", "docs", "dossies", "agenda", "reunioes", "clientes", "tarefas"].includes(v)) ?? "clientes");
+  useEffect(() => { keepPlace("aba", tab); }, [tab]);
   useEffect(() => { if (abaUrl) setTab(abaUrl as "docs"); }, [abaUrl, secaoUrl]);
   const [view, setView] = useState<"kanban" | "lista" | "matriz">("kanban");
   const [prioF, setPrioF] = useState<"todas" | Priority>("todas");

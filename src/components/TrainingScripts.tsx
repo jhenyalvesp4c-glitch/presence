@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { backdropProps } from "@/lib/backdrop";
 import { toast } from "sonner";
 import { HeroPanel } from "@/components/finance/fx";
@@ -38,11 +39,14 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
     const media = scripts.flatMap((sc) => sc.blocks.flatMap((b) => Object.values(b.media ?? {}).flat().map((f) => f.path)));
     Promise.all([primeVisuals(vs), primePaths(media)]).then(([a, b]) => { if (a || b) setTick((t) => t + 1); }).catch(() => undefined);
   }, [scripts, examples]);
-  const [selId, setSelId] = useState("s1");
+  const back = useMemo(() => restorePlace("treino", (v): v is { sel: string; presenting: boolean; i: number } => !!v && typeof v === "object" && typeof (v as { sel?: unknown }).sel === "string" && typeof (v as { i?: unknown }).i === "number"), []);
+  const slideRef = useRef(back?.i ?? 0);
+  const [selId, setSelId] = useState(back?.sel ?? "s1");
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [openB, setOpenB] = useState<Record<string, boolean>>({ b3: true });
   const lesson = false; // o antigo "modo aula" virou a apresentação em slides
-  const [presenting, setPresenting] = useState(false);
+  const [presenting, setPresenting] = useState(back?.presenting ?? false);
+  useEffect(() => { keepPlace("treino", presenting ? { sel: selId, presenting: true, i: slideRef.current } : null); }, [presenting, selId]);
   const [generating, setGenerating] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [folderForm, setFolderForm] = useState<{ from: string | null; name: string } | null>(null);
@@ -572,7 +576,7 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
         onCreate={(script, exs) => { setLib((l) => { let n = { ...l, examples: [...l.examples, ...exs] }; if (script.folder) n = addFolder(n, script.folder); return upsertScript(n, script); }); setSelId(script.id); }} />}
       <input ref={itemInput} type="file" multiple hidden data-testid="passo-arquivo-lista" onChange={(e) => { void attachToItem([...(e.target.files ?? [])]); e.target.value = ""; }} />
       {viewer && !presenting && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
-      {presenting && sel && <TrainingPresenter script={sel} examples={examples} shown={shown} onToggle={toggle} onClose={() => setPresenting(false)} onSaveBlock={(b) => { setLib((l) => upsertBlock(l, sel.id, b)); toast.success("Bloco salvo"); }} onSaveExample={(e) => { setLib((l) => upsertExample(l, e)); toast.success("Exemplo salvo"); }} onDeleteExample={(e) => { setLib((l) => removeExample(l, e.id)); toast.success("Exemplo excluído"); }} />}
+      {presenting && sel && <TrainingPresenter startAt={slideRef.current} onSlide={(n) => { slideRef.current = n; keepPlace("treino", { sel: selId, presenting: true, i: n }); }} script={sel} examples={examples} shown={shown} onToggle={toggle} onClose={() => setPresenting(false)} onSaveBlock={(b) => { setLib((l) => upsertBlock(l, sel.id, b)); toast.success("Bloco salvo"); }} onSaveExample={(e) => { setLib((l) => upsertExample(l, e)); toast.success("Exemplo salvo"); }} onDeleteExample={(e) => { setLib((l) => removeExample(l, e.id)); toast.success("Exemplo excluído"); }} />}
       {zoom && <Lightbox visual={zoom} onClose={() => setZoom(null)} />}
       {editScript && (
         <ScriptEditor folders={folderNames(lib)} initial={editScript === "new" ? undefined : editScript} onClose={() => setEditScript(null)} onSave={saveScript}

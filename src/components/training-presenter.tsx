@@ -397,12 +397,14 @@ function SlideBody({ s, script, examples, shown, onToggle, pct, onRestart, onClo
 }
 
 /** Apresentação em tela cheia do roteiro: um slide por vez, passa com setas, espaço ou deslizando. */
-export function TrainingPresenter({ script, examples, shown, onToggle, onClose, onSaveBlock, onSaveExample, onDeleteExample }: {
+export function TrainingPresenter({ script, examples, shown, onToggle, onClose, onSaveBlock, onSaveExample, onDeleteExample, startAt, onSlide }: {
+  startAt?: number | undefined; onSlide?: ((i: number) => void) | undefined;
   script: Script; examples: Example[]; shown: Record<string, boolean>; onToggle: (k: string) => void; onClose: () => void; onSaveBlock?: ((b: Block) => void) | undefined; onSaveExample?: ((e: Example) => void) | undefined; onDeleteExample?: ((e: Example) => void) | undefined;
 }) {
   const editCtx = useMemo<EditCtx>(() => ({ saveExample: onSaveExample, deleteExample: onDeleteExample, saveBlock: onSaveBlock, categories: [...new Set(examples.map((x) => x.cat).filter(Boolean))] }), [onSaveExample, onDeleteExample, onSaveBlock, examples]);
   const slides = useMemo(() => buildSlides(script, examples), [script, examples]);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => Math.max(0, Math.min(startAt ?? 0, slides.length - 1)));
+  useEffect(() => { onSlide?.(i); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dir, setDir] = useState<1 | -1>(1);
   const [overview, setOverview] = useState(false);
   const [notes, setNotes] = useState(false);
