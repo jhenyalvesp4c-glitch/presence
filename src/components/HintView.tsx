@@ -59,6 +59,17 @@ function CodeBox({ code }: { code: { title: string; body: string } }) {
     </div>);
 }
 
+/** Resumo de um "Como fazer" para mostrar de relance, sem abrir: onde fica, quantos textos para copiar, quantas chaves liga/desliga, se há aviso. */
+export function hintFacts(hint: string): { where: string | null; texts: number; toggles: number; warn: boolean; unverified: boolean } {
+  const blocks = parse(hint) ?? [];
+  const onde = blocks.find((b) => b.label === "Onde");
+  const where = onde ? onde.text.replace(/\.$/, "").split(/\s*>\s*/).filter(Boolean).slice(-2).join(" › ") || null : null;
+  const texts = blocks.reduce((n, b) => n + b.codes.length, 0);
+  const toggles = blocks.reduce((n, b) => n + b.items.map(kv).filter((p) => p && toggleOf(p.k, p.v) !== null).length, 0);
+  const warn = blocks.some((b) => b.tone === "amber" && /^(antes|regra de ouro|aten|importante|cuidado)/i.test(b.label));
+  return { where, texts, toggles, warn, unverified: /\[(não verificado|a confirmar)\]/i.test(hint) };
+}
+
 export function HintView({ hint, toggles = false }: { hint: string; toggles?: boolean }) {
   const blocks = parse(hint);
   if (!blocks) return <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{flag(hint)}</p>;

@@ -20,7 +20,7 @@ describe("Implantação direto na ficha", () => {
     render(<SetupSummary clientId="c1" projectId="p" />);
     expect(screen.queryByText(/modo guiado/i)).toBeNull();
     expect(screen.getAllByTestId("implantacao-fase")).toHaveLength(2);
-    expect(screen.getByText("Passo a")).toBeTruthy(); // etapa atual já aberta
+    expect(screen.getByTestId("passo-a")).toBeTruthy(); // etapa atual já aberta
     fireEvent.click(screen.getByTestId("passo-a"));
     expect(screen.getByTestId("passo-detalhe-a")).toBeTruthy();
     expect(screen.getByText(/Aguardando/, { selector: "b" })).toBeTruthy(); // já solicitado
@@ -33,5 +33,28 @@ describe("Implantação direto na ficha", () => {
     expect(mutate).toHaveBeenCalledWith("a", expect.anything());
     fireEvent.click(screen.getByTestId("passo-check-b"));
     expect(mutate).toHaveBeenCalledWith({ id: "b", status: "done" }, expect.anything());
+  });
+
+  it("mostra o card Agora, a trilha de etapas e filtra os passos", async () => {
+    const { SetupSummary } = await import("@/components/SetupGuide");
+    render(<SetupSummary clientId="c1" projectId="p" />);
+    expect(screen.getByTestId("implantacao-agora").textContent).toContain("Passo a");
+    expect(screen.getByTestId("agora-abrir")).toBeTruthy();
+    expect(screen.getByTestId("agora-concluir")).toBeTruthy();
+    expect(screen.getByTestId("implantacao-trilha").querySelectorAll("button")).toHaveLength(2);
+    const filtro = screen.getByTestId("implantacao-filtro");
+    expect(filtro.textContent).toContain("Tudo");
+    fireEvent.click(screen.getByRole("radio", { name: /Concluídos/ }));
+    expect(screen.queryAllByTestId("implantacao-fase").length).toBeLessThanOrEqual(2);
+    fireEvent.click(screen.getByRole("radio", { name: /Tudo/ }));
+    expect(screen.getAllByTestId("implantacao-fase")).toHaveLength(2);
+  });
+
+  it("Concluir e avançar marca o passo atual como feito", async () => {
+    mutate.mockClear();
+    const { SetupSummary } = await import("@/components/SetupGuide");
+    render(<SetupSummary clientId="c1" projectId="p" />);
+    fireEvent.click(screen.getByTestId("agora-concluir"));
+    expect(mutate).toHaveBeenCalledWith({ id: "a", status: "done" }, expect.anything());
   });
 });

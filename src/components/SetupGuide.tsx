@@ -3,11 +3,11 @@
  * Cada passo abre ali mesmo: como fazer, situação, solicitação/cobranças, anotações.
  */
 import { copyText } from "@/lib/clipboard";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, Pencil, Plus, Rocket, Sparkles, Trash2, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, MapPin, Pencil, Play, Plus, Rocket, Sparkles, ToggleRight, Trash2, Trophy, X } from "lucide-react";
 
-import { HintView } from "@/components/HintView";
+import { HintView, hintFacts } from "@/components/HintView";
 import { ChasePanel } from "@/components/ChasePanel";
 import { FollowStrip } from "@/components/FollowStrip";
 import { followMsg } from "@/lib/data/client-setup";
@@ -35,6 +35,24 @@ function Seg2({ label, opts, value, onPick, disabled }: { label: string; opts: [
       </div>
     </div>);
 }
+
+/** Chips de relance de um passo (onde fica, textos, chaves, aviso), tirados do "Como fazer" sem mudar o texto. */
+function StepChips({ s, aloha }: { s: SetupStep; aloha: boolean }) {
+  const f = useMemo(() => hintFacts(s.hint), [s.hint]);
+  const chips: { k: string; icon: ReactNode; text: string; tone: string }[] = [];
+  if (f.where) chips.push({ k: "onde", icon: <MapPin size={9} />, text: f.where, tone: "cyan" });
+  if (f.texts) chips.push({ k: "textos", icon: <Copy size={9} />, text: `${f.texts} ${f.texts === 1 ? "texto" : "textos"} para copiar`, tone: "pink" });
+  if (aloha && f.toggles) chips.push({ k: "chaves", icon: <ToggleRight size={9} />, text: `${f.toggles} ${f.toggles === 1 ? "ajuste" : "ajustes"}`, tone: "emerald" });
+  if (f.warn) chips.push({ k: "aviso", icon: <AlertTriangle size={9} />, text: "atenção", tone: "amber" });
+  if (f.unverified) chips.push({ k: "conf", icon: null, text: "a confirmar", tone: "amber" });
+  if (s.chaseDays && s.status === "doing") chips.push({ k: "espera", icon: <Bell size={9} />, text: s.waitKind === "equipe" ? "aguardando equipe" : "aguardando cliente", tone: s.waitKind === "equipe" ? "violet" : "amber" });
+  if (!chips.length) return null;
+  return <span className="mt-1.5 flex flex-wrap gap-1" data-testid="passo-chips">{chips.map((c) => <span key={c.k} className="inline-flex max-w-full items-center gap-1 truncate rounded-full border px-1.5 py-px font-mono text-[0.56rem] uppercase tracking-wider" style={{ color: `var(--${c.tone})`, borderColor: `color-mix(in oklab, var(--${c.tone}) 32%, transparent)`, background: `color-mix(in oklab, var(--${c.tone}) 9%, transparent)` }}>{c.icon}<span className="truncate">{c.text}</span></span>)}</span>;
+}
+const FILTERS = [["all", "Tudo"], ["todo", "A fazer"], ["doing", "Em andamento"], ["blocked", "Travados"], ["done", "Concluídos"]] as const;
+type Filter = (typeof FILTERS)[number][0];
+const matchFilter = (s: SetupStep, f: Filter) => f === "all" || (f === "done" ? isFinished(s.status) : s.status === f);
+const SEG_BG: Record<SetupStatus, string> = { todo: "rgba(255,255,255,.12)", doing: "var(--pink)", done: "var(--emerald)", blocked: "var(--destructive)", na: "rgba(255,255,255,.22)" };
 
 /** Detalhe de um passo, aberto ali mesmo na lista. */
 function StepDetail({ s, ordered, acts, openHow }: { s: SetupStep; ordered: SetupStep[]; acts: Acts; openHow: boolean }) {
@@ -98,7 +116,7 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
   const pbs = useSetupPlaybooks(projectId).data ?? [], curPb = (useClients(projectId).data ?? []).find((c) => c.id === clientId)?.setupPlaybookId ?? null;
   const steps = q.data ?? [], prog = useMemo(() => progressOf(steps), [steps]);
   const ordered = useMemo(() => [...steps].sort((a, b) => a.phaseIndex - b.phaseIndex || a.position - b.position), [steps]);
-  const [openStep, setOpenStep] = useState<string | null>(null), [phases, setPhases] = useState<Record<string, boolean>>({}), [adding, setAdding] = useState<Record<string, string>>({});
+  const [filter, setFilter] = useState<Filter>("all"), [openStep, setOpenStep] = useState<string | null>(null), [phases, setPhases] = useState<Record<string, boolean>>({}), [adding, setAdding] = useState<Record<string, string>>({});
   const [renaming, setRenaming] = useState<string | null>(null), [phaseName, setPhaseName] = useState(""), [newPhase, setNewPhase] = useState<string | null>(null);
   // cliente sem roteiro (recém-criado ou importado): já cria a partir do padrão do projeto, sem precisar clicar
   const tried = useRef(false);
@@ -154,11 +172,39 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
       </div>}
       {complete && <div className="flex items-center gap-3 rounded-2xl border border-emerald/40 bg-emerald/10 p-3" data-testid="implantacao-completa"><Trophy size={20} className="text-emerald" /><p className="text-sm font-semibold text-emerald">Implantação concluída</p></div>}
 
+      {!complete && prog.next && (() => { const n = prog.next, f = hintFacts(n.hint), idx = ordered.findIndex((x) => x.id === n.id) + 1; return (
+        <section className="ex-card relative overflow-hidden rounded-2xl border border-violet/30 bg-gradient-to-br from-violet/[0.14] via-white/[0.03] to-pink/[0.08] p-4 shadow-[0_22px_50px_-30px_var(--violet)]" style={{ animation: "fin-rise .4s both" }} data-testid="implantacao-agora">
+          <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--violet)] to-transparent" />
+          <p className="mono-caps flex items-center gap-2 !text-violet"><span className="relative grid h-2 w-2 place-items-center"><span className="absolute h-2 w-2 animate-ping rounded-full bg-[var(--violet)] opacity-60" /><span className="h-1.5 w-1.5 rounded-full bg-[var(--violet)]" /></span>Agora · passo {idx} de {prog.total}</p>
+          <p className="mt-1.5 font-display text-[1.05rem] font-semibold leading-snug">{n.title}</p>
+          <p className="mt-0.5 text-[0.7rem] text-muted-foreground">{n.phase}</p>
+          {f.where && <p className="mt-2.5 flex flex-wrap items-center gap-1 text-[0.72rem]"><MapPin size={11} className="text-cyan" />{f.where.split(" › ").map((x, k, a) => <span key={k} className="flex items-center gap-1"><span className="rounded-md bg-white/[0.07] px-1.5 py-0.5">{x}</span>{k < a.length - 1 && <span className="text-muted-foreground">›</span>}</span>)}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => { setFilter("all"); setPhases((o) => ({ ...o, [n.phase]: true })); setOpenStep(n.id); setTimeout(() => document.getElementById(`passo-linha-${n.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }} data-testid="agora-abrir" className="group inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet to-pink px-4 py-1.5 text-xs font-semibold text-background shadow-[0_8px_26px_-10px_var(--violet)] transition hover:brightness-110 active:scale-95"><Play size={11} className="transition group-hover:translate-x-0.5" /> Ver como fazer</button>
+            <button type="button" onClick={() => toggleStep(n)} data-testid="agora-concluir" className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 px-3.5 py-1.5 text-xs text-emerald transition hover:bg-emerald/10 active:scale-95"><Check size={12} /> Concluir e avançar</button>
+          </div>
+        </section>); })()}
+
+      <div className="-mx-1 flex items-start gap-0 overflow-x-auto px-1 pb-1 scroll-thin" data-testid="implantacao-trilha" role="navigation" aria-label="Etapas da implantação">
+        {prog.phases.map((p, pi) => { const tone = toneOfPhase(p.name, pi), cur = p.name === currentPhase, done = p.pct === 100; return (
+          <button key={p.id} type="button" onClick={() => { setFilter("all"); setPhases((o) => ({ ...o, [p.name]: true })); setTimeout(() => document.getElementById(`fase-${p.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }} aria-label={`Ir para a etapa ${p.name}`} title={`${p.name} · ${p.finished}/${p.total}`} className="group/nd relative flex w-[3.1rem] shrink-0 flex-col items-center gap-1" style={tint(tone)}>
+            {pi > 0 && <span aria-hidden className="absolute right-1/2 top-[0.95rem] h-px w-full" style={{ background: done || cur ? "var(--glow)" : "rgba(255,255,255,.12)", opacity: done ? 0.7 : 0.35 }} />}
+            <span className={`relative z-10 grid h-[1.9rem] w-[1.9rem] place-items-center rounded-full border text-[0.62rem] font-semibold tabular-nums backdrop-blur transition duration-300 group-hover/nd:scale-110 ${done ? "border-emerald bg-emerald/20 text-emerald" : cur ? "border-violet bg-violet/20 text-foreground shadow-[0_0_18px_-2px_var(--violet)]" : "border-white/15 bg-black/30 text-muted-foreground group-hover/nd:border-white/40"}`}>{done ? <Check size={12} /> : pi + 1}</span>
+            <span className={`text-[0.55rem] tabular-nums ${cur ? "text-violet" : "text-muted-foreground/70"}`}>{p.finished}/{p.total}</span>
+          </button>); })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Filtrar passos" data-testid="implantacao-filtro">
+        {FILTERS.map(([id, label]) => { const n = id === "all" ? steps.length : steps.filter((x) => matchFilter(x, id)).length; if (id !== "all" && id !== "done" && n === 0 && filter !== id) return null; return (
+          <button key={id} type="button" role="radio" aria-checked={filter === id} onClick={() => setFilter(id)} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] transition active:scale-95 ${filter === id ? "border-violet/60 bg-violet/15 text-foreground shadow-[0_0_16px_-6px_var(--violet)]" : "border-white/10 text-muted-foreground hover:border-white/30 hover:text-foreground"}`}>{label}<span className="font-mono tabular-nums opacity-70">{n}</span></button>); })}
+      </div>
+
       <ol className="space-y-2.5">
         {prog.phases.map((p, pi) => {
-          const tone = toneOfPhase(p.name, pi), list = ordered.filter((x) => x.phase === p.name), isOpen = phases[p.name] ?? p.name === currentPhase, done = p.pct === 100;
+          const tone = toneOfPhase(p.name, pi), all = ordered.filter((x) => x.phase === p.name), list = all.filter((x) => matchFilter(x, filter)), isOpen = filter !== "all" ? true : (phases[p.name] ?? p.name === currentPhase), done = p.pct === 100;
+          if (filter !== "all" && list.length === 0) return null;
           return (
-            <li key={p.id} className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.015] shadow-[0_18px_40px_-28px_var(--glow)] backdrop-blur-md" style={{ ...tint(tone), animation: `fin-rise .4s ${pi * 0.05}s both` }} data-testid="implantacao-fase">
+            <li key={p.id} className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.015] shadow-[0_18px_40px_-28px_var(--glow)] backdrop-blur-md" style={{ ...tint(tone), animation: `fin-rise .4s ${pi * 0.05}s both` }} id={`fase-${p.id}`} data-testid="implantacao-fase">
               <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, var(--glow), transparent)", opacity: isOpen ? 0.9 : 0.35 }} />
               <div className="flex items-center gap-2 px-3 py-2.5">
                 <button type="button" onClick={() => setPhases((o) => ({ ...o, [p.name]: !isOpen }))} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
@@ -166,7 +212,8 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
                   <span className="min-w-0 flex-1">{renaming === p.name
                     ? <input autoFocus value={phaseName} onClick={(e) => e.stopPropagation()} onChange={(e) => setPhaseName(e.target.value)} onBlur={savePhaseName} onKeyDown={(e) => { if (e.key === "Enter") savePhaseName(); if (e.key === "Escape") setRenaming(null); }} aria-label="Nome da etapa" className="w-full rounded-md border border-violet/40 bg-black/30 px-2 py-0.5 text-sm outline-none" />
                     : <span className="block break-words text-sm font-semibold leading-tight">{p.name}</span>}
-                    <span className="block text-[0.65rem] text-muted-foreground">{p.finished} de {p.total} passos{p.blocked > 0 ? ` · ${p.blocked} travado${p.blocked === 1 ? "" : "s"}` : ""}{p.name === currentPhase ? " · etapa atual" : ""}</span></span>
+                    <span aria-hidden className="mt-1 flex gap-0.5">{all.map((x) => <span key={x.id} className="h-[3px] flex-1 rounded-full transition-colors duration-500" style={{ background: SEG_BG[x.status], opacity: x.status === "todo" ? 1 : 0.9, boxShadow: x.id === prog.next?.id ? "0 0 8px var(--violet)" : undefined, outline: x.id === prog.next?.id ? "1px solid var(--violet)" : undefined }} />)}</span>
+                    <span className="mt-1 block text-[0.65rem] text-muted-foreground">{p.finished} de {p.total} passos{p.blocked > 0 ? ` · ${p.blocked} travado${p.blocked === 1 ? "" : "s"}` : ""}{p.name === currentPhase ? " · etapa atual" : ""}</span></span>
                   <ChevronDown size={14} className={`shrink-0 text-muted-foreground transition ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 {isOpen && <span className="flex shrink-0 items-center">
@@ -176,14 +223,15 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
               {isOpen && <div className="space-y-1 border-t border-white/[0.06] px-2 pb-3 pt-2.5">
                 {goalOfPhase(p.name) && <p className="px-1 pb-1 text-xs text-muted-foreground">{goalOfPhase(p.name)}</p>}
                 {list.map((s) => { const fin = isFinished(s.status), cur = prog.next?.id === s.id, on = openStep === s.id; return (
-                  <div key={s.id} className={`group/passo relative overflow-hidden rounded-xl transition duration-300 ${on ? "bg-white/[0.05] ring-1 ring-white/15 shadow-[0_10px_34px_-14px_var(--glow)]" : "bg-transparent ring-1 ring-transparent hover:bg-white/[0.035] hover:ring-white/10"}`} style={tint(on ? TONE_OF[s.status] : cur ? "violet" : TONE_OF[s.status])}>
+                  <div key={s.id} id={`passo-linha-${s.id}`} className={`group/passo relative overflow-hidden rounded-xl transition duration-300 ${on ? "bg-white/[0.05] ring-1 ring-white/15 shadow-[0_10px_34px_-14px_var(--glow)]" : "bg-transparent ring-1 ring-transparent hover:bg-white/[0.035] hover:ring-white/10"}`} style={tint(on ? TONE_OF[s.status] : cur ? "violet" : TONE_OF[s.status])}>
                     <span aria-hidden className={`absolute inset-y-2 left-0 w-[3px] rounded-full transition-all duration-300 ${on || cur ? "opacity-100" : "opacity-0"}`} style={{ background: "var(--glow)", boxShadow: "0 0 12px var(--glow)" }} />
                     <div className="flex items-center gap-3 px-3 py-3">
-                      <span aria-hidden className="w-5 shrink-0 text-center font-mono text-[0.6rem] tabular-nums tracking-wider text-muted-foreground/50">{String(list.indexOf(s) + 1).padStart(2, "0")}</span>
+                      <span aria-hidden className="w-5 shrink-0 text-center font-mono text-[0.6rem] tabular-nums tracking-wider text-muted-foreground/50">{String(all.indexOf(s) + 1).padStart(2, "0")}</span>
                       <button type="button" onClick={() => toggleStep(s)} aria-label={fin ? `Reabrir ${s.title}` : `Concluir ${s.title}`} data-testid={`passo-check-${s.key}`} className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition duration-300 active:scale-90 ${fin ? "border-emerald bg-emerald/20 text-emerald shadow-[0_0_14px_-2px_var(--emerald)]" : cur ? "border-violet/70 text-transparent shadow-[0_0_12px_-3px_var(--violet)] hover:border-emerald hover:text-emerald/60" : "border-white/20 text-transparent hover:border-emerald hover:text-emerald/60"}`}><Check size={13} /></button>
                       <button type="button" onClick={() => setOpenStep(on ? null : s.id)} aria-expanded={on} data-testid={`passo-${s.key}`} className="min-w-0 flex-1 text-left">
                         {cur && !on && <span className="mono-caps block !text-[0.58rem] !text-violet">Etapa atual</span>}
-                        <span className={`block break-words text-sm ${fin ? "text-muted-foreground line-through decoration-white/20" : "font-medium"}`}>{s.title}</span></button>
+                        <span className={`block break-words text-sm ${fin ? "text-muted-foreground line-through decoration-white/20" : "font-medium"}`}>{s.title}</span>
+                        {!on && !fin && <StepChips s={s} aloha={projectId === ALOHA_PROJECT_ID} />}</button>
                       {s.status !== "todo" && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.04] px-2 py-0.5 text-[0.6rem] uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--glow)", boxShadow: "0 0 8px var(--glow)" }} />{s.chaseDays && s.status === "doing" ? "Aguardando" : STATUS_LABEL[s.status]}</span>}
                       <button type="button" onClick={() => setOpenStep(on ? null : s.id)} aria-label="Abrir detalhes" className={`shrink-0 text-muted-foreground transition duration-300 ${on ? "opacity-100" : "opacity-40 group-hover/passo:opacity-100"}`}><ChevronDown size={14} className={`transition ${on ? "rotate-180" : ""}`} /></button>
                     </div>

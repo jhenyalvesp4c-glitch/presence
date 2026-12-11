@@ -28,3 +28,15 @@ describe("HintView", () => {
     expect(screen.queryByTestId("chave-ativada")).toBeNull();
   });
 });
+
+describe("hintFacts", () => {
+  it("resume onde fica, textos, chaves e aviso sem abrir o passo", async () => {
+    const { hintFacts } = await import("@/components/HintView");
+    const f = hintFacts("O que fazer: abrir.\nOnde: Administração > Configurações > Setores.\nAntes: ter o nome.\nCampos:\n- Ativo: ativado\n- Cor: preto\n```Saudação\nOlá!\n```");
+    expect(f.where).toBe("Configurações › Setores");
+    expect(f.texts).toBe(1);
+    expect(f.toggles).toBe(1);
+    expect(f.warn).toBe(true);
+    expect(hintFacts("Só um texto solto")).toEqual({ where: null, texts: 0, toggles: 0, warn: false, unverified: false });
+  });
+});
