@@ -276,7 +276,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
   const [, setTick] = useState(0);
   useEffect(() => { primePaths(Object.values(b.media ?? {}).flat().map((f) => f.path)).then((any) => { if (any) setTick((t) => t + 1); }).catch(() => undefined); }, [b.media]);
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
-  const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2, whyList = grouped ? grp.restWhy : b.why ?? [];
+  const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2 || (grp.groups.length === 1 && grp.groups[0]!.why.length > 0), whyList = grouped ? grp.restWhy : b.why ?? [];
   const items = useMemo(() => hubExamples(grp.groups), [grp.groups]);
   const [groupView, setViewerState] = useState<{ groups: ExampleGroup[]; start: number } | null>(null), [hub, setHub] = useState<ExampleHub | null>(null);
   // Com os cards de exemplos na tela (Tags, Anotações...), a lista "O que vamos mostrar" só repete os mesmos nomes: some, a menos que algum item tenha imagem/arquivo para abrir.
