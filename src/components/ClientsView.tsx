@@ -440,7 +440,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                               </p>}
                               {nx && nx.id !== meet?.id && <p className="truncate text-[0.68rem] text-muted-foreground" title={nx.title}>Próxima: <span className="text-foreground/80">{nx.title}</span> · {dateBR(nx.due_date!)}{nx.due_time ? ` ${nx.due_time.slice(0, 5)}` : ""}</p>}
                               {who.length > 0 && <p className="truncate text-[0.68rem] text-muted-foreground" data-testid="cliente-pessoas-resumo"><Users size={10} className="mr-1 inline" />{peopleLabel(who)}</p>}
-                              {!hasStep && !((setupBy.get(c.id)?.total ?? 0) > 0) && <CardNotes clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} />}
+                              {(!hasStep || c.projectId === ALOHA_PROJECT_ID) && !((setupBy.get(c.id)?.total ?? 0) > 0) && <CardNotes clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} />}
                               <div className="flex"><QuickTask clientId={c.id} /></div>
                             </div>);
                         })()}
