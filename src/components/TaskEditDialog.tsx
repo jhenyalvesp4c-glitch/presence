@@ -6,6 +6,7 @@ import { colorVar } from "@/components/PlanShell";
 import { RemindPicker } from "@/components/RemindPicker";
 import { TaskFilePicker, useTaskFiles } from "@/components/TaskFiles";
 import { toast } from "sonner";
+import { createPortal } from "react-dom";
 import { WaitingPanel } from "@/components/WaitingPanel";
 import type { Category, Priority, Task } from "@/lib/types";
 
@@ -32,7 +33,8 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
   const [remind, setRemind] = useState<number[]>(task.remind_before ?? []);
   const field = "w-full rounded-xl border border-border bg-background/40 px-4 py-2.5 text-sm outline-none focus:border-cyan [color-scheme:dark]";
 
-  return (
+  // no body: dentro de um painel com vidro/transform o "fixed" ficaria preso ao painel e cortado
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4 backdrop-blur-sm" {...backdropProps(onClose)}>
       <form onClick={(e) => e.stopPropagation()}
         onPaste={files.onPaste} onDrop={files.onDrop} onDragOver={files.onDragOver}
@@ -97,6 +99,7 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
