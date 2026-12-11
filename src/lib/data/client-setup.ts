@@ -60,8 +60,8 @@ export async function setStepNote(stepId: string, note: string): Promise<void> {
   must(await supabase.from("client_setup").update({ note: note.slice(0, 1000), note_at: note.trim() ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
 }
 /** "Solicitei": registra a data do pedido e deixa o passo como Aguardando (status "doing"). `kind` diz de quem se espera (cliente ou equipe) e `reason` é um motivo curto opcional. */
-export async function requestStep(stepId: string, kind: "cliente" | "equipe" = "cliente", reason = ""): Promise<void> {
-  must(await supabase.from("client_setup").update({ status: "doing", done_at: null, chase_log: [new Date().toISOString()], wait_kind: kind, wait_reason: reason.trim().slice(0, 140), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
+export async function requestStep(stepId: string, kind: "cliente" | "equipe" = "cliente", reason = "", days?: number): Promise<void> {
+  must(await supabase.from("client_setup").update({ ...(days && days >= 1 && days <= 30 ? { chase_days: Math.floor(days) } : {}), status: "doing", done_at: null, chase_log: [new Date().toISOString()], wait_kind: kind, wait_reason: reason.trim().slice(0, 140), updated_at: new Date().toISOString() }).eq("id", stepId).select("id"));
 }
 /** Troca o motivo curto da espera em andamento. */
 export async function setWaitReason(stepId: string, reason: string): Promise<void> {

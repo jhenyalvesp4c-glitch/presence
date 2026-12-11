@@ -49,6 +49,8 @@ export type Task = {
   waiting_days?: number | null;
   /** O que respondi ao cliente. */
   waiting_note?: string | null;
+  /** Quem se espera: o cliente ou a equipe. */
+  waiting_kind?: "cliente" | "equipe" | null;
   waiting_log?: unknown;
 };
 

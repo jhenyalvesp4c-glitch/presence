@@ -23,7 +23,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
       <ul className="mt-1.5 space-y-1.5">
         {shown.map((t, i) => {
           const w = waitingInfo(t, now), open = openId === t.id, late = !!t.due_date && t.due_date < todayIso;
-          const bar = late ? "bg-rose-400" : w.waiting ? "bg-amber" : "bg-violet";
+          const bar = late ? "bg-rose-400" : w.waiting ? (w.kind === "equipe" ? "bg-violet" : "bg-amber") : "bg-violet";
           return (
             <li key={t.id} data-testid="cliente-tarefa" data-open={open} style={{ animation: `fin-rise .35s both ${i * 40}ms` }}
               className={`group relative overflow-hidden rounded-xl border bg-gradient-to-br from-white/[0.04] to-white/[0.01] transition-all duration-300 ${open ? "border-violet/40 shadow-[0_0_22px_-10px_var(--violet)]" : "border-white/10 hover:border-violet/30"}`}>
@@ -32,7 +32,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                 <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(open ? null : t.id); }} aria-expanded={open} aria-label={`${open ? "Fechar" : "Abrir"}: ${t.title}`} data-testid="cliente-tarefa-abrir" className="min-w-0 flex-1 text-left">
                   <span className="block whitespace-pre-wrap break-words text-[0.82rem] font-medium leading-snug">{t.title}</span>
                   {(w.waiting || t.due_date) && <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.62rem]">
-                    {w.waiting && <span className={`inline-flex items-center gap-1 ${w.due ? "text-rose-300" : "text-amber"}`} data-testid="cliente-tarefa-espera"><Clock size={10} />Aguardando · {w.label}</span>}
+                    {w.waiting && <span className={`inline-flex items-center gap-1 ${w.due ? "text-rose-300" : w.kind === "equipe" ? "text-violet" : "text-amber"}`} data-testid="cliente-tarefa-espera"><Clock size={10} />Aguardando{w.kind === "equipe" ? " equipe" : ""} · {w.label}</span>}
                     {t.due_date && <span className={late ? "text-rose-300" : t.due_date === todayIso ? "text-amber" : "text-muted-foreground"}>{late ? "Venceu" : t.due_date === todayIso ? "Hoje" : "Até"} {fmt(t.due_date)}</span>}
                   </span>}
                 </button>

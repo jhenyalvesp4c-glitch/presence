@@ -66,3 +66,16 @@ describe("cobrança no card", () => {
     expect(onSaveReason).toHaveBeenCalledWith("Aguardando os nomes");
   });
 });
+
+describe("cobrança em etapa sem cobrança configurada", () => {
+  const off = { enabled: false, requested: false, requestedAt: null, count: 0, last: null, dueAt: null, due: false, msg: "" } as never;
+  it("liga a espera com o prazo escolhido", () => {
+    const onRequest = vi.fn();
+    render(<ChaseLine chase={off} onRequest={onRequest} onChase={vi.fn()} onReceive={vi.fn()} onUndoChase={vi.fn()} onUndoRequest={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("cobranca-ligar"));
+    fireEvent.click(screen.getByTestId("solicitei-equipe"));
+    fireEvent.change(screen.getByTestId("cobranca-dias"), { target: { value: "3" } });
+    fireEvent.click(screen.getByTestId("solicitei-confirmar"));
+    expect(onRequest).toHaveBeenCalledWith("equipe", "", 3);
+  });
+});

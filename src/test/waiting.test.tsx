@@ -42,7 +42,7 @@ describe("WaitingPanel", () => {
     fireEvent.change(screen.getByTestId("aguardando-texto"), { target: { value: "Não dá para importar" } });
     fireEvent.change(screen.getByTestId("aguardando-dias"), { target: { value: "3" } });
     fireEvent.click(screen.getByTestId("aguardando-confirmar"));
-    expect(acts.start.mutate).toHaveBeenCalledWith({ id: "t1", note: "Não dá para importar", days: 3 }, expect.anything());
+    expect(acts.start.mutate).toHaveBeenCalledWith({ id: "t1", note: "Não dá para importar", days: 3, kind: "cliente" }, expect.anything());
   });
   it("mostra a espera e os dois desfechos", () => {
     render(<WaitingPanel task={{ id: "t1", done: false, waiting_since: ago(3), waiting_days: 2, waiting_note: "Não dá" }} />);
@@ -58,5 +58,21 @@ describe("WaitingPanel", () => {
   it("não aparece em tarefa concluída", () => {
     const { container } = render(<WaitingPanel task={{ id: "t1", done: true }} />);
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("WaitingPanel: aguardando a equipe", () => {
+  it("escolhe a equipe antes de aguardar e envia o tipo", () => {
+    render(<WaitingPanel task={{ id: "t2", done: false }} />);
+    fireEvent.click(screen.getByTestId("aguardando-iniciar"));
+    fireEvent.click(screen.getByTestId("aguardando-tipo-equipe"));
+    fireEvent.change(screen.getByTestId("aguardando-texto"), { target: { value: "Preciso da liberação" } });
+    fireEvent.click(screen.getByTestId("aguardando-confirmar"));
+    expect(acts.start.mutate).toHaveBeenCalledWith({ id: "t2", note: "Preciso da liberação", days: 2, kind: "equipe" }, expect.anything());
+  });
+  it("mostra o selo da equipe e o botão 'Equipe respondeu'", () => {
+    render(<WaitingPanel task={{ id: "t3", done: false, waiting_since: new Date().toISOString(), waiting_kind: "equipe" }} />);
+    expect(screen.getByTestId("aguardando-tipo").textContent).toBe("Aguardando equipe");
+    expect(screen.getByTestId("aguardando-ok").textContent).toContain("Equipe respondeu");
   });
 });

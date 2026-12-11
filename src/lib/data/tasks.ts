@@ -5,7 +5,7 @@ import type { Category, Color, Priority, Task } from "../types";
 import { must, supabase } from "./db";
 import { parseWaitingLog, type WaitingLog } from "../waiting";
 
-const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks, done_by, waiting_since, waiting_days, waiting_note, waiting_log";
+const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks, done_by, waiting_since, waiting_days, waiting_note, waiting_kind, waiting_log";
 
 export function useCategories() {
   return useQuery({
@@ -243,16 +243,16 @@ export function useWaitingActions() {
   const upd = async (id: string, patch: Record<string, unknown>) => { must(await supabase.from("tasks").update({ ...patch, updated_at: now() }).eq("id", id).select("id")); };
   return {
     /** "Respondi, aguardando": marca a espera, com o que foi respondido e (opcional) em quantos dias lembrar. */
-    start: useMutation({ mutationFn: async (v: { id: string; note: string; days: number | null }) => { const r = await read(v.id); await upd(v.id, { waiting_since: now(), waiting_days: v.days, waiting_note: v.note.trim().slice(0, 500), waiting_log: log(r.waiting_log, "resposta", v.note) }); }, onSuccess: invalidate }),
+    start: useMutation({ mutationFn: async (v: { id: string; note: string; days: number | null; kind?: "cliente" | "equipe" }) => { const r = await read(v.id); await upd(v.id, { waiting_since: now(), waiting_days: v.days, waiting_kind: v.kind ?? "cliente", waiting_note: v.note.trim().slice(0, 500), waiting_log: log(r.waiting_log, "resposta", v.note) }); }, onSuccess: invalidate }),
     /** "Cliente deu ok": encerra a espera e conclui a tarefa. */
-    ok: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_log: log(r.waiting_log, "ok", ""), done: true, done_at: now() }); must(await supabase.from("schedule_items").update({ done: true }).eq("task_id", id).select("id")); }, onSuccess: invalidate }),
+    ok: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "ok", ""), done: true, done_at: now() }); must(await supabase.from("schedule_items").update({ done: true }).eq("task_id", id).select("id")); }, onSuccess: invalidate }),
     /** "Cliente tem dúvida": encerra a espera, deixa a tarefa aberta e guarda a dúvida no aviso. */
     doubt: useMutation({ mutationFn: async (v: { id: string; text: string }) => {
       const r = await read(v.id), d = new Date(), stamp = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, txt = v.text.trim();
       const description = txt ? `${r.description ? `${r.description}\n\n` : ""}Dúvida do cliente (${stamp}): ${txt}`.slice(0, 4000) : r.description;
-      await upd(v.id, { waiting_since: null, waiting_days: null, waiting_log: log(r.waiting_log, "duvida", txt), ...(txt ? { description, description_at: now() } : {}) });
+      await upd(v.id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "duvida", txt), ...(txt ? { description, description_at: now() } : {}) });
     }, onSuccess: invalidate }),
     /** Tira a tarefa da espera sem concluir. */
-    cancel: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_log: log(r.waiting_log, "cancelou", "") }); }, onSuccess: invalidate }),
+    cancel: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "cancelou", "") }); }, onSuccess: invalidate }),
   };
 }

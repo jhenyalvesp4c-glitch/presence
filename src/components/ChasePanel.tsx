@@ -91,8 +91,8 @@ function MoreMenu({ items }: { items: { label: string; testid: string; onClick: 
 }
 
 /** Antes de pedir: escolhe de quem se espera (cliente ou equipe) e, se quiser, escreve um motivo curto. */
-function RequestBox({ chase, onRequest, onSaveMsg, busy }: { chase: Chase; onRequest: (kind: Kind, reason: string) => void; onSaveMsg?: ((m: string) => void) | undefined; busy?: boolean | undefined }) {
-  const [pick, setPick] = useState<Kind | null>(null), [reason, setReason] = useState("");
+function RequestBox({ chase, onRequest, onSaveMsg, busy, askDays }: { chase: Chase; onRequest: (kind: Kind, reason: string, days?: number) => void; onSaveMsg?: ((m: string) => void) | undefined; busy?: boolean | undefined; askDays?: boolean | undefined }) {
+  const [pick, setPick] = useState<Kind | null>(null), [reason, setReason] = useState(""), [days, setDays] = useState("2");
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
     <div className="mt-2 space-y-1.5" data-testid="cobranca-linha" onClick={stop}>
@@ -104,12 +104,21 @@ function RequestBox({ chase, onRequest, onSaveMsg, busy }: { chase: Chase; onReq
           {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
         </div>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); onRequest(pick, reason.trim()); setPick(null); setReason(""); }} className="space-y-1.5" data-testid="cobranca-motivo-form" style={{ animation: "fin-rise .25s both" }}>
+        <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (askDays) onRequest(pick, reason.trim(), Number(days)); else onRequest(pick, reason.trim()); setPick(null); setReason(""); }} className="space-y-1.5" data-testid="cobranca-motivo-form" style={{ animation: "fin-rise .25s both" }}>
           <p className={`text-[0.66rem] font-semibold ${pick === "equipe" ? "text-violet" : "text-cyan"}`}>{pick === "equipe" ? "Aguardando a equipe" : "Aguardando o cliente"}</p>
           <input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 140))} autoFocus data-testid="cobranca-motivo" aria-label="Motivo (opcional)" placeholder={pick === "equipe" ? "Motivo (opcional). Ex.: não estou no grupo" : "Motivo (opcional). Ex.: aguardando os nomes"} className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs outline-none placeholder:text-muted-foreground/50 focus:border-cyan/50" />
+          {askDays && <label className="flex items-center gap-2 text-[0.66rem] text-muted-foreground">Cobrar em
+            <select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Cobrar em quantos dias" data-testid="cobranca-dias" className="rounded-md border border-white/10 bg-black/30 px-1.5 py-0.5 text-[0.66rem] text-foreground">{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} dia{d === 1 ? "" : "s"}</option>)}</select></label>}
           <div className="flex items-center gap-2"><button type="submit" disabled={busy} data-testid="solicitei-confirmar" className={`${pill} ${pick === "equipe" ? "border-violet/60 bg-violet/15 text-violet" : "border-cyan/60 bg-cyan/15 text-cyan"} hover:brightness-125`}><Check size={10} />Começar a espera</button><button type="button" onClick={(e) => { stop(e); setPick(null); setReason(""); }} className="text-[0.66rem] text-muted-foreground hover:text-foreground">Cancelar</button></div>
         </form>)}
     </div>);
+}
+
+/** Etapa sem cobrança configurada: um botão discreto liga a espera (cliente ou equipe) já com o prazo de cobrança. */
+function OffEntry({ chase, onRequest, busy }: { chase: Chase; onRequest: (kind: Kind, reason: string, days?: number) => void; busy?: boolean | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <div className="mt-2" onClick={(e) => e.stopPropagation()}><button type="button" onClick={() => setOpen(true)} data-testid="cobranca-ligar" className={`${pill} border-white/10 text-muted-foreground hover:border-violet/40 hover:text-violet`}><Bell size={10} />Aguardar retorno</button></div>;
+  return <RequestBox chase={chase} askDays busy={busy} onRequest={(k, r, d) => { onRequest(k, r, d); setOpen(false); }} />;
 }
 
 /** O motivo curto da espera, logo abaixo do título: aparece só se você escreveu um (ou deixa "+ motivo"). */
@@ -128,8 +137,8 @@ function ReasonLine({ reason, onSave }: { reason: string; onSave?: ((r: string) 
       {onSave && <button type="button" onClick={(e) => { stop(e); setV(reason); setEdit(true); }} aria-label="Editar motivo" className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:text-foreground"><Pencil size={10} /></button>}</p>);
 }
 
-export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, onSaveMsg, onSaveReason, busy }: { chase: Chase; onRequest: (kind: Kind, reason: string) => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; onSaveMsg?: (m: string) => void; onSaveReason?: (r: string) => void; busy?: boolean }) {
-  if (!chase.enabled) return null;
+export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, onSaveMsg, onSaveReason, busy }: { chase: Chase; onRequest: (kind: Kind, reason: string, days?: number) => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; onSaveMsg?: (m: string) => void; onSaveReason?: (r: string) => void; busy?: boolean }) {
+  if (!chase.enabled) return <OffEntry chase={chase} onRequest={onRequest} busy={busy} />;
   const stop = (e: MouseEvent) => e.stopPropagation(), equipe = chase.kind === "equipe";
   if (!chase.requested) return <RequestBox chase={chase} onRequest={onRequest} onSaveMsg={onSaveMsg} busy={busy} />;
   return (
