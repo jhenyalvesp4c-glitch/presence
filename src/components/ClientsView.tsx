@@ -757,7 +757,7 @@ function CopyPass({ user, pass }: { user: string; pass: string }) {
 /** Tarefas, compromissos, treinamentos e implantações ligados ao cliente — e um jeito rápido de criar mais, já vinculadas. */
 function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: Task[]; people: Person[] }) {
   const tasks = every.filter((t) => !isFront(t)), fronts = every.filter(isFront);
-  const [nowMs, setNowMs] = useState(() => Date.now()), [openFronts, setOpenFronts] = useState<Set<string>>(new Set()), [kind, setKind] = useState<"tarefa" | "frente">("tarefa"), [subMode, setSubMode] = useState<"par" | "seq">("par"), [subsText, setSubsText] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now()), [closedFronts, setClosedFronts] = useState<Set<string>>(new Set()), [kind, setKind] = useState<"tarefa" | "frente">("tarefa"), [subMode, setSubMode] = useState<"par" | "seq">("par"), [subsText, setSubsText] = useState("");
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const qc = useQueryClient(), create = useCreateTask(), toggle = useToggleTask(), cats = useCategories().data ?? [], files = useTaskFiles(), update = useUpdateTask(), del = useDeleteTask(), allClients = useAllClients().data ?? [], allPeople = useAllPeople().data ?? [], [editing, setEditing] = useState<Task | null>(null), [applying, setApplying] = useState(false), [dragId, setDragId] = useState<string | null>(null);
   const move = (from: number, to: number) => { const ids = moveItem(tasks, from, to).map((t) => t.id); if (ids.join() === tasks.map((t) => t.id).join()) return; void saveClientOrder(ids).then(() => qc.invalidateQueries({ queryKey: ["tasks"] })).catch((e: Error) => toast.error(e.message)); };
@@ -794,7 +794,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
         const visible = byUrgency(fronts.filter((f) => (filtro === "todas" ? true : filtro === "abertas" ? !f.done : f.done)), nowMs);
         return visible.length > 0 ? (
           <div className="space-y-2.5" data-testid="cliente-frentes-lista">
-            {visible.map((f) => <FrontCard key={f.id} task={f} now={nowMs} open={openFronts.has(f.id)} onFlip={() => setOpenFronts((o) => { const n = new Set(o); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })} onEdit={() => setEditing(f)} onDelete={() => { if (window.confirm(`Excluir a frente "${f.title}" e as subtarefas dela?`)) del.mutate(f.id, { onSuccess: () => toast.success("Frente excluída"), onError: (e) => toast.error((e as Error).message) }); }} />)}
+            {visible.map((f) => <FrontCard key={f.id} task={f} now={nowMs} open={!closedFronts.has(f.id)} onFlip={() => setClosedFronts((o) => { const n = new Set(o); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })} onEdit={() => setEditing(f)} onDelete={() => { if (window.confirm(`Excluir a frente "${f.title}" e as subtarefas dela?`)) del.mutate(f.id, { onSuccess: () => toast.success("Frente excluída"), onError: (e) => toast.error((e as Error).message) }); }} />)}
             {tasks.length > 0 && <p className="mono-caps pt-1">Etapas em ordem</p>}
           </div>
         ) : null;
