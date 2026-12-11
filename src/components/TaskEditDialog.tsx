@@ -6,6 +6,7 @@ import { colorVar } from "@/components/PlanShell";
 import { RemindPicker } from "@/components/RemindPicker";
 import { TaskFilePicker, useTaskFiles } from "@/components/TaskFiles";
 import { toast } from "sonner";
+import { WaitingPanel } from "@/components/WaitingPanel";
 import type { Category, Priority, Task } from "@/lib/types";
 
 const prios: { k: Priority; l: string; c: string }[] = [
@@ -84,6 +85,11 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
             </button>
           ))}
         </div>
+        {!task.done && (
+          <div data-testid="editar-aguardar" className="rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+            <p className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Cobrança · aguardando retorno</p>
+            <WaitingPanel task={task} />
+          </div>)}
         <div className="flex gap-2 pt-1">
           <button type="button" onClick={onDelete} className="flex items-center gap-2 rounded-full border border-destructive/50 px-4 py-2.5 text-sm text-destructive hover:bg-destructive/10"><Trash2 size={14} /> Excluir</button>
           <button type="submit" disabled={saving} className="ml-auto flex items-center gap-2 rounded-full bg-gradient-brand px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">

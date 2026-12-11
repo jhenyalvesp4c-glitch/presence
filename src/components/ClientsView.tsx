@@ -874,7 +874,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
         <button type="button" onClick={() => setAdding((a) => !a)} aria-label="Nova tarefa" aria-expanded={adding} data-testid="cliente-tarefa-nova" className="relative grid h-14 w-14 place-items-center rounded-full border border-cyan/60 bg-background/80 text-cyan shadow-[0_0_30px_-4px_var(--cyan)] backdrop-blur transition hover:scale-105 active:scale-95"><span aria-hidden className="absolute inset-0 animate-pulse rounded-full bg-cyan/10" /><Plus size={24} className={`relative transition ${adding ? "rotate-45" : ""}`} /></button>
       </div>
       {editing && (
-        <TaskEditDialog task={editing} categories={cats} clients={allClients} people={allPeople} saving={update.isPending} onClose={() => setEditing(null)}
+        <TaskEditDialog task={every.find((x) => x.id === editing.id) ?? editing} categories={cats} clients={allClients} people={allPeople} saving={update.isPending} onClose={() => setEditing(null)}
           onSave={(patch) => update.mutate({ id: editing.id, patch }, { onSuccess: () => { setEditing(null); toast.success("Tarefa atualizada"); }, onError: (e) => toast.error((e as Error).message) })}
           onDelete={() => { if (window.confirm(`Excluir a tarefa "${editing.title}"?`)) del.mutate(editing.id, { onSuccess: () => { setEditing(null); toast.success("Tarefa excluída"); }, onError: (e) => toast.error((e as Error).message) }); }} />
       )}
