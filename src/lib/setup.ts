@@ -3,7 +3,7 @@ export type SetupStatus = "todo" | "doing" | "done" | "blocked" | "na";
 /** `chaseDays`: depois de quantos dias cobrar o cliente de novo (só em passos de espera); `chaseMsg`: texto pronto da cobrança. */
 export type SetupStepDef = { key: string; title: string; hint: string; chaseDays?: number; chaseMsg?: string; followDays?: number };
 export type SetupPhaseDef = { id: string; name: string; tone: "cyan" | "violet" | "emerald" | "amber" | "pink"; goal: string; steps: SetupStepDef[] };
-export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg" | "followDays"> & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null; chaseDays: number | null; chaseMsg: string; chaseLog: string[]; followDays?: number | null; followStartedAt?: string | null; followLog?: string[]; createdAt: string };
+export type SetupStep = Omit<SetupStepDef, "chaseDays" | "chaseMsg" | "followDays"> & { id: string; phase: string; phaseIndex: number; position: number; status: SetupStatus; note: string; doneAt: string | null; chaseDays: number | null; chaseMsg: string; chaseLog: string[]; followDays?: number | null; followStartedAt?: string | null; followLog?: string[]; waitKind?: "cliente" | "equipe" | null; waitReason?: string; createdAt: string };
 
 /** Cobranças de um passo: quantas, a última e se já é hora de cobrar de novo.
  *  `since` = quando o passo virou o atual (criação do roteiro ou conclusão do passo anterior). */
