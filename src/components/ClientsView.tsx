@@ -356,8 +356,8 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
         {ligarWa && <ClientWhatsLinks clients={clients} onClose={() => setLigarWa(false)} />}
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
-        <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${sel ? (fichaFull ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1fr)_440px]") : ""}`}>
-          <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""}`} data-testid="clientes-lista">
+        <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${""}`}>
+          <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""} ${sel && !fichaFull ? "xl:mr-[calc(min(640px,48vw)+1rem)]" : ""}`} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (
               <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
                 const p = perClient(c.id), tone = colorOf(c.id), d = dueOf(c), nDocs = docs.filter((x) => x.clientId === c.id).length + (links[c.id]?.libDocs.length ?? 0);
@@ -465,11 +465,11 @@ export function ClientsView({ projectId }: { projectId: string }) {
             )}
           </section>
 
-          {sel && (
-            <div className="max-xl:fixed max-xl:inset-0 max-xl:z-[60] max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:bg-background/85 max-xl:px-3 max-xl:pb-24 max-xl:backdrop-blur-md xl:contents" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
+          {sel && typeof document !== "undefined" && createPortal(
+            <div className={`fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-background/85 px-3 pb-24 backdrop-blur-md xl:inset-y-0 xl:overflow-visible xl:bg-transparent xl:p-0 xl:backdrop-blur-none ${fichaFull ? "xl:left-0 xl:right-0" : "xl:left-auto xl:right-0 xl:w-[min(640px,48vw)]"}`} style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
               <Ficha key={sel.id} photo={photos[sel.id]} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} expanded={fichaFull} onToggleExpand={() => setFichaFull((v) => !v)} onClose={() => { setSelId(null); setFichaFull(false); }} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
             onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />
-            </div>)}
+            </div>, document.body)}
         </div>
       </>)}
 
@@ -538,7 +538,7 @@ function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose,
   const tabs: [Tab, string, number, typeof FileText][] = [["imp", "Implantação", 0, Rocket], ["tar", "Tarefas", clientTasks.filter((t) => !t.done).length, ListChecks], ["pes", "Pessoas", people.length, Users], ["ace", "Acessos", access.length + logins.length, KeyRound], ["docs", "Documentos", docs.length + (links?.libDocs.length ?? 0), FileText], ["reun", "Reuniões", meets.length, CalendarClock], ["dem", "Demandas", dem.filter((d) => d.status !== "done").length, ClipboardList], ["lin", "Histórico", 0, Sparkles]];
   const cur = tabs.find((x) => x[0] === tab);
   return (
-    <aside className={`ex-card ex-glass [backdrop-filter:none]! scroll-thin space-y-4 !rounded-3xl p-5 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:!overflow-y-auto ${expanded ? "xl:mx-auto xl:w-full xl:max-w-6xl" : ""}`} style={{ "--rail": cssColor(tone), animation: "fin-pop .5s backwards" } as CSSProperties} data-testid="cliente-ficha" data-expanded={!!expanded}>
+    <aside className={`ex-card ex-glass [backdrop-filter:none]! scroll-thin space-y-4 !rounded-3xl p-5 xl:h-full xl:!overflow-y-auto xl:!rounded-[1.5rem_0_0_1.5rem] xl:border-r-0 xl:shadow-[-30px_0_80px_-30px_rgba(0,0,0,.7),-1px_0_0_0_color-mix(in_oklab,var(--rail)_40%,transparent)] ${expanded ? "xl:mx-auto xl:w-full xl:max-w-6xl" : ""}`} style={{ "--rail": cssColor(tone), animation: "ficha-slide .45s cubic-bezier(.22,1,.36,1) backwards" } as CSSProperties} data-testid="cliente-ficha" data-expanded={!!expanded}>
       <div className="flex items-start gap-4">
         <ClientPhoto id={c.id} name={c.name} url={photo} tone={tint(tone)} />
         <div className="min-w-0 flex-1"><h3 className="break-words font-display text-xl font-semibold leading-tight">{c.name}</h3><div className="mt-2 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} onAdd={onEdit} />{dossierName ? <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />Dossiê {dossierName}</span> : <button onClick={onEdit} data-testid="cliente-vincular-dossie" className="rounded-full border border-dashed border-violet/50 px-2.5 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10">+ Vincular a um dossiê</button>}</div></div>

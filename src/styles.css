@@ -949,3 +949,7 @@ html[data-lock="1"] { height: 100%; overflow-x: hidden; }
 .lc-card-t { display: block; }
 .lc-card { min-height: 13rem; border-radius: 1.4rem; border: 1px solid color-mix(in oklab, var(--glow) 40%, transparent); background: color-mix(in oklab, var(--glow) 7%, oklch(0.2 0.03 280)); box-shadow: 0 30px 70px -40px var(--glow); cursor: pointer; }
 .lc-card-in { display: grid; align-content: center; gap: .6rem; min-height: 13rem; padding: 1.4rem; }
+
+/* Ficha do cliente: entra deslizando pela direita, como uma aba lateral. */
+@keyframes ficha-slide { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { @keyframes ficha-slide { from { opacity: 0; } to { opacity: 1; } } }
