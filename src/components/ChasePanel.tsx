@@ -1,7 +1,7 @@
 /** Passo de espera da implantação: "Solicitei" → Aguardando → cobranças ("Cobrei") → "Recebi". Mostra quantas vezes e quando, e copia a mensagem pronta. */
 import { copyText } from "@/lib/clipboard";
-import { Bell, BellRing, Check, Copy, Hourglass, Loader2, Pencil, Send, Undo2, X } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { Bell, BellRing, Check, Copy, Hourglass, Loader2, MoreHorizontal, Pencil, Send, Undo2, X } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 
 import { agoLabel, chaseInfo } from "@/lib/setup";
@@ -28,6 +28,65 @@ function MsgEditor({ msg, onSave }: { msg: string; onSave: (m: string) => void }
   </>);
 }
 
+/** Selo de estado para o topo do bloco de implantação (canto direito): "Aguardando" ou, quando passou o prazo, "Cobrar hoje". */
+export function ChaseBadge({ chase }: { chase: Chase }) {
+  if (!chase.enabled || !chase.requested) return null;
+  const now = Date.now(), title = `Solicitado ${agoLabel(chase.requestedAt!, now)}${chase.count > 0 ? ` · cobrado ${chase.count}×` : " · ainda não cobrado"}`;
+  return chase.due
+    ? <span title={title} data-testid="cobranca-selo" className="relative inline-flex items-center gap-1 rounded-full border border-rose-400/60 bg-rose-400/15 px-2.5 py-0.5 text-[0.62rem] font-semibold normal-case tracking-normal text-rose-200 shadow-[0_0_14px_-4px_rgb(251_113_133)]"><span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-300" />Cobrar hoje</span>
+    : <span title={title} data-testid="cobranca-selo" className="inline-flex items-center gap-1 rounded-full border border-amber/50 bg-amber/10 px-2.5 py-0.5 text-[0.62rem] font-semibold normal-case tracking-normal text-amber"><Hourglass size={10} />Aguardando</span>;
+}
+
+const NODE = {
+  done: { amber: "border-amber bg-amber text-background", emerald: "border-emerald bg-emerald text-background", cyan: "border-cyan bg-cyan text-background" },
+  active: { amber: "border-amber bg-amber/20 text-amber", rose: "border-rose-300 bg-rose-400/25 text-rose-200", emerald: "border-emerald bg-emerald/15 text-emerald" },
+} as const;
+
+/** Linha de 3 etapas: Pedido → Cobrança → Recebido. Mostra de relance o que já foi feito e o que falta. */
+function ChaseSteps({ chase }: { chase: Chase }) {
+  const now = Date.now(), cobrado = chase.count > 0;
+  const nodes = [
+    { label: "Pedido", sub: agoLabel(chase.requestedAt!, now), dot: NODE.done.cyan, icon: <Check size={10} strokeWidth={3} />, line: true },
+    cobrado
+      ? { label: "Cobrança", sub: `${chase.count}× · ${agoLabel(chase.last!, now)}`, dot: chase.due ? NODE.active.rose : NODE.done.amber, icon: chase.due ? <BellRing size={10} /> : <Check size={10} strokeWidth={3} />, line: false, pulse: chase.due }
+      : { label: "Cobrança", sub: chase.due ? "hora de cobrar" : "ainda não", dot: chase.due ? NODE.active.rose : "border-white/25 text-transparent", icon: chase.due ? <BellRing size={10} /> : null, line: false, pulse: chase.due },
+    { label: "Recebido", sub: "aguardando", dot: "border-emerald/40 text-transparent", icon: null, line: false },
+  ];
+  return (
+    <ol className="grid grid-cols-3" data-testid="cobranca-etapas" aria-label="Andamento da solicitação">
+      {nodes.map((n, i) => (
+        <li key={n.label} className="min-w-0">
+          <div className="flex items-center">
+            <span className={`relative grid h-5 w-5 shrink-0 place-items-center rounded-full border ${n.dot}`}>
+              {"pulse" in n && n.pulse && <span aria-hidden className="absolute inset-0 animate-pulse-ring rounded-full border border-rose-300 opacity-60" />}{n.icon}
+            </span>
+            {i < nodes.length - 1 && <i aria-hidden className={`mx-1 h-px flex-1 ${i === 0 ? (cobrado || chase.due ? "bg-gradient-to-r from-cyan to-amber/70" : "bg-gradient-to-r from-cyan/70 to-white/15") : "bg-gradient-to-r from-amber/50 to-white/10"}`} />}
+          </div>
+          <p className="mt-1 text-[0.66rem] font-semibold leading-none">{n.label}</p>
+          <p className="mt-0.5 truncate text-[0.6rem] text-muted-foreground">{n.sub}</p>
+        </li>))}
+    </ol>);
+}
+
+/** Menu "⋯": ações raras (desfazer) fora do caminho, para a tela ficar limpa. */
+function MoreMenu({ items }: { items: { label: string; testid: string; onClick: () => void }[] }) {
+  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("pointerdown", h);
+    return () => window.removeEventListener("pointerdown", h);
+  }, [open]);
+  if (items.length === 0) return null;
+  return (
+    <div ref={ref} className="relative ml-auto">
+      <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }} aria-label="Mais opções" aria-expanded={open} data-testid="cobranca-mais" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:border-white/30 hover:text-foreground"><MoreHorizontal size={13} /></button>
+      {open && <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-xl border border-white/15 bg-[oklch(0.16_0.04_275)]/95 p-1 shadow-xl backdrop-blur" style={{ animation: "fin-rise .2s both" }}>
+        {items.map((it) => <button key={it.testid} type="button" role="menuitem" data-testid={it.testid} onClick={(e) => { e.stopPropagation(); setOpen(false); it.onClick(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[0.7rem] text-muted-foreground transition hover:bg-white/10 hover:text-foreground"><Undo2 size={11} />{it.label}</button>)}
+      </div>}
+    </div>);
+}
+
 export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, onUndoRequest, onSaveMsg, busy }: { chase: Chase; onRequest: () => void; onChase: () => void; onReceive: () => void; onUndoChase: () => void; onUndoRequest: () => void; onSaveMsg?: (m: string) => void; busy?: boolean }) {
   if (!chase.enabled) return null;
   const stop = (e: MouseEvent) => e.stopPropagation(), now = Date.now();
@@ -38,18 +97,18 @@ export function ChaseLine({ chase, onRequest, onChase, onReceive, onUndoChase, o
       {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
     </div>);
   return (
-    <div className="mt-2 space-y-1.5" data-testid="cobranca-linha" onClick={stop}>
-      <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]"><span className="inline-flex items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber"><Hourglass size={10} />Aguardando</span>{chase.due && <span className="rounded-full bg-amber/25 px-2 py-0.5 font-semibold text-amber">Cobrar hoje</span>}<span className="text-muted-foreground">solicitado {agoLabel(chase.requestedAt!, now)}{chase.count > 0 ? ` · cobrado ${chase.count}× (última ${agoLabel(chase.last!, now)})` : " · ainda não cobrado"}</span></p>
+    <div className="mt-2.5 space-y-2.5" data-testid="cobranca-linha" onClick={stop}>
+      <ChaseSteps chase={chase} />
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" disabled={busy} onClick={(e) => { stop(e); onChase(); }} data-testid="cobrei" className={`${pill} border-amber/50 text-amber hover:bg-amber/10`}><BellRing size={10} />Cobrei</button>
-        <button type="button" disabled={busy} onClick={(e) => { stop(e); onReceive(); }} data-testid="recebi" className={`${pill} border-emerald/50 text-emerald hover:bg-emerald/10`}><Check size={10} />Recebi</button>
-        <button type="button" onClick={(e) => { stop(e); copyChaseMsg(chase.msg); }} aria-label="Copiar mensagem de cobrança" title="Copiar mensagem pronta" data-testid="cobranca-copiar" className="grid h-6 w-6 place-items-center rounded-full border border-white/15 text-muted-foreground transition hover:text-foreground"><Copy size={11} /></button>
+        <button type="button" onClick={(e) => { stop(e); copyChaseMsg(chase.msg); }} title="Copiar a mensagem pronta para enviar ao cliente" data-testid="cobranca-copiar" className={`${pill} border-cyan/40 bg-cyan/10 text-cyan hover:bg-cyan/20`}><Copy size={10} />Copiar mensagem</button>
+        <button type="button" disabled={busy} onClick={(e) => { stop(e); onChase(); }} title="Registrar que você cobrou o cliente agora" data-testid="cobrei" className={`${pill} ${chase.due ? "border-amber bg-amber text-background hover:brightness-110" : "border-amber/50 text-amber hover:bg-amber/10"}`}><BellRing size={10} />Cobrei</button>
+        <button type="button" disabled={busy} onClick={(e) => { stop(e); onReceive(); }} title="O cliente respondeu: conclui esta etapa" data-testid="recebi" className={`${pill} border-emerald/50 text-emerald hover:bg-emerald/10`}><Check size={10} />Recebi</button>
         {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
+        <MoreMenu items={[
+          ...(chase.count > 0 ? [{ label: "Desfazer última cobrança", testid: "desfazer-cobranca", onClick: onUndoChase }] : []),
+          { label: "Desfazer solicitação", testid: "desfazer-solicitacao", onClick: () => { if (window.confirm("Desfazer a solicitação? O passo volta para “A fazer” e o histórico de cobranças deste passo é apagado.")) onUndoRequest(); } },
+        ]} />
       </div>
-      <p className="flex flex-wrap items-center gap-x-3 text-[0.62rem] text-muted-foreground">
-        {chase.count > 0 && <button type="button" disabled={busy} onClick={(e) => { stop(e); onUndoChase(); }} data-testid="desfazer-cobranca" className="inline-flex items-center gap-1 hover:text-foreground"><Undo2 size={9} />Desfazer última cobrança</button>}
-        <button type="button" disabled={busy} onClick={(e) => { stop(e); if (window.confirm("Desfazer a solicitação? O passo volta para “A fazer” e o histórico de cobranças deste passo é apagado.")) onUndoRequest(); }} data-testid="desfazer-solicitacao" className="inline-flex items-center gap-1 hover:text-foreground"><Undo2 size={9} />Desfazer solicitação</button>
-      </p>
     </div>);
 }
 

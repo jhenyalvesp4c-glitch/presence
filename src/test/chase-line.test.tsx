@@ -1,0 +1,39 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { ChaseBadge, ChaseLine } from "@/components/ChasePanel";
+
+const agoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const base = { enabled: true, requested: true, requestedAt: agoIso(3), count: 1, last: agoIso(2), due: true, msg: "Oi!" };
+const noop = () => undefined;
+const props = (over: Partial<Parameters<typeof ChaseLine>[0]> = {}) => ({ chase: base, onRequest: noop, onChase: noop, onReceive: noop, onUndoChase: noop, onUndoRequest: noop, ...over });
+
+describe("cobrança no card", () => {
+  it("selo no topo: 'Cobrar hoje' quando venceu e 'Aguardando' quando não", () => {
+    const { rerender } = render(<ChaseBadge chase={base} />);
+    expect(screen.getByTestId("cobranca-selo").textContent).toMatch(/Cobrar hoje/);
+    rerender(<ChaseBadge chase={{ ...base, due: false }} />);
+    expect(screen.getByTestId("cobranca-selo").textContent).toMatch(/Aguardando/);
+    rerender(<ChaseBadge chase={{ ...base, requested: false }} />);
+    expect(screen.queryByTestId("cobranca-selo")).toBeNull();
+  });
+  it("mostra as 3 etapas e esconde os 'desfazer' no menu ⋯", () => {
+    const onUndoChase = vi.fn(), onChase = vi.fn(), onReceive = vi.fn();
+    render(<ChaseLine {...props({ onUndoChase, onChase, onReceive })} />);
+    expect(screen.getByTestId("cobranca-etapas").textContent).toMatch(/Pedido.*Cobrança.*Recebido/);
+    expect(screen.queryByTestId("desfazer-cobranca")).toBeNull();
+    fireEvent.click(screen.getByTestId("cobrei"));
+    expect(onChase).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("recebi"));
+    expect(onReceive).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("cobranca-mais"));
+    fireEvent.click(screen.getByTestId("desfazer-cobranca"));
+    expect(onUndoChase).toHaveBeenCalled();
+  });
+  it("sem cobrança ainda, o menu só tem 'Desfazer solicitação'", () => {
+    render(<ChaseLine {...props({ chase: { ...base, count: 0, last: null, due: false } })} />);
+    fireEvent.click(screen.getByTestId("cobranca-mais"));
+    expect(screen.queryByTestId("desfazer-cobranca")).toBeNull();
+    expect(screen.getByTestId("desfazer-solicitacao")).toBeTruthy();
+  });
+});
