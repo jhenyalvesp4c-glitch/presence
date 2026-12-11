@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
+import { Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { motion } from "motion/react";
@@ -100,7 +100,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const extrasQ = useClientExtras(projectId, clients), ex = extrasQ.data, linksQ = useClientLinks(projectId, clients), links = linksQ.data ?? {};
   const dossiers = useProjectDossiers(projectId).data ?? [], acts = useClientActions(projectId);
   const [filtro] = useState<"todos" | ClientStatus>("todos"), [q, setQ] = useState(""), [vista] = useState<"tab" | "cards" | "pas">("cards"), [acoes, setAcoes] = useState(false);
-  const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(() => back?.id ?? null), [tab, setTab] = useState<Tab>(() => back?.tab ?? "tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
+  const [importing, setImporting] = useState(false), [selId, setSelId] = useState<string | null>(() => back?.id ?? null), [fichaFull, setFichaFull] = useState(false), [tab, setTab] = useState<Tab>(() => back?.tab ?? "tar"), [form, setForm] = useState<{ edit: Client | null } | null>(null), [exemplo, setExemplo] = useState(false);
   useEffect(() => { keepPlace("cliente", selId ? { id: selId, tab } : null); }, [selId, tab]);
   const colunas = useColumns(selId ? 2 : 3);
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState<QuickAnswer | null>(null), [active, setActive] = useState<string | null>(null);
@@ -356,8 +356,8 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
         {ligarWa && <ClientWhatsLinks clients={clients} onClose={() => setLigarWa(false)} />}
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
-        <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${sel ? "xl:grid-cols-[minmax(0,1fr)_440px]" : ""}`}>
-          <section className={vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} data-testid="clientes-lista">
+        <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${sel ? (fichaFull ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1fr)_440px]") : ""}`}>
+          <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""}`} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (
               <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
                 const p = perClient(c.id), tone = colorOf(c.id), d = dueOf(c), nDocs = docs.filter((x) => x.clientId === c.id).length + (links[c.id]?.libDocs.length ?? 0);
@@ -467,7 +467,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
           {sel && (
             <div className="max-xl:fixed max-xl:inset-0 max-xl:z-[60] max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:bg-background/85 max-xl:px-3 max-xl:pb-24 max-xl:backdrop-blur-md xl:contents" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
-              <Ficha key={sel.id} photo={photos[sel.id]} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} onClose={() => setSelId(null)} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
+              <Ficha key={sel.id} photo={photos[sel.id]} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} expanded={fichaFull} onToggleExpand={() => setFichaFull((v) => !v)} onClose={() => { setSelId(null); setFichaFull(false); }} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
             onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />
             </div>)}
         </div>
@@ -520,7 +520,7 @@ function Radar({ clients, onPick }: { clients: Client[]; onPick: (id: string) =>
 }
 
 type Acts = ReturnType<typeof useClientActions>;
-function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose, onEdit, onDelete, dossierName, acts, extras, err }: { photo?: string | undefined; links: import("@/lib/data/clients").ClientLinks | undefined; projectId: string; client: Client; tab: Tab; setTab: (t: Tab) => void; onClose: () => void; onEdit: () => void; onDelete: () => void; dossierName: string | undefined; acts: Acts; extras: ReturnType<typeof useClientExtras>["data"]; err: (e: unknown) => void }) {
+function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose, onEdit, onDelete, dossierName, acts, extras, err, expanded, onToggleExpand }: { expanded?: boolean | undefined; onToggleExpand?: (() => void) | undefined; photo?: string | undefined; links: import("@/lib/data/clients").ClientLinks | undefined; projectId: string; client: Client; tab: Tab; setTab: (t: Tab) => void; onClose: () => void; onEdit: () => void; onDelete: () => void; dossierName: string | undefined; acts: Acts; extras: ReturnType<typeof useClientExtras>["data"]; err: (e: unknown) => void }) {
   const docs = (extras?.docs ?? []).filter((d) => d.clientId === c.id), log = (extras?.log ?? []).filter((l) => l.clientId === c.id), access = (extras?.access ?? []).filter((a) => a.clientId === c.id);
   const ownMeets = (extras?.meetings ?? []).filter((m) => m.clientId === c.id);
   const meets = [...ownMeets, ...(links?.meetings ?? []).filter((m) => !ownMeets.some((x) => x.id === m.id)).map((m) => ({ id: m.id, clientId: c.id, title: m.title, happenedOn: m.happenedOn, summary: m.summary || "do polo" }))];
@@ -538,11 +538,12 @@ function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose,
   const tabs: [Tab, string, number, typeof FileText][] = [["imp", "Implantação", 0, Rocket], ["tar", "Tarefas", clientTasks.filter((t) => !t.done).length, ListChecks], ["pes", "Pessoas", people.length, Users], ["ace", "Acessos", access.length + logins.length, KeyRound], ["docs", "Documentos", docs.length + (links?.libDocs.length ?? 0), FileText], ["reun", "Reuniões", meets.length, CalendarClock], ["dem", "Demandas", dem.filter((d) => d.status !== "done").length, ClipboardList], ["lin", "Histórico", 0, Sparkles]];
   const cur = tabs.find((x) => x[0] === tab);
   return (
-    <aside className="glass scroll-thin space-y-4 rounded-3xl p-5 animate-rise xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto" data-testid="cliente-ficha">
+    <aside className={`ex-card ex-glass scroll-thin space-y-4 !rounded-3xl p-5 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:!overflow-y-auto ${expanded ? "xl:mx-auto xl:w-full xl:max-w-6xl" : ""}`} style={{ "--rail": cssColor(tone), animation: "fin-pop .5s both" } as CSSProperties} data-testid="cliente-ficha" data-expanded={!!expanded}>
       <div className="flex items-start gap-4">
         <ClientPhoto id={c.id} name={c.name} url={photo} tone={tint(tone)} />
         <div className="min-w-0 flex-1"><h3 className="break-words font-display text-xl font-semibold leading-tight">{c.name}</h3><div className="mt-2 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} onAdd={onEdit} />{dossierName ? <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />Dossiê {dossierName}</span> : <button onClick={onEdit} data-testid="cliente-vincular-dossie" className="rounded-full border border-dashed border-violet/50 px-2.5 py-0.5 text-[0.68rem] text-violet transition hover:bg-violet/10">+ Vincular a um dossiê</button>}</div></div>
         <div className="flex shrink-0 gap-1.5">
+          {onToggleExpand && <button type="button" onClick={onToggleExpand} aria-label={expanded ? "Voltar ao painel lateral" : "Abrir a ficha em tela cheia"} aria-pressed={!!expanded} title={expanded ? "Voltar ao painel lateral" : "Abrir em tela cheia"} data-testid="ficha-expandir" className="hidden h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:border-violet/50 hover:text-violet hover:shadow-[0_0_14px_-4px_var(--violet)] xl:grid">{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>}
           <button onClick={onEdit} aria-label="Editar cliente" data-testid="cliente-editar" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:border-cyan/40 hover:text-foreground"><Pencil size={14} /></button>
           <span className="relative">
             <button onClick={() => setMenu((v) => !v)} aria-label="Mais opções" aria-expanded={menu} data-testid="cliente-mais" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:border-cyan/40 hover:text-foreground"><MoreHorizontal size={15} /></button>
@@ -557,7 +558,7 @@ function Ficha({ client: c, photo, links, projectId: _pid, tab, setTab, onClose,
         {c.contractEnd && <div className="col-span-2"><dt className="mono-caps">Fim do contrato</dt><dd className="font-medium tabular-nums"><Venc c={c} /></dd></div>}
         {c.notes && <div className="col-span-2"><dt className="mono-caps">Observações{c.notesAt && <span className="ml-1.5 normal-case tracking-normal opacity-70">· {avisoWhen(c.notesAt)}</span>}</dt><dd className="whitespace-pre-wrap text-xs text-muted-foreground">{c.notes}</dd></div>}
       </dl>}
-      <div role="tablist" className="flex items-stretch justify-between gap-0.5 border-b border-white/10">{tabs.map(([k, l, n, I]) => <button key={k} role="tab" aria-selected={tab === k} aria-label={n ? `${l} (${n})` : l} title={l} data-testid={`ficha-aba-${k}`} onClick={() => setTab(k)} className={`relative grid h-11 min-w-0 flex-1 place-items-center border-b-2 transition ${tab === k ? "border-cyan text-cyan drop-shadow-[0_0_8px_var(--cyan)]" : "border-transparent text-muted-foreground hover:text-foreground"}`}><I size={17} />{n > 0 && <span className="absolute right-1/4 top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-cyan/20 px-1 text-[0.55rem] font-semibold tabular-nums text-cyan">{n}</span>}</button>)}</div>
+      <div role="tablist" className="flex items-stretch justify-between gap-0.5 border-b border-white/10">{tabs.map(([k, l, n, I]) => <button key={k} role="tab" aria-selected={tab === k} aria-label={n ? `${l} (${n})` : l} title={l} data-testid={`ficha-aba-${k}`} onClick={() => setTab(k)} className={`relative grid h-11 min-w-0 flex-1 place-items-center rounded-t-xl border-b-2 transition-all duration-300 ${tab === k ? "border-violet bg-gradient-to-b from-violet/15 to-transparent text-violet drop-shadow-[0_0_8px_var(--violet)]" : "border-transparent text-muted-foreground hover:-translate-y-0.5 hover:text-foreground"}`}><I size={17} />{n > 0 && <span className="absolute right-1/4 top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-violet/25 px-1 text-[0.55rem] font-semibold tabular-nums text-violet">{n}</span>}</button>)}</div>
       {tab !== "tar" && cur && <h4 className="flex items-center gap-2 font-display text-sm font-semibold">{(() => { const I = cur[3]; return <I size={15} className="text-cyan" />; })()} {cur[1]}{cur[2] > 0 && <span className="font-normal text-muted-foreground"> ({cur[2]})</span>}</h4>}
       {tab === "imp" && <SetupSummary clientId={c.id} clientName={c.name} projectId={c.projectId} />}
       {tab === "docs" && <><DocsTab client={c} docs={docs} acts={acts} err={err} />{(links?.libDocs.length ?? 0) > 0 && <div className="mt-4 space-y-2" data-testid="cliente-docs-dossie"><p className="mono-caps">Da pasta do dossiê (Biblioteca)</p>{links!.libDocs.map((d) => <div key={d.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2"><FileText size={14} className="shrink-0 text-cyan" /><div className="min-w-0 flex-1"><p className="truncate text-sm">{d.title}</p><p className="truncate text-xs text-muted-foreground">{d.kind}{d.folder && ` · ${d.folder}`}{d.updated && ` · ${d.updated}`}</p></div></div>)}</div>}</>}
