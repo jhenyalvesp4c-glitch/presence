@@ -9,7 +9,7 @@ export type TrainingDraft = {
   group: string; people: number; scriptKey: string; scriptTitle: string;
   date: string; time?: string | undefined; end?: string | undefined; place?: string | undefined; notes?: string | undefined;
 };
-export type Training = TrainingDraft & { id: string; taskId: string; done: boolean };
+export type Training = TrainingDraft & { id: string; taskId: string; done: boolean; /** Projeto da turma: cada projeto só vê as suas. */ projectId?: string | undefined };
 
 export const TRAINING_COLOR = "amber";
 export const trainingTitle = (group: string) => `Treinamento · ${group.trim()}`;

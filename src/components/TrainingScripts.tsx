@@ -74,7 +74,8 @@ export function TrainingScripts({ projectId }: { projectId: string }) {
   const saveT = useSaveTraining(compId, projectId);
   const delT = useDeleteTraining();
   const toggleT = useToggleTask();
-  const turmas = useMemo(() => sortTrainings(trainingsQ.data ?? [], today), [trainingsQ.data, today]);
+  // Cada projeto só vê as turmas dele (as de outros projetos ficam no projeto delas).
+  const turmas = useMemo(() => sortTrainings((trainingsQ.data ?? []).filter((t) => t.projectId === projectId), today), [trainingsQ.data, today, projectId]);
   const lastClassOf = (s: Script) => {
     const past = turmas.filter((t) => t.scriptKey === s.id && t.date <= today).map((t) => t.date).sort();
     return past.length ? ddmm(past[past.length - 1]!) : "—";

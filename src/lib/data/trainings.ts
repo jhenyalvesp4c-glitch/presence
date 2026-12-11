@@ -6,9 +6,9 @@ import { must, supabase } from "./db";
 
 type Row = {
   id: string; task_id: string; group_name: string; people: number; script_key: string; script_title: string; notes: string;
-  task: { due_date: string | null; due_time: string | null; end_time: string | null; place: string | null; done: boolean } | null;
+  task: { due_date: string | null; due_time: string | null; end_time: string | null; place: string | null; done: boolean; project_id: string | null } | null;
 };
-const COLS = "id, task_id, group_name, people, script_key, script_title, notes, task:tasks(due_date, due_time, end_time, place, done)";
+const COLS = "id, task_id, group_name, people, script_key, script_title, notes, task:tasks(due_date, due_time, end_time, place, done, project_id)";
 const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : undefined);
 
 export function useTrainings() {
@@ -20,7 +20,7 @@ export function useTrainings() {
         .map((r): Training => ({
           id: r.id, taskId: r.task_id, group: r.group_name, people: r.people, scriptKey: r.script_key, scriptTitle: r.script_title,
           notes: r.notes || undefined, date: r.task!.due_date!, time: hm(r.task!.due_time), end: hm(r.task!.end_time),
-          place: r.task!.place || undefined, done: r.task!.done,
+          place: r.task!.place || undefined, done: r.task!.done, projectId: r.task!.project_id ?? undefined,
         })),
   });
 }
