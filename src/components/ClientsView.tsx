@@ -69,6 +69,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, setWaitReason, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { WaitPicker, emptyWait, waitFields, type WaitDraft } from "@/components/WaitPicker";
 import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { Masonry, useColumns } from "@/components/Masonry";
 import { ClientTaskList } from "@/components/ClientTaskList";
@@ -759,7 +760,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const qc = useQueryClient(), create = useCreateTask(), toggle = useToggleTask(), cats = useCategories().data ?? [], files = useTaskFiles(), update = useUpdateTask(), del = useDeleteTask(), allClients = useAllClients().data ?? [], allPeople = useAllPeople().data ?? [], [editing, setEditing] = useState<Task | null>(null), [applying, setApplying] = useState(false), [dragId, setDragId] = useState<string | null>(null);
   const move = (from: number, to: number) => { const ids = moveItem(tasks, from, to).map((t) => t.id); if (ids.join() === tasks.map((t) => t.id).join()) return; void saveClientOrder(ids).then(() => qc.invalidateQueries({ queryKey: ["tasks"] })).catch((e: Error) => toast.error(e.message)); };
-  const [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [limit, setLimit] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [bell, setBell] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
+  const [wait, setWait] = useState<WaitDraft>(emptyWait), [title, setTitle] = useState(""), [date, setDate] = useState(""), [time, setTime] = useState(""), [limit, setLimit] = useState(""), [cat, setCat] = useState(""), [remind, setRemind] = useState<number[]>([]), [open, setOpen] = useState(false), [filtro, setFiltro] = useState<"abertas" | "todas" | "feitas">("abertas"), [adding, setAdding] = useState(false), [bell, setBell] = useState(false), [menuId, setMenuId] = useState<string | null>(null), [personId, setPersonId] = useState(""), [newName, setNewName] = useState(""), [newRole, setNewRole] = useState("");
   const field = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none focus:border-cyan/60 [color-scheme:dark]";
   const catName = (id: string | null | undefined) => cats.find((x) => x.id === id)?.name;
   // sem categoria escolhida, a tarefa vai para "Clientes" (não para "Demandas"): assim, nas Tarefas, dá para separar tudo o que é para os clientes
@@ -772,8 +773,8 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
     let person_id: string | null = personId && personId !== NEW ? personId : null;
     if (personId === NEW && newName.trim()) { try { person_id = (await createPerson(client.id, newName, newRole)).id; void qc.invalidateQueries({ queryKey: ["client-people"] }); } catch (e) { toast.error(`Não consegui criar a pessoa: ${(e as Error).message}`); return; } }
     const front = kind === "frente";
-    create.mutate({ title: title.trim(), category_id, ...(front ? { sub_mode: subMode, subtasks: parseSubLines(subsText) } : {}), ...(person_id ? { person_id } : {}), ...(client_order !== null && !front ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, end_time: limit || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id },
-      { onSuccess: () => { setTitle(""); setDate(""); setTime(""); setLimit(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); setSubsText(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(front ? `Frente criada · ${client.name}` : `Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
+    create.mutate({ title: title.trim(), category_id, ...(front ? { sub_mode: subMode, subtasks: parseSubLines(subsText) } : {}), ...(person_id ? { person_id } : {}), ...(client_order !== null && !front ? { client_order } : {}), ...(attachments.length ? { attachments } : {}), due_date: date || null, due_time: time || null, end_time: limit || null, remind_before: time && date && remind.length ? remind : null, client_id: client.id, ...(front ? {} : waitFields(wait)) },
+      { onSuccess: () => { setWait(emptyWait); setTitle(""); setDate(""); setTime(""); setLimit(""); setRemind([]); setPersonId(""); setNewName(""); setNewRole(""); setSubsText(""); files.clear(); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success(front ? `Frente criada · ${client.name}` : `Tarefa criada em Clientes · ${client.name}`); }, onError: (e) => toast.error((e as Error).message) });
   };
   return (
     <div className="space-y-3" data-testid="cliente-tarefas">
@@ -843,6 +844,7 @@ function ClientTasks({ client, tasks: every, people }: { client: Client; tasks: 
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "frente" ? "Nome da frente" : "O que precisa ser feito?"} aria-label="Nova tarefa do cliente" data-testid="cliente-tarefa-titulo" autoFocus maxLength={200} className="min-w-0 flex-1 border-0 border-b border-white/15 bg-transparent pb-2 font-display text-lg outline-none transition placeholder:text-muted-foreground/50 focus:border-cyan focus:shadow-[0_1px_0_0_var(--cyan)]" />
           <button type="submit" disabled={!title.trim() || create.isPending || files.busy} aria-label="Criar" data-testid="cliente-tarefa-criar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan to-violet text-background shadow-[0_0_22px_-4px_var(--cyan)] transition hover:scale-105 active:scale-95 disabled:opacity-30 disabled:shadow-none">{files.busy || create.isPending ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={17} />}</button>
         </div>
+        {kind !== "frente" && <WaitPicker value={wait} onChange={setWait} />}
         {kind === "frente" && (
           <div className="space-y-2" data-testid="nova-frente-campos">
             <textarea value={subsText} onChange={(e) => setSubsText(e.target.value)} rows={3} placeholder={"Subtarefas, uma por linha\nProduto aprovado?\nTem estoque?"} aria-label="Subtarefas, uma por linha" data-testid="nova-frente-subs" className="w-full resize-none border-0 border-l border-violet/40 bg-transparent pl-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/50 focus:border-violet" />

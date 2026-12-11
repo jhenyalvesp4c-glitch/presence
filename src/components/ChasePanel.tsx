@@ -46,7 +46,7 @@ const NODE = {
 } as const;
 
 /** Linha de 3 etapas: Pedido → Cobrança → Recebido (ou "Equipe respondeu"). Mostra de relance o que já foi feito e o que falta. */
-function ChaseSteps({ chase }: { chase: Chase }) {
+export function ChaseSteps({ chase }: { chase: Chase }) {
   const now = Date.now(), cobrado = chase.count > 0, equipe = chase.kind === "equipe";
   const nodes = [
     { label: "Pedido", sub: agoLabel(chase.requestedAt!, now), dot: equipe ? NODE.done.violet : NODE.done.cyan, icon: <Check size={10} strokeWidth={3} /> },
@@ -72,7 +72,7 @@ function ChaseSteps({ chase }: { chase: Chase }) {
 }
 
 /** Menu "⋯": ações raras (desfazer) fora do caminho, para a tela ficar limpa. */
-function MoreMenu({ items }: { items: { label: string; testid: string; onClick: () => void }[] }) {
+export function MoreMenu({ items }: { items: { label: string; testid: string; onClick: () => void }[] }) {
   const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;

@@ -4,7 +4,7 @@ import { clientTaskStats, matchesAttention } from "@/lib/client-progress";
 import { countWaiting, waitingInfo } from "@/lib/waiting";
 
 const m = () => ({ mutate: vi.fn(), isPending: false });
-const acts = { start: m(), ok: m(), doubt: m(), cancel: m() };
+const acts = { chase: { mutate: vi.fn(), isPending: false }, start: m(), ok: m(), doubt: m(), cancel: m() };
 vi.mock("@/lib/data/tasks", () => ({ useWaitingActions: () => acts }));
 import { WaitingPanel } from "@/components/WaitingPanel";
 
@@ -46,8 +46,9 @@ describe("WaitingPanel", () => {
   });
   it("mostra a espera e os dois desfechos", () => {
     render(<WaitingPanel task={{ id: "t1", done: false, waiting_since: ago(3), waiting_days: 2, waiting_note: "Não dá" }} />);
-    expect(screen.getByTestId("aguardando-tempo").textContent).toBe("há 3 dias");
-    expect(screen.getByTestId("aguardando-cobrar")).toBeTruthy();
+    expect(screen.getByTestId("aguardando-tempo").textContent).toContain("há 3 dias");
+    expect(screen.getByTestId("cobranca-selo").textContent).toContain("Cobrar hoje");
+    expect(screen.getByTestId("cobranca-etapas")).toBeTruthy();
     fireEvent.click(screen.getByTestId("aguardando-ok"));
     expect(acts.ok.mutate).toHaveBeenCalledWith("t1", expect.anything());
     fireEvent.click(screen.getByTestId("aguardando-duvida"));
@@ -74,5 +75,15 @@ describe("WaitingPanel: aguardando a equipe", () => {
     render(<WaitingPanel task={{ id: "t3", done: false, waiting_since: new Date().toISOString(), waiting_kind: "equipe" }} />);
     expect(screen.getByTestId("aguardando-tipo").textContent).toBe("Aguardando equipe");
     expect(screen.getByTestId("aguardando-ok").textContent).toContain("Equipe respondeu");
+  });
+});
+
+describe("WaitingPanel: cobrança da tarefa", () => {
+  it("'Cobrei' registra a cobrança e a linha de etapas mostra quantas vezes", () => {
+    const sinceIso = ago(4), cobrouIso = ago(1);
+    render(<WaitingPanel task={{ id: "t9", done: false, waiting_since: sinceIso, waiting_days: 2, waiting_log: [{ at: cobrouIso, kind: "cobrou", text: "" }] }} />);
+    expect(screen.getByTestId("cobranca-etapas").textContent).toContain("1×");
+    fireEvent.click(screen.getByTestId("aguardando-cobrei"));
+    expect(acts.chase.mutate).toHaveBeenCalledWith("t9", expect.anything());
   });
 });

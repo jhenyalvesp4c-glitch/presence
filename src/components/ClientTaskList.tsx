@@ -31,19 +31,19 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
               <div className="flex items-start gap-2 py-2 pl-3 pr-2">
                 <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(open ? null : t.id); }} aria-expanded={open} aria-label={`${open ? "Fechar" : "Abrir"}: ${t.title}`} data-testid="cliente-tarefa-abrir" className="min-w-0 flex-1 text-left">
                   <span className="block whitespace-pre-wrap break-words text-[0.82rem] font-medium leading-snug">{t.title}</span>
-                  {(w.waiting || t.due_date) && <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.62rem]">
-                    {w.waiting && <span className={`inline-flex items-center gap-1 ${w.due ? "text-rose-300" : w.kind === "equipe" ? "text-violet" : "text-amber"}`} data-testid="cliente-tarefa-espera"><Clock size={10} />Aguardando{w.kind === "equipe" ? " equipe" : ""} · {w.label}</span>}
+                  {t.due_date && <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.62rem]">
                     {t.due_date && <span className={late ? "text-rose-300" : t.due_date === todayIso ? "text-amber" : "text-muted-foreground"}>{late ? "Venceu" : t.due_date === todayIso ? "Hoje" : "Até"} {fmt(t.due_date)}</span>}
                   </span>}
                 </button>
                 <ChevronDown size={14} aria-hidden className={`mt-1 shrink-0 text-muted-foreground transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} />
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
+              {w.waiting && <div className="px-3 pb-2.5"><WaitingPanel task={t} /></div>}
               <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden">
                   {open && <div className="space-y-1 px-3 pb-3" data-testid="cliente-tarefa-detalhe" onClick={(e) => e.stopPropagation()}>
                     <CardNotes task={t} clientId={clientId} clientNote={clientNote} clientNoteAt={clientNoteAt} only="task" taskLabel="Aviso da tarefa" />
-                    <WaitingPanel task={t} />
+                    {!w.waiting && <WaitingPanel task={t} />}
                     <p className="pt-1 text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground/70">Criada em {fmt(t.created_at)}</p>
                   </div>}
                 </div>

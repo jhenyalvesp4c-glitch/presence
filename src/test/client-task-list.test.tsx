@@ -35,7 +35,9 @@ describe("ClientTaskList", () => {
     const many = ["a", "b", "c", "d", "e", "f"].map((i) => mk(i));
     many[0] = mk("a", { waiting_since: new Date(Date.now() - 2 * 86_400_000).toISOString(), due_date: "2026-12-01" });
     render(<ClientTaskList {...props} tasks={many} />);
-    expect(screen.getByTestId("cliente-tarefa-espera").textContent).toContain("há 2 dias");
+    // a espera aparece sempre aberta, direto no card (sem precisar abrir a tarefa)
+    expect(screen.getByTestId("espera-a")).toBeTruthy();
+    expect(screen.queryByTestId("espera-b")).toBeNull();
     expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(4);
     fireEvent.click(screen.getByTestId("cliente-tarefas-mais"));

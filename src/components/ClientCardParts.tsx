@@ -14,6 +14,7 @@ import { relDay } from "@/lib/rel-day";
 import { useSetClientNote } from "@/lib/data/clients";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
 import { receiveStep, seedSetup } from "@/lib/data/client-setup";
+import { WaitPicker, emptyWait, waitFields, type WaitDraft } from "@/components/WaitPicker";
 import { ensureClientCategory, nextClientOrder, useCreateTask, useToggleTask, useUpdateTask } from "@/lib/data/tasks";
 
 const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
@@ -69,17 +70,20 @@ export function AddSetupButton({ clientId, projectId }: { clientId: string; proj
 }
 
 export function QuickTask({ clientId }: { clientId: string }) {
-  const [open, setOpen] = useState(false), [title, setTitle] = useState(""), create = useCreateTask(), qc = useQueryClient();
+  const [wait, setWait] = useState<WaitDraft>(emptyWait), [open, setOpen] = useState(false), [title, setTitle] = useState(""), create = useCreateTask(), qc = useQueryClient();
   const add = async () => {
     if (!title.trim() || create.isPending) return;
     const category_id = await ensureClientCategory().catch(() => null), client_order = await nextClientOrder(clientId).catch(() => null);
-    create.mutate({ title: title.trim(), category_id, client_id: clientId, ...(client_order !== null ? { client_order } : {}) }, { onSuccess: () => { setTitle(""); setOpen(false); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success("Tarefa criada"); }, onError: (er) => toast.error(er.message) });
+    create.mutate({ title: title.trim(), category_id, client_id: clientId, ...(client_order !== null ? { client_order } : {}), ...waitFields(wait) }, { onSuccess: () => { setTitle(""); setWait(emptyWait); setOpen(false); void qc.invalidateQueries({ queryKey: ["categories"] }); toast.success("Tarefa criada"); }, onError: (er) => toast.error(er.message) });
   };
   if (!open) return <button type="button" onClick={(e) => { stop(e); setOpen(true); }} data-testid="cartao-mais-tarefa" className="flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[0.68rem] text-muted-foreground transition hover:border-cyan/50 hover:text-cyan"><Plus size={11} /> tarefa</button>;
   return (
-    <span className="flex w-full items-center gap-1.5" onClick={stop}>
+    <span className="flex w-full flex-col gap-1.5" onClick={stop}>
+      <span className="flex items-center gap-1.5">
       <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); void add(); } if (e.key === "Escape") setOpen(false); }} placeholder="Nova tarefa…" aria-label="Nova tarefa rápida" maxLength={200} data-testid="cartao-tarefa-titulo" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/25 px-2.5 py-1 text-base outline-none focus:border-cyan/60 md:text-xs" />
       <button type="button" onClick={(e) => { stop(e); void add(); }} disabled={!title.trim() || create.isPending} className="rounded-full border border-cyan/60 px-2.5 py-1 text-[0.68rem] text-cyan disabled:opacity-40">Criar</button>
+      </span>
+      <WaitPicker value={wait} onChange={setWait} />
     </span>
   );
 }

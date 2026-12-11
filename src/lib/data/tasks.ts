@@ -49,6 +49,11 @@ export type NewTask = {
   person_id?: string | null;
   sub_mode?: "par" | "seq" | null;
   subtasks?: { id: string; title: string; done: boolean }[];
+  waiting_since?: string | null;
+  waiting_days?: number | null;
+  waiting_note?: string | null;
+  waiting_kind?: "cliente" | "equipe" | null;
+  waiting_log?: unknown;
 };
 
 /** Cria a tarefa no topo da lista manual (usado pela tela e pelo MCP). `extra` leva os campos novos (origem, vínculos). */
@@ -244,6 +249,8 @@ export function useWaitingActions() {
   return {
     /** "Respondi, aguardando": marca a espera, com o que foi respondido e (opcional) em quantos dias lembrar. */
     start: useMutation({ mutationFn: async (v: { id: string; note: string; days: number | null; kind?: "cliente" | "equipe" }) => { const r = await read(v.id); await upd(v.id, { waiting_since: now(), waiting_days: v.days, waiting_kind: v.kind ?? "cliente", waiting_note: v.note.trim().slice(0, 500), waiting_log: log(r.waiting_log, "resposta", v.note) }); }, onSuccess: invalidate }),
+    /** "Cobrei": registra que você cobrou agora; o prazo da próxima cobrança conta daqui. */
+    chase: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_log: log(r.waiting_log, "cobrou", "") }); }, onSuccess: invalidate }),
     /** "Cliente deu ok": encerra a espera e conclui a tarefa. */
     ok: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "ok", ""), done: true, done_at: now() }); must(await supabase.from("schedule_items").update({ done: true }).eq("task_id", id).select("id")); }, onSuccess: invalidate }),
     /** "Cliente tem dúvida": encerra a espera, deixa a tarefa aberta e guarda a dúvida no aviso. */
