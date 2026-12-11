@@ -1,8 +1,8 @@
 /** Mostra o "Como fazer" de um passo organizado em blocos (O que fazer / Onde / Ligar / Mensagem…), sem mudar o texto salvo.
  *  Formato: linhas "Rótulo: texto"; itens com "- " ou "• " (os do tipo "Campo: valor" viram linhas de formulário); blocos ``` viram caixas com botão Copiar. */
 import { copyText } from "@/lib/clipboard";
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { AlertTriangle, Ban, Check, Copy, Lightbulb, ListChecks, MapPin, MessageSquare, Power, X } from "lucide-react";
 
 const TONES: { re: RegExp; tone: string }[] = [
   { re: /^o que fazer/i, tone: "violet" }, { re: /^onde/i, tone: "cyan" }, { re: /^ligar \/ deixar/i, tone: "amber" }, { re: /^ligar/i, tone: "emerald" },
@@ -46,7 +46,6 @@ function Switch({ on }: { on: boolean }) {
     </span>);
 }
 const kv = (s: string) => { const m = s.match(/^([^:]{1,40}):\s+(.+)$/); return m ? { k: m[1]!, v: m[2]! } : null; };
-const dot = (b: Block) => <span aria-hidden className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full opacity-70" style={{ background: "var(--glow)" }} data-t={b.tone} />;
 
 function CodeBox({ code }: { code: { title: string; body: string } }) {
   const [done, setDone] = useState(false);
@@ -70,24 +69,73 @@ export function hintFacts(hint: string): { where: string | null; texts: number; 
   return { where, texts, toggles, warn, unverified: /\[(não verificado|a confirmar)\]/i.test(hint) };
 }
 
+type Kind = "what" | "where" | "list" | "warn" | "msg" | "fields" | "plain";
+const kindOf = (b: Block): Kind => /^o que fazer/i.test(b.label) ? "what" : /^onde/i.test(b.label) ? "where" : /^(ligar|deixar de fora)/i.test(b.label) ? "list"
+  : /^(antes|regra de ouro|aten|importante|cuidado)/i.test(b.label) ? "warn" : /^(mensagem|texto|resposta|pergunta|sem ia|com ia|quando|ent[ãa]o)/i.test(b.label) ? "msg" : /^(campos|preencher|criar|configurar)/i.test(b.label) ? "fields" : "plain";
+const nodeIcon = (b: Block, k: Kind): ReactNode => k === "what" ? <Lightbulb size={10} /> : k === "where" ? <MapPin size={10} /> : k === "list" ? (/^deixar/i.test(b.label) ? <Ban size={10} /> : <Power size={10} />)
+  : k === "warn" ? <AlertTriangle size={10} /> : k === "msg" ? <MessageSquare size={10} /> : <ListChecks size={10} />;
+
+/** Marcações do passo a passo (quais campos já foram feitos), guardadas só nesta aba do navegador. */
+const tickKey = (hint: string) => { let h = 0; for (let i = 0; i < hint.length; i++) h = (h * 31 + hint.charCodeAt(i)) | 0; return `como-fazer:${h}`; };
+const loadTicks = (key: string): Set<string> => { try { return new Set(JSON.parse(sessionStorage.getItem(key) ?? "[]") as string[]); } catch { return new Set(); } };
+
+/** Exemplo ("Ex.: …") em destaque, com botão de copiar. */
+function Example({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  const copy = (e: React.MouseEvent) => { e.stopPropagation(); void copyText(text).then((ok) => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1600); } }); };
+  return (
+    <span className="mt-1.5 flex items-start gap-2 rounded-lg border border-white/10 bg-black/30 py-1 pl-2 pr-1" data-testid="como-fazer-exemplo">
+      <span className="mt-0.5 shrink-0 font-mono text-[0.52rem] uppercase tracking-[0.18em] text-muted-foreground">Ex.</span>
+      <span className="min-w-0 flex-1 break-words text-[0.72rem] leading-snug text-foreground/90">{text}</span>
+      <button type="button" onClick={copy} aria-label={`Copiar exemplo ${text}`} className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-violet transition hover:bg-violet/15">{done ? <Check size={11} /> : <Copy size={11} />}</button>
+    </span>);
+}
+/** Valor de um campo: o principal em destaque, notas entre parênteses mais discretas e o exemplo à parte. */
+function Val({ v }: { v: string }) {
+  const m = v.match(/^(.*?)\s*\bEx\.?:\s*(.+)$/is), main = m ? m[1]! : v, ex = m ? m[2]! : null;
+  return (
+    <>
+      <span className="block break-words text-[0.8rem] leading-snug text-foreground">{main.split(/(\([^)]*\))/).filter(Boolean).map((x, i) => /^\(.*\)$/.test(x) ? <span key={i} className="text-[0.72rem] text-muted-foreground">{flag(x)}</span> : <span key={i}>{flag(x)}</span>)}</span>
+      {ex && <Example text={ex} />}
+    </>);
+}
+
 export function HintView({ hint, toggles = false }: { hint: string; toggles?: boolean }) {
-  const blocks = parse(hint);
+  const blocks = parse(hint), key = tickKey(hint);
+  const [ticks, setTicks] = useState<Set<string>>(() => loadTicks(key));
+  useEffect(() => { setTicks(loadTicks(key)); }, [key]);
+  const flip = (id: string) => setTicks((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); try { sessionStorage.setItem(key, JSON.stringify([...n])); } catch { /* sem armazenamento: só não lembra */ } return n; });
   if (!blocks) return <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{flag(hint)}</p>;
   return (
-    <div className="space-y-3.5" data-testid="como-fazer">
+    <div className="relative space-y-5 pl-7" data-testid="como-fazer">
+      <span aria-hidden className="pointer-events-none absolute bottom-2 left-[9px] top-2 w-px bg-gradient-to-b from-violet/60 via-white/10 to-transparent" />
       {blocks.map((b, i) => {
-        const trail = b.label === "Onde" && b.text.includes(" > ") ? b.text.replace(/\.$/, "").split(/\s*>\s*/) : null;
-        const list = !trail && /^(ligar|deixar de fora)/i.test(b.label) ? split(b.text) : null;
-        const pairs = b.items.map(kv), allKv = b.items.length > 0 && pairs.every(Boolean);
+        const kind = kindOf(b), trail = b.label === "Onde" && b.text.includes(" > ") ? b.text.replace(/\.$/, "").split(/\s*>\s*/) : null;
+        const list = !trail && kind === "list" ? split(b.text) : null;
+        const pairs = b.items.map(kv), allKv = b.items.length > 0 && pairs.every(Boolean), isDone = (k: number) => ticks.has(`${i}:${k}`), nDone = allKv ? pairs.filter((_, k) => isDone(k)).length : 0;
+        const good = !/^deixar/i.test(b.label);
         return (
-          <div key={i} className="space-y-1.5" style={{ "--glow": `var(--${b.tone})` } as CSSProperties}>
-            {b.label && <p className="flex items-center gap-1.5 font-mono text-[0.6rem] uppercase tracking-[0.18em]" style={{ color: "var(--glow)" }}><span className="h-1 w-1 rounded-full" style={{ background: "var(--glow)", boxShadow: "0 0 8px var(--glow)" }} />{b.label}</p>}
-            {trail ? <p className="flex flex-wrap items-center gap-1 text-xs">{trail.map((t, k) => <span key={k} className="flex items-center gap-1"><span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-foreground/90">{t}</span>{k < trail.length - 1 && <span className="text-muted-foreground/50">›</span>}</span>)}</p>
-              : list ? <ul className="space-y-1">{list.map((x, k) => <li key={k} className="flex gap-2 text-xs leading-relaxed text-foreground/80">{dot(b)}<span>{flag(x)}</span></li>)}</ul>
-              : b.text && <p className="text-xs leading-relaxed text-foreground/80">{flag(b.text)}</p>}
+          <div key={i} className="relative space-y-2" style={{ "--glow": `var(--${b.tone})` } as CSSProperties}>
+            <span aria-hidden className="absolute -left-7 -top-px grid h-[19px] w-[19px] place-items-center rounded-full border bg-background" style={{ color: "var(--glow)", borderColor: "color-mix(in oklab, var(--glow) 55%, transparent)", boxShadow: "0 0 12px -2px var(--glow)" }}>{nodeIcon(b, kind)}</span>
+            {(b.label || allKv) && <p className="flex items-center justify-between gap-2 font-mono text-[0.62rem] uppercase tracking-[0.18em]" style={{ color: "var(--glow)" }}>
+              <span>{b.label}</span>
+              {allKv && <span className="flex items-center gap-1.5 normal-case tracking-normal" aria-label={`${nDone} de ${pairs.length} feitos`}><span aria-hidden className="h-[3px] w-10 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${(nDone / pairs.length) * 100}%`, background: nDone === pairs.length ? "var(--emerald)" : "var(--glow)" }} /></span><span className="font-mono text-[0.6rem] tabular-nums text-muted-foreground">{nDone}/{pairs.length}</span></span>}
+            </p>}
+            {trail ? <p className="flex flex-wrap items-center gap-1.5">{trail.map((x, k) => <span key={k} className="flex items-center gap-1.5"><span className={`rounded-lg border px-2 py-1 text-xs ${k === trail.length - 1 ? "border-cyan/50 bg-cyan/15 font-medium text-foreground shadow-[0_0_14px_-6px_var(--cyan)]" : "border-white/10 bg-white/[0.05] text-foreground/80"}`}>{x}</span>{k < trail.length - 1 && <span className="text-muted-foreground">›</span>}</span>)}</p>
+              : list ? <ul className="space-y-1.5">{list.map((x, k) => <li key={k} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/85"><span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full" style={{ background: "color-mix(in oklab, var(--glow) 18%, transparent)", color: "var(--glow)" }}>{good ? <Check size={10} /> : <X size={10} />}</span><span>{flag(x)}</span></li>)}</ul>
+              : b.text && (kind === "what" ? <p className="rounded-xl border-l-2 px-3 py-2 text-[0.82rem] leading-relaxed" style={{ borderColor: "var(--glow)", background: "color-mix(in oklab, var(--glow) 9%, transparent)" }}>{flag(b.text)}</p>
+                : kind === "warn" ? <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed" style={{ borderColor: "color-mix(in oklab, var(--glow) 32%, transparent)", background: "color-mix(in oklab, var(--glow) 8%, transparent)" }}><AlertTriangle size={13} className="mt-0.5 shrink-0" style={{ color: "var(--glow)" }} /><span>{flag(b.text)}</span></p>
+                : <p className="text-xs leading-relaxed text-foreground/85">{flag(b.text)}</p>)}
             {b.items.length > 0 && (allKv
-              ? <dl className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">{pairs.map((p, k) => { const sw = toggles ? toggleOf(p!.k, p!.v) : null; return <div key={k} className="grid grid-cols-[minmax(0,9rem)_1fr] gap-3 px-3 py-1.5 text-xs"><dt className="text-muted-foreground">{p!.k}</dt><dd className="flex min-w-0 items-start gap-2 break-words text-foreground/90">{sw !== null && <span className="mt-px"><Switch on={sw} /></span>}<span className="min-w-0">{flag(p!.v)}</span></dd></div>; })}</dl>
-              : <ul className="space-y-1">{b.items.map((x, k) => <li key={k} className="flex gap-2 text-xs leading-relaxed text-foreground/80">{dot(b)}<span>{flag(x)}</span></li>)}</ul>)}
+              ? <ul className="space-y-1.5" data-testid="como-fazer-campos">{pairs.map((p, k) => { const sw = toggles ? toggleOf(p!.k, p!.v) : null, ok = isDone(k); return (
+                <li key={k} onClick={() => flip(`${i}:${k}`)} className={`group/campo flex cursor-pointer items-start gap-2.5 rounded-xl border px-2.5 py-2 transition duration-300 ${ok ? "border-emerald/25 bg-emerald/[0.05]" : "border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]"}`}>
+                  <button type="button" role="checkbox" aria-checked={ok} aria-label={`${ok ? "Desmarcar" : "Marcar"} ${p!.k}`} onClick={(e) => { e.stopPropagation(); flip(`${i}:${k}`); }} className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border transition duration-300 active:scale-90 ${ok ? "border-emerald bg-emerald/25 text-emerald shadow-[0_0_12px_-2px_var(--emerald)]" : "border-white/25 text-transparent group-hover/campo:border-violet/60"}`}><Check size={11} /></button>
+                  <span className={`min-w-0 flex-1 transition ${ok ? "opacity-55" : ""}`}>
+                    <span className="mb-0.5 block font-mono text-[0.56rem] uppercase tracking-[0.16em] text-muted-foreground">{p!.k}</span>
+                    <span className="flex items-start gap-2">{sw !== null && <span className="mt-0.5"><Switch on={sw} /></span>}<span className="min-w-0 flex-1"><Val v={p!.v} /></span></span>
+                  </span>
+                </li>); })}</ul>
+              : <ul className="space-y-1.5">{b.items.map((x, k) => <li key={k} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/85"><span aria-hidden className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full" style={{ background: "var(--glow)" }} /><span>{flag(x)}</span></li>)}</ul>)}
             {b.codes.map((c, k) => <CodeBox key={k} code={c} />)}
           </div>);
       })}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { HintView } from "@/components/HintView";
@@ -38,5 +38,28 @@ describe("hintFacts", () => {
     expect(f.toggles).toBe(1);
     expect(f.warn).toBe(true);
     expect(hintFacts("Só um texto solto")).toEqual({ where: null, texts: 0, toggles: 0, warn: false, unverified: false });
+  });
+});
+
+describe("HintView interativo", () => {
+  const hint = "O que fazer: criar o plano.\nOnde: Configurações > Planos\nCampos:\n- Nome: razão social (não use o nome do responsável). Ex.: Alpha Polo - Plano Avançado\n- Público: desligado\n- Setores: 100\nAtenção: clique em Salvar.";
+  it("separa o exemplo, mostra o progresso e deixa marcar cada campo", () => {
+    sessionStorage.clear();
+    render(<HintView hint={hint} toggles />);
+    expect(screen.getByTestId("como-fazer-exemplo").textContent).toContain("Alpha Polo - Plano Avançado");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.getByLabelText("0 de 3 feitos")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Marcar Setores/ }));
+    expect(screen.getByLabelText("1 de 3 feitos")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Desmarcar Setores/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("clique em Salvar.")).toBeTruthy();
+  });
+  it("lembra o que foi marcado ao reabrir o mesmo passo", () => {
+    sessionStorage.clear();
+    const a = render(<HintView hint={hint} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Marcar Nome/ }));
+    a.unmount();
+    render(<HintView hint={hint} />);
+    expect(screen.getByLabelText("1 de 3 feitos")).toBeTruthy();
   });
 });
