@@ -467,6 +467,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
 
           {sel && typeof document !== "undefined" && createPortal(
             <div className={`fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-background/85 px-3 pb-24 backdrop-blur-md xl:inset-y-0 xl:overflow-visible xl:bg-transparent xl:p-0 xl:backdrop-blur-none ${fichaFull ? "xl:left-0 xl:right-0" : "xl:left-auto xl:right-0 xl:w-[min(640px,48vw)]"}`} style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setSelId(null); }} data-testid="ficha-folha">
+              <FinBackdrop contained className={`max-xl:hidden ${fichaFull ? "" : "xl:rounded-l-[1.5rem]"}`} />
               <Ficha key={sel.id} photo={photos[sel.id]} links={links[sel.id]} projectId={projectId} client={sel} tab={tab} setTab={setTab} expanded={fichaFull} onToggleExpand={() => setFichaFull((v) => !v)} onClose={() => { setSelId(null); setFichaFull(false); }} onEdit={() => setForm({ edit: sel })} dossierName={dossierName(sel.dossierId)} acts={acts} extras={ex} err={err}
             onDelete={() => acts.remove.mutate(sel, { onSuccess: () => { setSelId(null); toast.success("Cliente apagado"); }, onError: err })} />
             </div>, document.body)}

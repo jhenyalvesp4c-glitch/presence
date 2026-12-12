@@ -7,9 +7,10 @@ const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
 const STARS = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i) * 100, y: rnd(i + 99) * 100, s: rnd(i + 7) * 1.8 + 0.6, d: rnd(i + 3) * 6, t: 3 + rnd(i + 5) * 5 }));
 
 /** Fundo de "sala de controle": auroras, estrelas piscando, feixe de luz e grade em perspectiva. */
-export function FinBackdrop() {
+/** Fundo vivo do CRM. Com `contained`, vira um painel opaco dentro do pai (ex.: ficha lateral), sem deixar ver o que está atrás. */
+export function FinBackdrop({ contained = false, className = "" }: { contained?: boolean; className?: string } = {}) {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden className={`pointer-events-none overflow-hidden ${contained ? "absolute inset-0 z-0 bg-background" : "fixed inset-0 -z-10"} ${className}`}>
       <span className="absolute -left-40 -top-20 h-[34rem] w-[34rem] rounded-full bg-[var(--violet)] opacity-[0.14] blur-3xl max-md:-left-24 max-md:h-72 max-md:w-72" style={{ animation: "fin-aurora 18s ease-in-out infinite" }} />
       <span className="absolute -right-32 top-1/3 h-[30rem] w-[30rem] rounded-full bg-[var(--cyan)] opacity-[0.11] blur-3xl max-md:-right-20 max-md:h-60 max-md:w-60 max-md:opacity-[0.07]" style={{ animation: "fin-aurora 22s ease-in-out infinite reverse" }} />
       <span className="absolute bottom-0 left-1/3 h-[26rem] w-[26rem] rounded-full bg-[var(--emerald)] opacity-[0.06] blur-3xl max-md:hidden" style={{ animation: "fin-aurora 26s ease-in-out infinite" }} />
