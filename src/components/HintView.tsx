@@ -92,7 +92,15 @@ function Example({ text }: { text: string }) {
 }
 /** Valor de um campo: o principal em destaque, notas entre parênteses mais discretas e o exemplo à parte. */
 function Val({ v }: { v: string }) {
-  const m = v.match(/^(.*?)\s*\bEx\.?:\s*(.+)$/is), main = m ? m[1]! : v, ex = m ? m[2]! : null;
+  // "(Ex.: …)" entre parênteses: o parêntese que abre fica no texto principal e o que fecha no exemplo, então separo com cuidado
+  const m = v.match(/^(.*?)(\(\s*)?\bEx\.?:\s*(.*)$/is);
+  let main = m ? m[1]!.trim() : v, ex: string | null = m ? m[3]!.trim() : null;
+  if (m && m[2] && ex !== null) {
+    let depth = 1, end = -1;
+    for (let k = 0; k < ex.length; k++) { if (ex[k] === "(") depth++; else if (ex[k] === ")" && --depth === 0) { end = k; break; } }
+    if (end >= 0) { const tail = ex.slice(end + 1).trim(); ex = ex.slice(0, end).trim(); if (tail) main = `${main} ${tail}`.trim(); }
+  }
+  if (ex !== null && !ex) ex = null;
   return (
     <>
       <span className="block break-words text-[0.8rem] leading-snug text-foreground">{main.split(/(\([^)]*\))/).filter(Boolean).map((x, i) => /^\(.*\)$/.test(x) ? <span key={i} className="text-[0.72rem] text-muted-foreground">{flag(x)}</span> : <span key={i}>{flag(x)}</span>)}</span>

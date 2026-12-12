@@ -63,3 +63,17 @@ describe("HintView interativo", () => {
     expect(screen.getByLabelText("1 de 3 feitos")).toBeTruthy();
   });
 });
+
+describe("HintView: exemplo entre parênteses", () => {
+  it("não deixa parêntese sobrando no texto nem no exemplo", () => {
+    sessionStorage.clear();
+    render(<HintView hint={"Onde: Conexões\n- Nome (2 ou mais polos): nome da cidade/polo (Ex.: Floresta, Jundiaí)\n- IP: selecione o estado (Ex.: Paraná (PR), Dois Vizinhos) e a cidade"} />);
+    const ex = screen.getAllByTestId("como-fazer-exemplo");
+    expect(ex[0]!.textContent).toContain("Floresta, Jundiaí");
+    expect(ex[0]!.textContent).not.toContain(")");
+    expect(ex[1]!.textContent).toContain("Paraná (PR), Dois Vizinhos");
+    expect(screen.getByText("nome da cidade/polo")).toBeTruthy();
+    expect(screen.queryByText(/\($/)).toBeNull();
+    expect(screen.getByText(/selecione o estado e a cidade/)).toBeTruthy();
+  });
+});
