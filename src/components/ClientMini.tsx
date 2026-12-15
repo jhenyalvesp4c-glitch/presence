@@ -29,7 +29,7 @@ export function NextActionBar({ a, onOpen }: { a: NextAction; onOpen?: () => voi
     </button>);
 }
 
-export type MiniItem = { id: string; name: string; initials: string; photo?: string | undefined; color: string; action: NextAction; pct: number; selected: boolean };
+export type MiniItem = { id: string; name: string; initials: string; photo?: string | undefined; color: string; action: NextAction; pct: number; selected: boolean; impl?: NextAction | undefined };
 
 /** Uma linha por cliente: quem é e o que fazer agora. */
 export function ClientMini({ it, onOpen, i = 0 }: { it: MiniItem; onOpen: (id: string, kind: ActionKind) => void; i?: number }) {
@@ -89,7 +89,8 @@ export function ClientPanel({ items, onOpen }: { items: MiniItem[]; onOpen: (id:
   return (
     <div className="grid gap-4" data-testid="clientes-painel">
       {BLOCKS.map((b, bi) => {
-        const list = items.filter((x) => b.kinds.includes(x.action.kind));
+        // Implantando lista todo cliente com implantação em andamento, mesmo que ele também esteja em "Agora" por uma tarefa atrasada.
+        const list = b.id === "implantando" ? items.filter((x) => !!x.impl).map((x) => ({ ...x, action: x.impl! })) : items.filter((x) => b.kinds.includes(x.action.kind));
         if (list.length === 0 && b.id !== "agora") return null;
         const folded = !!b.fold && !open[b.id];
         return (

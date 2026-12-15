@@ -41,7 +41,7 @@ describe("lista compacta e quadro", () => {
 });
 
 describe("painel por situação", () => {
-  const items = [item("a", "atrasada"), item("f", "hoje"), item("c", "aguardando"), item("b", "implantar"), item("d", "tarefa"), item("e", "emdia")];
+  const items = [item("a", "atrasada"), item("f", "hoje"), item("c", "aguardando"), item("b", "implantar", { impl: { kind: "implantar", label: "Passo b", detail: "etapa 1 de 3" } }), item("d", "tarefa"), item("e", "emdia")];
   it("agrupa em blocos por urgência e mostra a contagem", () => {
     render(<ClientPanel items={items} onOpen={() => undefined} />);
     expect(screen.getByTestId("bloco-agora").textContent).toContain("Cliente a");
@@ -60,6 +60,13 @@ describe("painel por situação", () => {
     render(<ClientPanel items={[item("d", "tarefa")]} onOpen={() => undefined} />);
     expect(screen.getByTestId("bloco-agora").textContent).toContain("Nada urgente");
     expect(screen.queryByTestId("bloco-esperando")).toBeNull();
+  });
+  it("cliente com tarefa atrasada e implantação aparece em Agora e também em Implantando", () => {
+    const both = item("g", "atrasada", { impl: { kind: "implantar", label: "Criar a empresa", detail: "etapa 2 de 53" } });
+    render(<ClientPanel items={[both]} onOpen={() => undefined} />);
+    expect(screen.getByTestId("bloco-agora").textContent).toContain("Cliente g");
+    expect(screen.getByTestId("bloco-implantando").textContent).toContain("Criar a empresa");
+    expect(screen.getByTestId("bloco-implantando").textContent).toContain("etapa 2 de 53");
   });
   it("abre o cliente com o tipo da ação", () => {
     const onOpen = vi.fn();
