@@ -133,6 +133,23 @@ export function TableBox({ t }: { t: Table }) {
 type EditCtx = { saveExample?: ((e: Example) => void) | undefined; deleteExample?: ((e: Example) => void) | undefined; saveBlock?: ((b: Block) => void) | undefined; categories: string[] };
 const EditContext = createContext<EditCtx | null>(null);
 
+/** Onde as janelas flutuantes entram: dentro do elemento em tela cheia (senão ficariam escondidas) ou no corpo da página. */
+const portalTarget = (): HTMLElement => (typeof document === "undefined" ? (undefined as unknown as HTMLElement) : ((document.fullscreenElement as HTMLElement | null) ?? document.body));
+
+/** Um cartão de exemplos (Tags, Kanban…) que dá para abrir de qualquer slide pela barra de acesso rápido. */
+type TopicOpen = { block: Block; item: ExampleItem; items: ExampleItem[] };
+type Topic = TopicOpen & { key: string; label: string; color: string };
+const TopicCtx = createContext<{ open: (t: TopicOpen) => void } | null>(null);
+function useTopics(script: Script, examples: Example[]): Topic[] {
+  return useMemo(() => script.blocks.flatMap((b): Topic[] => {
+    const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
+    const grp = groupExamples(exs, b.why);
+    if (!(grp.groups.length >= 2 || (grp.groups.length === 1 && grp.groups[0]!.why.length > 0))) return [];
+    const items = hubExamples(grp.groups);
+    return items.map((item) => ({ key: `${b.id}:${item.kind === "hub" ? item.hub : item.g.cat}`, label: item.kind === "hub" ? item.hub : item.g.cat, color: item.kind === "hub" ? item.color : item.g.color, block: b, item, items }));
+  }), [script, examples]);
+}
+
 const groupIcon = (cat: string) => (/kanban/i.test(cat) ? Kanban : /tag|etiqueta/i.test(cat) ? Tag : /anota/i.test(cat) ? StickyNote : /resposta|r[aá]pid/i.test(cat) ? Zap : Sparkles);
 
 /** Página de exemplos enxuta: um cartão grande por assunto (Tags, Anotações, Respostas rápidas…). Tocar abre tudo daquele assunto. */
@@ -186,7 +203,23 @@ function GroupHub({ hub, viewerOpen, onOpenChild, onClose }: { hub: ExampleHub; 
         </div>
         <ExampleGroups items={items} onOpen={(it) => { if (it.kind === "cat") onOpenChild(it.g); }} />
       </div>
-    </div>, document.body);
+    </div>, portalTarget());
+}
+
+/** Acesso rápido: os outros cards do treinamento (Tags, Anotações, Kanban…) sempre à mão, em qualquer página e por cima de qualquer janela aberta. */
+function QuickDock({ topics, activeKey, onOpen }: { topics: Topic[]; activeKey: string | null; onOpen: (t: Topic) => void }) {
+  if (topics.length === 0) return null;
+  return createPortal(
+    <nav aria-label="Acesso rápido" data-testid="acesso-rapido" className="pointer-events-none fixed inset-x-0 bottom-7 z-[95] flex justify-center px-3">
+      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/12 bg-[oklch(0.13_0.03_265/0.92)] p-1.5 shadow-[0_14px_40px_-14px_#000] scroll-thin">
+        <span className="mono-caps hidden shrink-0 px-3 !text-[0.55rem] text-muted-foreground sm:block">Acesso rápido</span>
+        {topics.map((tp) => { const Icon = groupIcon(tp.label), on = tp.key === activeKey; return (
+          <button key={tp.key} type="button" onClick={() => onOpen(tp)} aria-pressed={on} data-testid="acesso-rapido-item" title={`Abrir ${tp.label}`} style={tint(tp.color)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition duration-300 hover:-translate-y-0.5 active:scale-95 ${on ? "border-[color-mix(in_oklab,var(--glow)_60%,transparent)] bg-[color-mix(in_oklab,var(--glow)_22%,transparent)] text-foreground shadow-[0_0_18px_-6px_var(--glow)]" : "border-transparent text-muted-foreground hover:border-[color-mix(in_oklab,var(--glow)_40%,transparent)] hover:text-foreground"}`}>
+            <Icon size={13} style={{ color: "var(--glow)" }} />{tp.label}
+          </button>); })}
+      </div>
+    </nav>, portalTarget());
 }
 
 function CopyPill({ text }: { text: string }) {
@@ -267,7 +300,7 @@ function GroupViewer({ groups, start, block, onClose }: { groups: ExampleGroup[]
         </div>
       </div>
       {editEx && ctx?.saveExample && <ExampleEditor initial={editEx} categories={ctx.categories} onClose={() => setEditEx(null)} onSave={(x) => { ctx.saveExample?.(x); setEditEx(null); }} onDelete={ctx.deleteExample ? () => { if (window.confirm(`Excluir o exemplo "${editEx.title}"?`)) { ctx.deleteExample?.(editEx); setEditEx(null); } } : undefined} />}
-    </div>, document.body);
+    </div>, portalTarget());
 }
 
 function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide, { k: "block" }>; script: Script; examples: Example[]; shown: Record<string, boolean>; onToggle: (k: string) => void }) {
@@ -278,7 +311,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
   const exs = b.examples.map((id) => examples.find((e) => e.id === id)).filter((e): e is Example => !!e);
   const grp = useMemo(() => groupExamples(exs, b.why), [exs, b.why]), grouped = grp.groups.length >= 2 || (grp.groups.length === 1 && grp.groups[0]!.why.length > 0), whyList = grouped ? grp.restWhy : b.why ?? [];
   const items = useMemo(() => hubExamples(grp.groups), [grp.groups]);
-  const [groupView, setViewerState] = useState<{ groups: ExampleGroup[]; start: number } | null>(null), [hub, setHub] = useState<ExampleHub | null>(null);
+  const topics = useContext(TopicCtx);
   // Com os cards de exemplos na tela (Tags, Anotações...), a lista "O que vamos mostrar" só repete os mesmos nomes: some, a menos que algum item tenha imagem/arquivo para abrir.
   const showList = b.show.length > 0 && !(grouped && b.show.every((_, i) => mediaOf(b, i).length === 0));
   let n = 1;
@@ -355,7 +388,7 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
           </Section>
         )}
 
-        {grouped ? <ExampleGroups items={items} onOpen={(it) => { if (it.kind === "hub") { setHub(it); return; } const loose = items.flatMap((x) => (x.kind === "cat" ? [x.g] : [])); setViewerState({ groups: loose, start: loose.indexOf(it.g) }); }} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
+        {grouped ? <ExampleGroups items={items} onOpen={(it) => topics?.open({ block: b, item: it, items })} /> : exs.map((e) => <ExamplePanel key={e.id} e={e} i={next()} />)}
 
         {(b.faq ?? []).length > 0 && (
           <Section icon={MessageCircleQuestion} title="Perguntas que podem aparecer" color="cyan" i={next()} className="lg:col-span-2">
@@ -371,8 +404,6 @@ function BlockPage({ s, script, examples, shown, onToggle }: { s: Extract<Slide,
         )}
       </div>
       {viewer && <MediaViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
-      {hub && <GroupHub hub={hub} viewerOpen={groupView !== null} onOpenChild={(g) => setViewerState({ groups: hub.children, start: hub.children.indexOf(g) })} onClose={() => setHub(null)} />}
-      {groupView && <GroupViewer groups={groupView.groups} start={groupView.start} block={b} onClose={() => setViewerState(null)} />}
     </div>
   );
 }
@@ -450,6 +481,16 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
   const [full, setFull] = useState(false);
   const [editing, setEditing] = useState(false);
   const touch = useRef<number | null>(null);
+  const topics = useTopics(script, examples);
+  const keyN = useRef(0);
+  const [overlay, setOverlay] = useState<{ block: Block; hub: (ExampleHub & { k: number }) | null; viewer: { groups: ExampleGroup[]; start: number; k: number } | null } | null>(null);
+  const openTopic = useCallback((t: TopicOpen) => {
+    keyN.current += 1; const k = keyN.current;
+    if (t.item.kind === "hub") { const { kind: _k, ...h } = t.item; setOverlay({ block: t.block, hub: { ...h, k }, viewer: null }); return; }
+    const loose = t.items.flatMap((x) => (x.kind === "cat" ? [x.g] : [])); setOverlay({ block: t.block, hub: null, viewer: { groups: loose, start: Math.max(0, loose.indexOf(t.item.g)), k } });
+  }, []);
+  const topicCtx = useMemo(() => ({ open: openTopic }), [openTopic]);
+  const activeKey = overlay?.hub ? `${overlay.block.id}:${overlay.hub.hub}` : overlay?.viewer ? `${overlay.block.id}:${overlay.viewer.groups[overlay.viewer.start]?.cat ?? ""}` : null;
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
   useEffect(() => { stage.current?.scrollTo({ top: 0 }); setEditing(false); }, [i]);
@@ -493,6 +534,7 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
 
   return (
     <EditContext.Provider value={editCtx}>
+    <TopicCtx.Provider value={topicCtx}>
     <div ref={root} role="dialog" aria-modal="true" aria-label={`Apresentação: ${script.title}`} data-testid="apresentacao" style={tint(script.color)}
       onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const x = e.changedTouches[0]?.clientX; if (touch.current != null && x != null) { const d = x - touch.current; if (Math.abs(d) > 60) (d < 0 ? next : prev)(); } touch.current = null; }}
@@ -523,7 +565,7 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
       </header>
 
       {/* palco */}
-      <main ref={stage} className="scroll-neon relative z-10 flex flex-1 overflow-y-auto px-4 pb-4 sm:px-10 lg:px-16">
+      <main ref={stage} className={`scroll-neon relative z-10 flex flex-1 overflow-y-auto px-4 sm:px-10 lg:px-16 ${topics.length ? "pb-20" : "pb-4"}`}>
         <div key={slideKey} data-testid="slide" data-kind={s.k} className="mx-auto my-auto w-full max-w-7xl py-4" style={{ animation: `${dir === 1 ? "pres-in-r" : "pres-in-l"} .55s cubic-bezier(.2,.7,.2,1) both` }}>
           {editing && s.k === "block" && onSaveBlock ? <BlockEditInline key={s.block.id} block={s.block} onCancel={() => setEditing(false)} onSave={(nb) => { onSaveBlock(nb); setEditing(false); }} /> : <SlideBody s={s} script={script} examples={examples} shown={shown} onToggle={onToggle} pct={pct} onRestart={() => go(0)} onClose={onClose} />}
         </div>
@@ -568,7 +610,12 @@ export function TrainingPresenter({ script, examples, shown, onToggle, onClose, 
           </div>
         </div>
       )}
+
+      {overlay?.hub && <GroupHub key={`h${overlay.hub.k}`} hub={overlay.hub} viewerOpen={overlay.viewer !== null} onOpenChild={(g) => { keyN.current += 1; const k = keyN.current; setOverlay((o) => (o && o.hub ? { ...o, viewer: { groups: o.hub.children, start: Math.max(0, o.hub.children.indexOf(g)), k } } : o)); }} onClose={() => setOverlay(null)} />}
+      {overlay?.viewer && <GroupViewer key={`v${overlay.viewer.k}`} groups={overlay.viewer.groups} start={overlay.viewer.start} block={overlay.block} onClose={() => setOverlay((o) => (o && o.hub ? { ...o, viewer: null } : null))} />}
+      <QuickDock topics={topics} activeKey={activeKey} onOpen={openTopic} />
     </div>
+    </TopicCtx.Provider>
     </EditContext.Provider>
   );
 }
