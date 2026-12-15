@@ -39,3 +39,17 @@ export function StageChip({ task }: { task: Pick<Task, "id" | "done" | "stage" |
         </div>)}
     </span>);
 }
+
+/** Dois botões no card do cliente: manda a próxima tarefa que ainda não foi enviada para "Aguardando cliente" ou "Aguardando equipe" (e o cliente sai de "A resolver"). */
+export function QuickWait({ tasks, onMoved }: { tasks: Task[]; onMoved?: () => void }) {
+  const set = useStageActions();
+  const next = tasks.find((t) => { if (t.done) return false; const s = stageOf(t); return s !== "equipe" && s !== "cliente"; });
+  if (!next) return null;
+  const go = (to: "cliente" | "equipe") => { onMoved?.(); set.mutate({ id: next.id, to }, { onError: (e) => toast.error((e as Error).message) }); };
+  const btn = "inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] font-semibold transition active:scale-95 border-[color-mix(in_oklab,var(--glow)_40%,transparent)] text-[var(--glow)] hover:bg-[color-mix(in_oklab,var(--glow)_14%,transparent)]";
+  return (
+    <div className="mt-1.5 flex gap-1.5" data-testid="espera-rapida" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => go("cliente")} data-testid="rapida-cliente" title={`"${next.title}" fica aguardando o cliente`} style={glow("amber")} className={btn}><Clock size={11} />Aguardando cliente</button>
+      <button type="button" onClick={() => go("equipe")} data-testid="rapida-equipe" title={`"${next.title}" fica aguardando a equipe`} style={glow("violet")} className={btn}><Users size={11} />Aguardando equipe</button>
+    </div>);
+}

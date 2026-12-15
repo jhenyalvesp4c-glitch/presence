@@ -3,11 +3,11 @@ import { isMyTurn, stageOf } from "@/lib/task-stage";
 import { waitingInfo } from "@/lib/waiting";
 
 export type ActionKind = "atrasada" | "cobrar" | "hoje" | "implantar" | "aguardando" | "tarefa" | "emdia";
-export type Visao = "todos" | "hoje" | "minhavez" | "implantando" | "suporte" | "aguardando" | "emdia";
+export type Visao = "todos" | "aresolver" | "aguardcliente" | "aguardequipe" | "hoje" | "minhavez" | "implantando" | "suporte" | "aguardando" | "emdia";
 type Tk = { id: string; title: string; done: boolean; due_date?: string | null | undefined; waiting_since?: string | null | undefined; waiting_days?: number | null | undefined; waiting_note?: string | null | undefined; waiting_kind?: string | null | undefined; waiting_log?: unknown; stage?: "verificar" | "enviar" | "retornar" | null | undefined };
 type Su = { total: number; finished: number; next: string | null; chase: { requested: boolean; due: boolean; kind: "cliente" | "equipe" } };
 export type NextAction = { kind: ActionKind; label: string; detail: string };
-export type Flags = { hoje: boolean; minhavez: boolean; implantando: boolean; suporte: boolean; aguardando: boolean; emdia: boolean };
+export type Flags = { hoje: boolean; aresolver: boolean; aguardcliente: boolean; aguardequipe: boolean; minhavez: boolean; implantando: boolean; suporte: boolean; aguardando: boolean; emdia: boolean };
 
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const whoOf = (k: string | null | undefined) => (k === "equipe" ? "equipe" : "cliente");
@@ -36,7 +36,10 @@ export function clientFlags(tasks: Tk[], setup: Su | undefined, todayIso: string
   const aguardando = open.some((t) => waitingInfo(t, now).waiting) || (impl && setup!.chase.requested);
   const suporte = open.length > 0;
   const minhavez = open.some((t) => isMyTurn(stageOf(t, now)));
-  return { hoje, minhavez, implantando: impl, suporte, aguardando, emdia: !hoje && !impl && !suporte };
+  // "a resolver": tem tarefa aberta em que ainda não mandei nada (nem pedi ao cliente, nem à equipe)
+  const waitKind = (t: Tk) => (waitingInfo(t, now).waiting ? (t.waiting_kind === "equipe" ? "equipe" : "cliente") : null);
+  const aresolver = open.some((t) => !waitKind(t)), aguardcliente = open.some((t) => waitKind(t) === "cliente"), aguardequipe = open.some((t) => waitKind(t) === "equipe");
+  return { hoje, aresolver, aguardcliente, aguardequipe, minhavez, implantando: impl, suporte, aguardando, emdia: !hoje && !impl && !suporte };
 }
 export const inVisao = (f: Flags, v: Visao): boolean => v === "todos" || f[v];
 

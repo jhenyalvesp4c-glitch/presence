@@ -73,6 +73,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, setWaitReason, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { QuickWait } from "@/components/StageChip";
 import { WaitPicker, emptyWait, waitFields, type WaitDraft } from "@/components/WaitPicker";
 import { keepPlace, restorePlace } from "@/lib/reload-state";
 import { Masonry, useColumns } from "@/components/Masonry";
@@ -152,7 +153,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const waits = useTrainingWaits().data ?? new Map<string, string>();
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
-  const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("todos"), [modo, setModo] = useState<"painel" | "cartoes" | "compacto" | "quadro">("painel"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
+  const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("aresolver"), [modo, setModo] = useState<"painel" | "cartoes" | "compacto" | "quadro">("painel"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
@@ -183,7 +184,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
     if (latch.current.f !== visao) latch.current = { f: visao, ids: new Set() };
     const keep = latch.current.ids;
     const list = clients.filter((c) => {
-      const hit = only ? only.has(c.id) : inVisao(flagsBy.get(c.id)!, visao);
+      const hit = only ? only.has(c.id) : !!n || inVisao(flagsBy.get(c.id)!, visao);
       if (hit && !only) keep.add(c.id);
       return (hit || (!only && keep.has(c.id))) && inArea(c.id, area) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
@@ -328,8 +329,8 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
             <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
-              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["minhavez", "Minha vez", UserCheck, "cyan"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
-                <button key={k} onClick={() => setVisao(visao === k ? "todos" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
+              {([["aresolver", "A resolver", ListChecks, "pink"], ["hoje", "Hoje", CalendarClock, "amber"], ["minhavez", "Minha vez", UserCheck, "cyan"], ["aguardcliente", "Aguardando cliente", Hourglass, "amber"], ["aguardequipe", "Aguardando equipe", Users, "violet"], ["todos", "Todos", null, ""], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
+                <button key={k} onClick={() => setVisao(visao === k ? "aresolver" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
                   className={`group/v flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition duration-300 active:scale-95 ${visao === k ? "border-[color-mix(in_oklab,var(--glow,white)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow,white)_14%,transparent)] text-foreground shadow-[0_0_18px_-8px_var(--glow,white)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>
                   {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}
             </div>
@@ -454,8 +455,9 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                               ) : (
                                 <>
                                   {listMode ? (
-                                    <ClientTaskList tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} todayIso={hoje} overdue={st.overdue} today={st.today}
+                                    <><ClientTaskList tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} todayIso={hoje} overdue={st.overdue} today={st.today}
                                       askWho={(x) => !!compCat && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title))} />
+                                    <QuickWait tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} onMoved={() => latch.current.ids.delete(c.id)} /></>
                                   ) : (<>
                                   <p className="flex items-center justify-between gap-2 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><span>{su && su.total > 0 ? "Tarefa atual" : "Etapa atual"} · {sp.current} de {sp.total}</span>{st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{st.overdue} {st.overdue === 1 ? "atrasada" : "atrasadas"}</span>}{st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{st.today} para hoje</span>}</p>
                                   <div className="mt-0.5 flex items-start gap-2"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold leading-snug" title={sp.next!.title}>{sp.next!.title}</p><StepDoneButton taskId={sp.next!.id} title={sp.next!.title} askWho={!!compCat && (() => { const x = allTasks.find((y) => y.id === sp.next!.id); return x?.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title)); })()} /></div>

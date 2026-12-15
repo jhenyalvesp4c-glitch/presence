@@ -6,7 +6,7 @@ import { emptyWait, waitFields } from "@/components/WaitPicker";
 
 const set = { mutate: vi.fn(), isPending: false };
 vi.mock("@/lib/data/tasks", () => ({ useStageActions: () => set }));
-import { StageChip } from "@/components/StageChip";
+import { QuickWait, StageChip } from "@/components/StageChip";
 
 const NOW = new Date(2026, 11, 15, 12, 0, 0).getTime();
 const base = { id: "t1", done: false, stage: null, waiting_since: null, waiting_days: null, waiting_note: "", waiting_kind: null, waiting_log: [] };
@@ -66,5 +66,40 @@ describe("selo da situação", () => {
     unmount();
     render(<StageChip task={{ ...base, done: true }} />);
     expect(screen.queryByTestId("situacao")).toBeNull();
+  });
+});
+
+describe("filtros A resolver / Aguardando cliente / Aguardando equipe", () => {
+  const today = "2026-12-15", at = new Date(NOW).toISOString();
+  it("cada cliente cai no filtro certo, pelo estado das tarefas abertas", () => {
+    const pend = { ...base, title: "a" }, cli = { ...base, id: "t2", title: "b", waiting_since: at, waiting_kind: "cliente" }, eq = { ...base, id: "t3", title: "c", waiting_since: at, waiting_kind: "equipe" };
+    expect(clientFlags([pend], undefined, today, NOW)).toMatchObject({ aresolver: true, aguardcliente: false, aguardequipe: false });
+    expect(clientFlags([cli], undefined, today, NOW)).toMatchObject({ aresolver: false, aguardcliente: true, aguardequipe: false });
+    expect(clientFlags([eq], undefined, today, NOW)).toMatchObject({ aresolver: false, aguardcliente: false, aguardequipe: true });
+    expect(clientFlags([pend, eq], undefined, today, NOW)).toMatchObject({ aresolver: true, aguardequipe: true });
+    expect(clientFlags([{ ...pend, done: true }], undefined, today, NOW).aresolver).toBe(false);
+  });
+});
+
+describe("botões rápidos no card", () => {
+  beforeEach(() => set.mutate.mockClear());
+  const t = (o: object) => ({ ...base, title: "Liberar conexão", ...o }) as never;
+  it("mandam a próxima tarefa não enviada para aguardando cliente ou equipe", () => {
+    const moved = vi.fn();
+    render(<QuickWait tasks={[t({ id: "a" }), t({ id: "b" })]} onMoved={moved} />);
+    fireEvent.click(screen.getByTestId("rapida-equipe"));
+    expect(set.mutate.mock.calls[0]![0]).toEqual({ id: "a", to: "equipe" });
+    fireEvent.click(screen.getByTestId("rapida-cliente"));
+    expect(set.mutate.mock.calls[1]![0]).toEqual({ id: "a", to: "cliente" });
+    expect(moved).toHaveBeenCalledTimes(2);
+  });
+  it("pulam o que já está aguardando e somem quando nada falta enviar", () => {
+    const w = new Date().toISOString();
+    const { unmount } = render(<QuickWait tasks={[t({ id: "a", waiting_since: w, waiting_kind: "cliente" }), t({ id: "b" })]} />);
+    fireEvent.click(screen.getByTestId("rapida-equipe"));
+    expect(set.mutate.mock.calls[0]![0]).toEqual({ id: "b", to: "equipe" });
+    unmount();
+    render(<QuickWait tasks={[t({ id: "a", waiting_since: w, waiting_kind: "equipe" })]} />);
+    expect(screen.queryByTestId("espera-rapida")).toBeNull();
   });
 });
