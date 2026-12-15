@@ -158,20 +158,21 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   const [treinoOpen, setTreinoOpen] = useState(false), [treino, setTreino] = useState<TrainingF>("todos"), [periodo, setPeriodo] = useState<PeriodF>("tudo");
   const trainFor = useMemo(() => new Map(clients.map((c) => [c.id, trainingInfo(c.id, allTasks, turmaIds, compCat, waits.has(c.id))] as const)), [clients, allTasks, turmaIds, compCat, waits]);
   const treinoCount = (f: TrainingF) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, f, periodo, hoje)).length;
-  const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && inArea(c.id, area));
+  const areaOf = (id: string, a: ClientArea, all = false) => clientInArea(a, implementing(id), stats.get(id)?.pending ?? 0, all);
+  const baseList = (filtro: "todos" | ClientStatus, all = false) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && areaOf(c.id, area, all));
   // a implantação também é pendência: etapas ainda não concluídas contam como pendentes (e como "tem tarefas" no filtro)
   const filterStats = useMemo(() => new Map(clients.map((c) => { const t = stats.get(c.id)!, su = setupBy.get(c.id); return [c.id, su && su.total > 0 ? { ...t, total: t.total + su.total, done: t.done + su.finished, pending: t.pending + (su.total - su.finished) } : t] as const; })), [clients, stats, setupBy]);
   // o que fazer com cada cliente agora (uma frase) e em quais visões ele entra
   const actionBy = useMemo(() => new Map(clients.map((c) => { const mine = allTasks.filter((x) => x.client_id === c.id && !isFront(x)), su = setupBy.get(c.id); return [c.id, nextAction(mine, su, hoje, nowMs)] as const; })), [clients, allTasks, setupBy, hoje, nowMs]);
   const flagsBy = useMemo(() => new Map(clients.map((c) => [c.id, clientFlags(allTasks.filter((x) => x.client_id === c.id), setupBy.get(c.id), hoje, nowMs)] as const)), [clients, allTasks, setupBy, hoje, nowMs]);
-  const visaoCount = (v: Visao) => baseList(filtro).filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
+  const visaoCount = (v: Visao) => baseList(filtro, v === "emdia").filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
   useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "painel" || m === "compacto" || m === "quadro" || m === "cartoes") setModo(m); } catch { /* sem armazenamento */ } }, []);
   const [area, setArea] = useState<ClientArea>("suporte");
   useEffect(() => { try { const a = localStorage.getItem("orion.clientes.area"); if (a === "suporte" || a === "implantacao") setArea(a); } catch { /* sem armazenamento */ } }, []);
   const escolherArea = (a: ClientArea) => { setArea(a); try { localStorage.setItem("orion.clientes.area", a); } catch { /* sem armazenamento */ } };
   const implementing = (id: string) => { const su = setupBy.get(id); return !!su && su.total > 0 && su.finished < su.total; };
   /** Implantação: só quem está implantando. Suporte: todos, menos quem só está implantando e não tem tarefa aberta. */
-  const inArea = (id: string, a: ClientArea) => clientInArea(a, implementing(id), stats.get(id)?.pending ?? 0);
+  const inArea = (id: string, a: ClientArea) => clientInArea(a, implementing(id), stats.get(id)?.pending ?? 0, !!q.trim() || visao === "emdia");
   const escolherModo = (m: "painel" | "cartoes" | "compacto" | "quadro") => { setModo(m); try { localStorage.setItem("orion.clientes.modo", m); } catch { /* sem armazenamento */ } };
   const abrirCliente = (id: string, kind: ActionKind) => { setSelId(id); setTab(kind === "implantar" ? "imp" : "tar"); };
   // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
@@ -187,7 +188,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
     });
     const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
     return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
-  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo, area, setupBy]);
+  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo, area, setupBy, visao]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -319,7 +320,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
           </div>
           {projects && onSwitchProject && <div className="max-md:order-1 max-md:w-full md:order-1"><ProjectSwitch projects={projects} current={projectId} onSwitch={onSwitchProject} /></div>}
           <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 max-md:order-2 max-md:w-full md:order-1" role="group" aria-label="Suporte ou implantação" data-testid="clientes-area">
-            {([["suporte", "Suporte", ListChecks, "pink"], ["implantacao", "Implantação", Rocket, "violet"]] as const).map(([k, l, Ic, tn]) => { const n = clients.filter((c) => inArea(c.id, k)).length, on = area === k; return (
+            {([["suporte", "Suporte", ListChecks, "pink"], ["implantacao", "Implantação", Rocket, "violet"]] as const).map(([k, l, Ic, tn]) => { const n = clients.filter((c) => areaOf(c.id, k)).length, on = area === k; return (
               <button key={k} type="button" onClick={() => escolherArea(k)} aria-pressed={on} data-testid={`area-${k}`} style={{ "--glow": `var(--${tn})` } as CSSProperties}
                 className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition duration-300 active:scale-95 max-md:flex-1 max-md:justify-center ${on ? "bg-[color-mix(in_oklab,var(--glow)_22%,transparent)] text-foreground shadow-[0_0_18px_-6px_var(--glow)]" : "text-muted-foreground hover:text-foreground"}`}>
                 <Ic size={14} style={{ color: "var(--glow)" }} />{l}<b className="font-display text-xs tabular-nums" style={{ color: "var(--glow)" }}>{n}</b></button>); })}

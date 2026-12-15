@@ -15,10 +15,18 @@ export const useClientSetup = (clientId: string) => useQuery({ queryKey: [...KEY
 
 /** Andamento de todas as implantações (Central do dia). */
 export type SetupSummary = { clientId: string; client: string; total: number; finished: number; blocked: number; next: string | null; nextId: string | null; nextHint: string; nextNote: string; nextNoteAt: string | null; chase: { enabled: boolean; requested: boolean; requestedAt: string | null; count: number; last: string | null; due: boolean; msg: string; kind: "cliente" | "equipe"; reason: string }; follow: ReturnType<typeof followInfo> & { msg: string } };
+const SUMMARY_COLS = "id, client_id, title, hint, status, phase_position, position, done_at, created_at, note, note_at, chase_days, chase_msg, chase_log, follow_days, follow_started_at, follow_log, wait_kind, wait_reason, clients(name)";
+type SummaryRow = { id: string; client_id: string; title: string; hint: string | null; status: SetupStatus; phase_position: number; position: number; done_at: string | null; created_at: string; note: string; note_at: string | null; chase_days: number | null; chase_msg: string; chase_log: unknown; follow_days: number | null; follow_started_at: string | null; follow_log: unknown; wait_kind: "cliente" | "equipe" | null; wait_reason: string | null; clients: { name: string } | { name: string }[] | null };
 export const useSetupSummaries = () => useQuery({
   queryKey: [...KEY, "summaries"],
   queryFn: async (): Promise<SetupSummary[]> => {
-    const rows = must(await supabase.from("client_setup").select("id, client_id, title, hint, status, phase_position, position, done_at, created_at, note, note_at, chase_days, chase_msg, chase_log, follow_days, follow_started_at, follow_log, wait_kind, wait_reason, clients(name)").limit(3000)) as unknown as { id: string; client_id: string; title: string; hint: string | null; status: SetupStatus; phase_position: number; position: number; done_at: string | null; created_at: string; note: string; note_at: string | null; chase_days: number | null; chase_msg: string; chase_log: unknown; follow_days: number | null; follow_started_at: string | null; follow_log: unknown; wait_kind: "cliente" | "equipe" | null; wait_reason: string | null; clients: { name: string } | { name: string }[] | null }[];
+    // o servidor devolve no máximo 1000 linhas por pedido: busca em páginas para não perder implantações
+    const rows: SummaryRow[] = [];
+    for (let from = 0; ; from += 1000) {
+      const page = must(await supabase.from("client_setup").select(SUMMARY_COLS).order("id").range(from, from + 999)) as unknown as SummaryRow[];
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
     const by = new Map<string, typeof rows>();
     for (const r of rows) (by.get(r.client_id) ?? by.set(r.client_id, []).get(r.client_id)!).push(r);
     const now = Date.now();
