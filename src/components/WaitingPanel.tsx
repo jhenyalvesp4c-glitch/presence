@@ -8,27 +8,28 @@ import type { Task } from "@/lib/types";
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 const pill = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[0.7rem] font-medium transition disabled:opacity-50";
+const pillSm = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[0.66rem] font-medium transition disabled:opacity-50";
 
 /** "Aguardando o cliente ou a equipe" na tarefa atual do card: respondi e espero o ok dele ou mais dúvidas. */
-export function WaitingPanel({ task }: { task: Pick<Task, "id" | "waiting_since" | "waiting_days" | "waiting_note" | "waiting_kind" | "waiting_log" | "done"> }) {
+export function WaitingPanel({ task, compact = false }: { task: Pick<Task, "id" | "waiting_since" | "waiting_days" | "waiting_note" | "waiting_kind" | "waiting_log" | "done">; compact?: boolean }) {
   const acts = useWaitingActions(), [mode, setMode] = useState<"" | "responder" | "duvida">(""), [text, setText] = useState(""), [days, setDays] = useState("2"), [kind, setKind] = useState<"cliente" | "equipe">("cliente");
   const info = waitingInfo(task, Date.now()), busy = acts.start.isPending || acts.ok.isPending || acts.doubt.isPending || acts.cancel.isPending;
   const err = (e: Error) => toast.error(e.message);
   if (task.done) return null;
   const close = () => { setMode(""); setText(""); setKind("cliente"); };
-  const team = info.kind === "equipe";
+  const team = info.kind === "equipe", pl = compact ? pillSm : pill;
   if (info.waiting) {
     const chase = { kind: info.kind, reason: info.note, enabled: true, requested: true, requestedAt: info.since, count: info.count, last: info.last, due: info.due, msg: "" };
     const hist = parseWaitingLog(task.waiting_log).filter((x) => x.kind === "resposta").length;
     return (
-      <div data-testid="aguardando" className={`mt-2 space-y-2.5 rounded-xl border p-2.5 ${info.due ? "border-rose-400/40 bg-rose-400/[0.05]" : team ? "border-violet/30 bg-violet/[0.05]" : "border-amber/25 bg-amber/[0.04]"}`} onClick={stop}>
+      <div data-testid="aguardando" className={compact ? "mt-1.5 space-y-1.5" : `mt-2 space-y-2.5 rounded-xl border p-2.5 ${info.due ? "border-rose-400/40 bg-rose-400/[0.05]" : team ? "border-violet/30 bg-violet/[0.05]" : "border-amber/25 bg-amber/[0.04]"}`} onClick={stop}>
         <div className="flex items-center justify-between gap-2">
           <p className={`flex flex-wrap items-center gap-x-2 text-[0.62rem] font-semibold uppercase tracking-[0.14em] ${team ? "text-violet" : "text-amber"}`}>{team ? <Users size={11} /> : <Clock size={11} />}<span data-testid="aguardando-tipo">{team ? "Aguardando equipe" : "Aguardando cliente"}</span><span className="font-normal normal-case tracking-normal text-muted-foreground" data-testid="aguardando-tempo">· {info.label}</span></p>
           {info.due && <ChaseBadge chase={chase} />}
         </div>
-        {info.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground" data-testid="aguardando-nota">{team ? "Motivo" : "Respondi"}: {info.note}</p>}
+        {info.note && <p className={compact ? "line-clamp-1 break-words text-[0.7rem] text-muted-foreground" : "whitespace-pre-wrap break-words text-xs text-muted-foreground"} title={info.note} data-testid="aguardando-nota">{team ? "Motivo" : "Respondi"}: {info.note}</p>}
         {hist > 1 && <p className="text-[0.62rem] text-muted-foreground/70">{hist} respostas no histórico</p>}
-        <ChaseSteps chase={chase} />
+        <ChaseSteps chase={chase} compact={compact} />
         {mode === "duvida" ? (
           <div className="space-y-1.5">
             <textarea autoFocus value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} rows={2} placeholder="Qual é a dúvida? (opcional)" aria-label={team ? "Dúvida da equipe" : "Dúvida do cliente"} data-testid="aguardando-duvida-texto" className="w-full rounded-lg border border-white/10 bg-black/30 p-2 text-xs outline-none focus:border-violet/50" />
@@ -36,9 +37,9 @@ export function WaitingPanel({ task }: { task: Pick<Task, "id" | "waiting_since"
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" disabled={busy} onClick={() => acts.chase.mutate(task.id, { onSuccess: () => toast.success(team ? "Cobrança à equipe registrada" : "Cobrança registrada"), onError: err })} title={team ? "Registrar que você cobrou a equipe agora" : "Registrar que você cobrou o cliente agora"} data-testid="aguardando-cobrei" className={`${pill} ${info.due ? "border-amber bg-amber text-background hover:brightness-110" : "border-amber/50 text-amber hover:bg-amber/10"}`}><BellRing size={11} />Cobrei</button>
-            <button type="button" disabled={busy} onClick={() => acts.ok.mutate(task.id, { onSuccess: () => toast.success(team ? "Equipe respondeu: tarefa concluída" : "Cliente deu ok: tarefa concluída"), onError: err })} data-testid="aguardando-ok" className={`${pill} border-emerald/40 bg-emerald/10 text-emerald hover:bg-emerald/20`}><Check size={12} />{team ? "Equipe respondeu" : "Cliente deu ok"}</button>
-            <button type="button" disabled={busy} onClick={() => setMode("duvida")} data-testid="aguardando-duvida" className={`${pill} border-violet/40 bg-violet/10 text-violet hover:bg-violet/20`}><HelpCircle size={12} />Tem dúvida</button>
+            <button type="button" disabled={busy} onClick={() => acts.chase.mutate(task.id, { onSuccess: () => toast.success(team ? "Cobrança à equipe registrada" : "Cobrança registrada"), onError: err })} title={team ? "Registrar que você cobrou a equipe agora" : "Registrar que você cobrou o cliente agora"} data-testid="aguardando-cobrei" className={`${pl} ${info.due ? "border-amber bg-amber text-background hover:brightness-110" : "border-amber/50 text-amber hover:bg-amber/10"}`}><BellRing size={11} />Cobrei</button>
+            <button type="button" disabled={busy} onClick={() => acts.ok.mutate(task.id, { onSuccess: () => toast.success(team ? "Equipe respondeu: tarefa concluída" : "Cliente deu ok: tarefa concluída"), onError: err })} data-testid="aguardando-ok" className={`${pl} border-emerald/40 bg-emerald/10 text-emerald hover:bg-emerald/20`}><Check size={12} />{team ? "Equipe respondeu" : "Cliente deu ok"}</button>
+            <button type="button" disabled={busy} onClick={() => setMode("duvida")} data-testid="aguardando-duvida" className={`${pl} border-violet/40 bg-violet/10 text-violet hover:bg-violet/20`}><HelpCircle size={11} />{compact ? "Dúvida" : "Tem dúvida"}</button>
             <MoreMenu items={[{ label: "Parar de aguardar", testid: "aguardando-parar", onClick: () => acts.cancel.mutate(task.id, { onError: err }) }]} />
           </div>)}
       </div>);

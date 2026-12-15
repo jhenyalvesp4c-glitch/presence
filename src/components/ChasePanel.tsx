@@ -46,7 +46,7 @@ const NODE = {
 } as const;
 
 /** Linha de 3 etapas: Pedido → Cobrança → Recebido (ou "Equipe respondeu"). Mostra de relance o que já foi feito e o que falta. */
-export function ChaseSteps({ chase }: { chase: Chase }) {
+export function ChaseSteps({ chase, compact = false }: { chase: Chase; compact?: boolean }) {
   const now = Date.now(), cobrado = chase.count > 0, equipe = chase.kind === "equipe";
   const nodes = [
     { label: "Pedido", sub: agoLabel(chase.requestedAt!, now), dot: equipe ? NODE.done.violet : NODE.done.cyan, icon: <Check size={10} strokeWidth={3} /> },
@@ -60,13 +60,15 @@ export function ChaseSteps({ chase }: { chase: Chase }) {
       {nodes.map((n, i) => (
         <li key={n.label} className="min-w-0">
           <div className="flex items-center">
-            <span className={`relative grid h-5 w-5 shrink-0 place-items-center rounded-full border ${n.dot}`}>
+            <span className={`relative grid shrink-0 place-items-center rounded-full border ${compact ? "h-4 w-4" : "h-5 w-5"} ${n.dot}`}>
               {"pulse" in n && n.pulse && <span aria-hidden className="absolute inset-0 animate-pulse-ring rounded-full border border-rose-300 opacity-60" />}{n.icon}
             </span>
             {i < nodes.length - 1 && <i aria-hidden className={`mx-1 h-px flex-1 ${i === 0 ? (cobrado || chase.due ? `bg-gradient-to-r ${equipe ? "from-violet" : "from-cyan"} to-amber/70` : `bg-gradient-to-r ${equipe ? "from-violet/70" : "from-cyan/70"} to-white/15`) : "bg-gradient-to-r from-amber/50 to-white/10"}`} />}
           </div>
-          <p className="mt-1 truncate text-[0.66rem] font-semibold leading-none">{n.label}</p>
-          <p className="mt-0.5 truncate text-[0.6rem] text-muted-foreground">{n.sub}</p>
+          {compact
+            ? <p className="mt-0.5 truncate text-[0.62rem] leading-none"><b className="font-semibold">{n.label}</b> <span className="text-muted-foreground">{n.sub}</span></p>
+            : <><p className="mt-1 truncate text-[0.66rem] font-semibold leading-none">{n.label}</p>
+          <p className="mt-0.5 truncate text-[0.6rem] text-muted-foreground">{n.sub}</p></>}
         </li>))}
     </ol>);
 }
