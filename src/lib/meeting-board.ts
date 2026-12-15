@@ -86,13 +86,9 @@ export function buildMessage(kind: MsgKind, r: MeetReq, today: string): string {
 }
 
 export type Summary = Record<MStatus, number> & { semHorario: number };
-export function summarize(reqs: MeetReq[], day: string): Summary {
+export function summarize(reqs: MeetReq[], _day?: string): Summary {
   const s: Summary = { proposta: 0, equipe: 0, cliente: 0, confirmada: 0, remarcar: 0, desistiu: 0, feita: 0, semHorario: 0 };
-  for (const r of reqs) {
-    if (r.date === day) s[r.status] += 1;
-    else if (!r.date && isActive(r.status)) s.semHorario += 1;
-    else if (r.status === "remarcar") s.remarcar += 1;
-  }
+  for (const r of reqs) { s[r.status] += 1; if (!r.date && isActive(r.status)) s.semHorario += 1; }
   return s;
 }
 

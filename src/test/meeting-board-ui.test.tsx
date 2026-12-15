@@ -15,7 +15,7 @@ vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn(async () => true) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { MeetingBoard } from "@/components/MeetingBoard";
-import { isoOf } from "@/lib/meeting-board";
+import { addDays, isoOf } from "@/lib/meeting-board";
 
 const today = isoOf(new Date());
 const r = (o: Partial<MeetReq>): MeetReq => ({ id: "a", projectId: "p", clientId: "c1", clientName: "Karling", topic: "Treinamento 1", status: "proposta", date: today, time: "15:00", duration: 60, attempts: [], askedAt: null, chaseMin: null, notes: "", ...o });
@@ -24,13 +24,29 @@ const mount = () => render(<QueryClientProvider client={new QueryClient()}><Meet
 describe("quadro de horários de reunião", () => {
   beforeEach(() => { save.mockClear(); removeBusy.mockClear(); addBusy.mockClear(); reqs = []; busy = []; });
 
-  it("põe cada pedido na hora dele na grade e conta por situação", () => {
+  it("a grade só mostra as confirmadas; o horário discutido não move o pedido de lugar", () => {
     reqs = [r({ id: "a", time: "15:00", status: "equipe" }), r({ id: "b", clientName: "Realize", time: "14:00", status: "confirmada" })];
     mount();
-    expect(screen.getByTestId("hora-15").textContent).toContain("Karling");
     expect(screen.getByTestId("hora-14").textContent).toContain("Realize");
+    expect(screen.getByTestId("hora-15").textContent).not.toContain("Karling");
+    expect(screen.getByTestId("a-resolver").textContent).toContain("Karling");
     expect(screen.getByTestId("filtro-equipe").textContent).toContain("1");
     expect(screen.getByTestId("filtro-confirmada").textContent).toContain("1");
+  });
+  it("lista todas as confirmadas, de todos os dias, em ordem e por dia", () => {
+    const amanha = addDays(today, 1);
+    reqs = [r({ id: "b", clientName: "Depois", date: amanha, time: "09:00", status: "confirmada" }), r({ id: "a", clientName: "Hoje 16", time: "16:00", status: "confirmada" }), r({ id: "c", clientName: "Hoje 10", time: "10:00", status: "confirmada" })];
+    mount();
+    const txt = screen.getByTestId("confirmadas").textContent!;
+    expect(txt.indexOf("Hoje 10")).toBeLessThan(txt.indexOf("Hoje 16")); expect(txt.indexOf("Hoje 16")).toBeLessThan(txt.indexOf("Depois"));
+    expect(screen.getAllByTestId("grupo-dia")).toHaveLength(2);
+  });
+  it("pedidos em aberto ficam fixos mesmo em outro dia", () => {
+    reqs = [r({ id: "x", clientName: "Amanhã aberto", date: addDays(today, 1), time: "11:00", status: "equipe" })];
+    mount();
+    expect(screen.getByTestId("a-resolver").textContent).toContain("Amanhã aberto");
+    fireEvent.click(screen.getByLabelText("Próximo dia"));
+    expect(screen.getByTestId("a-resolver").textContent).toContain("Amanhã aberto");
   });
   it("mostra a equipe ocupada e avisa o conflito", () => {
     busy = [{ id: "x", date: today, start: "15:00", end: "16:00", label: "reunião da equipe" }];

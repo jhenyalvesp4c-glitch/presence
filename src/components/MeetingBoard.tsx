@@ -26,10 +26,15 @@ export function MeetingBoard({ projectId, onCalendar }: { projectId: string; onC
   const [day, setDay] = useState(today), [filter, setFilter] = useState<MStatus | "todos">("todos"), [form, setForm] = useState<MeetReq | "novo" | null>(null);
 
   const sum = useMemo(() => summarize(reqs, day), [reqs, day]);
-  const total = reqs.filter((x) => x.date === day || (!x.date && isActive(x.status)) || x.status === "remarcar").length;
-  const keep = (r: MeetReq) => filter === "todos" || r.status === filter;
-  const dayList = reqs.filter((r) => r.date === day && r.time && keep(r));
-  const toResolve = reqs.filter((r) => keep(r) && ((!r.date && isActive(r.status)) || (r.date === day && !r.time && (isActive(r.status) || r.status === "remarcar")) || (r.status === "remarcar" && r.date !== day)));
+  const OPEN: MStatus[] = ["proposta", "equipe", "cliente", "remarcar"];
+  const total = reqs.filter((x) => x.status !== "desistiu" && x.status !== "feita").length;
+  /** Em aberto: ficam fixos aqui, em qualquer dia. O horário discutido não os move de lugar. */
+  const toResolve = reqs.filter((r) => filter === "todos" ? OPEN.includes(r.status) : filter === "confirmada" ? false : r.status === filter);
+  /** Confirmadas: todas, de todos os dias, em ordem. */
+  const confirmed = (filter === "todos" || filter === "confirmada" ? reqs.filter((r) => r.status === "confirmada") : [])
+    .sort((a, b) => `${a.date ?? "9999"}${a.time ?? "99:99"}`.localeCompare(`${b.date ?? "9999"}${b.time ?? "99:99"}`));
+  const confirmedByDay = confirmed.reduce<{ date: string | null; items: MeetReq[] }[]>((acc, r) => { const g = acc.find((x) => x.date === r.date); if (g) g.items.push(r); else acc.push({ date: r.date, items: [r] }); return acc; }, []);
+  const dayList = reqs.filter((r) => r.status === "confirmada" && r.date === day && r.time);
   const dayBusy = busy.filter((b) => b.date === day), free = useMemo(() => freeSlots(day, busy, reqs, { nowMin: day === today ? new Date(nowMs).getHours() * 60 + new Date(nowMs).getMinutes() : undefined }), [day, busy, reqs, today, nowMs]);
   const wait = reqs.filter((r) => chaseInfo(r, nowMs).due).length;
 
@@ -65,6 +70,16 @@ export function MeetingBoard({ projectId, onCalendar }: { projectId: string; onC
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="min-w-0 space-y-4">
+        <section className="ex-card ex-glass rounded-3xl border border-white/[0.08] p-4" data-testid="confirmadas" style={glow("emerald")}>
+          <h3 className="mono-caps mb-3 flex items-center gap-2 !text-[0.62rem] text-[var(--glow)]"><Check size={12} /> Confirmadas<b className="font-display text-sm tabular-nums">{confirmed.length}</b></h3>
+          {confirmed.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-muted-foreground">Nenhuma reunião confirmada ainda.</p> : (
+            <div className="space-y-3">{confirmedByDay.map((g) => (
+              <div key={g.date ?? "sem"} data-testid="grupo-dia">
+                <p className="mono-caps mb-1.5 !text-[0.6rem] text-muted-foreground">{g.date ? label(g.date, today) : "Sem data"}</p>
+                <div className="space-y-2">{g.items.map(card)}</div>
+              </div>))}</div>)}
+        </section>
         <section className="ex-card ex-glass overflow-hidden rounded-3xl border border-white/[0.08] p-4" data-testid="grade-dia" style={glow("cyan")}>
           <h3 className="mono-caps mb-3 !text-[0.62rem] text-[var(--glow)]">Grade do dia</h3>
           <ol className="divide-y divide-white/[0.06]">
@@ -75,18 +90,24 @@ export function MeetingBoard({ projectId, onCalendar }: { projectId: string; onC
                   <span className="pt-1 font-mono text-xs tabular-nums text-muted-foreground">{String(h).padStart(2, "0")}h</span>
                   <div className="min-w-0 space-y-2">
                     {bs.map((b) => <p key={b.id} className="flex items-center gap-2 rounded-lg border border-dashed border-white/15 bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,rgba(255,255,255,0.04)_6px,rgba(255,255,255,0.04)_12px)] px-3 py-1 text-[0.7rem] text-muted-foreground"><Users size={12} /> Equipe ocupada {spoken(b.start)}–{spoken(b.end)}{b.label ? ` · ${b.label}` : ""}</p>)}
-                    {items.map(card)}
+                    {items.map((r) => { const cf = conflictsFor(r, reqs, busy); return (
+                      <p key={r.id} data-testid={`na-grade-${r.id}`} style={glow(STATUS[r.status].tone)} className="flex items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--glow)_40%,transparent)] bg-[color-mix(in_oklab,var(--glow)_10%,transparent)] px-3 py-1.5 text-xs">
+                        <span className="font-mono font-semibold tabular-nums text-[var(--glow)]">{spoken(r.time!)}</span><span className="truncate font-medium">{r.clientName || "Cliente"}</span>
+                        {r.topic && <span className="hidden truncate text-muted-foreground sm:inline">· {r.topic}</span>}
+                        {(cf.busy || cf.other) && <AlertTriangle size={12} className="ml-auto shrink-0 text-amber" aria-label="Conflito" />}
+                      </p>); })}
                     {!bs.length && !items.length && <span aria-hidden className="block h-4" />}
                   </div>
                 </li>);
             })}
           </ol>
         </section>
+        </div>
 
         <div className="space-y-4">
           <section className="ex-card ex-glass rounded-3xl border border-white/[0.08] p-4" data-testid="a-resolver" style={glow("pink")}>
-            <h3 className="mono-caps mb-3 flex items-center gap-2 !text-[0.62rem] text-[var(--glow)]"><Hourglass size={12} /> A resolver<b className="font-display text-sm tabular-nums">{toResolve.length}</b></h3>
-            {toResolve.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-muted-foreground">Nada solto. Tudo tem horário.</p> : <div className="space-y-2">{toResolve.map(card)}</div>}
+            <h3 className="mono-caps mb-3 flex items-center gap-2 !text-[0.62rem] text-[var(--glow)]"><Hourglass size={12} /> Em aberto<b className="font-display text-sm tabular-nums">{toResolve.length}</b></h3>
+            {toResolve.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-muted-foreground">Nada em aberto. Tudo está confirmado.</p> : <div className="space-y-2">{toResolve.map(card)}</div>}
           </section>
           <TeamBusy day={day} busy={dayBusy} free={free} onAdd={(b) => acts.addBusy.mutate({ date: day, ...b }, { onError: (e) => toast.error((e as Error).message) })} onRemove={(id) => acts.removeBusy.mutate(id)} />
         </div>
