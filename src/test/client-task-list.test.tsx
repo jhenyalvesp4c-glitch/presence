@@ -45,3 +45,16 @@ describe("ClientTaskList", () => {
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(6);
   });
 });
+
+describe("seta de ver mais / ver menos", () => {
+  it("a seta abre e fecha a tarefa sem deixar o clique chegar ao card", () => {
+    const card = vi.fn();
+    render(<div onClick={card}><ClientTaskList tasks={[{ id: "a", title: "A", done: false, created_at: "2026-12-15T10:00:00Z" } as never]} clientId="c" clientNote="" todayIso="2026-12-15" askWho={() => false} overdue={0} today={0} /></div>);
+    const seta = screen.getByTestId("cliente-tarefa-seta");
+    fireEvent.click(seta);
+    expect(screen.getByTestId("cliente-tarefa").getAttribute("data-open")).toBe("true");
+    fireEvent.click(seta);
+    expect(screen.getByTestId("cliente-tarefa").getAttribute("data-open")).toBe("false");
+    expect(card).not.toHaveBeenCalled();
+  });
+});

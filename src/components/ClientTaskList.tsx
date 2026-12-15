@@ -26,7 +26,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
           const w = waitingInfo(t, now), open = openId === t.id, late = !!t.due_date && t.due_date < todayIso;
           const bar = late ? "bg-rose-400" : w.waiting ? (w.kind === "equipe" ? "bg-violet" : "bg-amber") : "bg-violet";
           return (
-            <li key={t.id} data-testid="cliente-tarefa" data-open={open} style={{ animation: `fin-rise .35s both ${i * 40}ms` }}
+            <li key={t.id} data-testid="cliente-tarefa" data-open={open} onClick={(e) => e.stopPropagation()} style={{ animation: `fin-rise .35s both ${i * 40}ms` }}
               className={`group relative overflow-hidden rounded-lg transition-colors duration-300 ${open ? "bg-white/[0.04]" : "hover:bg-white/[0.03]"}`}>
               <i aria-hidden className={`absolute inset-y-2 left-0 w-0.5 rounded-full ${bar} ${open ? "opacity-100" : "opacity-60"} transition-opacity`} />
               <div className="flex items-start gap-2 py-1.5 pl-3 pr-1">
@@ -36,7 +36,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                     {t.due_date && <span className={late ? "text-rose-300" : t.due_date === todayIso ? "text-amber" : "text-muted-foreground"}>{late ? "Venceu" : t.due_date === todayIso ? "Hoje" : "Até"} {fmt(t.due_date)}</span>}
                   </span>}
                 </button>
-                <ChevronDown size={14} aria-hidden className={`mt-1 shrink-0 text-muted-foreground transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} />
+                <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(open ? null : t.id); }} aria-expanded={open} aria-label={open ? "Ver menos" : "Ver mais"} data-testid="cliente-tarefa-seta" className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-foreground active:scale-90"><ChevronDown size={14} aria-hidden className={`transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} /></button>
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
               <div className="px-3 pb-1.5"><StageChip task={t} /></div>
