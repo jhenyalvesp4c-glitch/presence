@@ -524,7 +524,7 @@ function Demandas() {
           ) : tab === "reunioes" ? (
             <MeetingsPage embedded projectId={pid ?? defaultProjectId()} />
           ) : tab === "clientes" ? (
-            <ClientsView projectId={pid ?? defaultProjectId()} />
+            <ClientsView projectId={pid ?? defaultProjectId()} projects={known?.map((x) => ({ id: x.id, name: x.name, color: x.color }))} onSwitchProject={(id) => void navigate({ to: "/demandas", search: { projeto: id, aba: "clientes" } })} />
           ) : tab === "docs" ? (
             <DocsLibrary projectId={pid ?? defaultProjectId()} initialSection={secaoUrl as "lib" | "tre" | "cli" | "pla" | undefined} onOpenClients={() => setTab("clientes")} />
           ) : tab === "agenda" ? (

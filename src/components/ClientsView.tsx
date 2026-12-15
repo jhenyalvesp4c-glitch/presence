@@ -96,7 +96,21 @@ function Venc({ c }: { c: Client }) {
   return <span className={cor}>{dateBR(c.contractEnd)} <small className="text-muted-foreground">· {d.days < 0 ? `venceu há ${-d.days} d` : d.days === 0 ? "vence hoje" : `em ${d.days} d`}</small></span>;
 }
 
-export function ClientsView({ projectId }: { projectId: string }) {
+/** Chave para trocar de projeto sem sair da lista de clientes. */
+export function ProjectSwitch({ projects, current, onSwitch }: { projects: { id: string; name: string; color: string }[]; current: string; onSwitch: (id: string) => void }) {
+  if (projects.length < 2) return null;
+  return (
+    <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-1 scroll-thin" role="group" aria-label="Projeto" data-testid="troca-projeto">
+      {projects.map((p) => { const on = p.id === current; return (
+        <button key={p.id} type="button" onClick={() => !on && onSwitch(p.id)} aria-pressed={on} data-testid={`projeto-${p.id}`} title={p.name}
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition duration-300 ${on ? "text-foreground shadow-[0_0_18px_-6px_var(--glow)]" : "text-muted-foreground hover:text-foreground"}`}
+          style={{ "--glow": `var(--${p.color === "rose" ? "pink" : p.color})`, background: on ? "linear-gradient(100deg, color-mix(in oklab, var(--glow) 28%, transparent), color-mix(in oklab, var(--glow) 8%, transparent))" : undefined } as CSSProperties}>
+          <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: "var(--glow)", boxShadow: on ? "0 0 10px var(--glow)" : undefined }} />{p.name}
+        </button>); })}
+    </div>);
+}
+
+export function ClientsView({ projectId, projects, onSwitchProject }: { projectId: string; projects?: { id: string; name: string; color: string }[] | undefined; onSwitchProject?: ((id: string) => void) | undefined }) {
   const back = useMemo(() => restorePlace("cliente", (v): v is { id: string; tab: Tab } => !!v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string" && typeof (v as { tab?: unknown }).tab === "string"), []);
   const clientsQ = useClients(projectId), clients = clientsQ.data ?? [];
   const extrasQ = useClientExtras(projectId, clients), ex = extrasQ.data, linksQ = useClientLinks(projectId, clients), links = linksQ.data ?? {};
@@ -296,6 +310,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
             </>)}
           </span>
           </div>
+          {projects && onSwitchProject && <div className="max-md:order-1 max-md:w-full md:order-1"><ProjectSwitch projects={projects} current={projectId} onSwitch={onSwitchProject} /></div>}
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
             <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
               {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["implantando", "Implantando", Rocket, "violet"], ["suporte", "Suporte", ListChecks, "pink"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
