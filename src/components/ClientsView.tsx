@@ -2,6 +2,7 @@
  * Documentação → Clientes: carteira real (banco), ligada aos dossiês, demandas e reuniões. Visual do Financeiro/Orion:
  * fundo animado, painel com moldura de luz, rosca de receita, radar de vencimentos, cartões 3D e anéis de progresso.
  */
+import { clientInArea, type ClientArea } from "@/lib/client-area";
 import { ALOHA_PROJECT_ID } from "@/lib/setup";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
@@ -157,7 +158,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   const [treinoOpen, setTreinoOpen] = useState(false), [treino, setTreino] = useState<TrainingF>("todos"), [periodo, setPeriodo] = useState<PeriodF>("tudo");
   const trainFor = useMemo(() => new Map(clients.map((c) => [c.id, trainingInfo(c.id, allTasks, turmaIds, compCat, waits.has(c.id))] as const)), [clients, allTasks, turmaIds, compCat, waits]);
   const treinoCount = (f: TrainingF) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, f, periodo, hoje)).length;
-  const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
+  const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => (filtro === "todos" || c.status === filtro) && inArea(c.id, area));
   // a implantação também é pendência: etapas ainda não concluídas contam como pendentes (e como "tem tarefas" no filtro)
   const filterStats = useMemo(() => new Map(clients.map((c) => { const t = stats.get(c.id)!, su = setupBy.get(c.id); return [c.id, su && su.total > 0 ? { ...t, total: t.total + su.total, done: t.done + su.finished, pending: t.pending + (su.total - su.finished) } : t] as const; })), [clients, stats, setupBy]);
   // o que fazer com cada cliente agora (uma frase) e em quais visões ele entra
@@ -165,6 +166,12 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   const flagsBy = useMemo(() => new Map(clients.map((c) => [c.id, clientFlags(allTasks.filter((x) => x.client_id === c.id), setupBy.get(c.id), hoje, nowMs)] as const)), [clients, allTasks, setupBy, hoje, nowMs]);
   const visaoCount = (v: Visao) => baseList(filtro).filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
   useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "painel" || m === "compacto" || m === "quadro" || m === "cartoes") setModo(m); } catch { /* sem armazenamento */ } }, []);
+  const [area, setArea] = useState<ClientArea>("suporte");
+  useEffect(() => { try { const a = localStorage.getItem("orion.clientes.area"); if (a === "suporte" || a === "implantacao") setArea(a); } catch { /* sem armazenamento */ } }, []);
+  const escolherArea = (a: ClientArea) => { setArea(a); try { localStorage.setItem("orion.clientes.area", a); } catch { /* sem armazenamento */ } };
+  const implementing = (id: string) => { const su = setupBy.get(id); return !!su && su.total > 0 && su.finished < su.total; };
+  /** Implantação: só quem está implantando. Suporte: todos, menos quem só está implantando e não tem tarefa aberta. */
+  const inArea = (id: string, a: ClientArea) => clientInArea(a, implementing(id), stats.get(id)?.pending ?? 0);
   const escolherModo = (m: "painel" | "cartoes" | "compacto" | "quadro") => { setModo(m); try { localStorage.setItem("orion.clientes.modo", m); } catch { /* sem armazenamento */ } };
   const abrirCliente = (id: string, kind: ActionKind) => { setSelId(id); setTab(kind === "implantar" ? "imp" : "tar"); };
   // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
@@ -176,11 +183,11 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
     const list = clients.filter((c) => {
       const hit = only ? only.has(c.id) : inVisao(flagsBy.get(c.id)!, visao);
       if (hit && !only) keep.add(c.id);
-      return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
+      return (hit || (!only && keep.has(c.id))) && inArea(c.id, area) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
     const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
     return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
-  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo]);
+  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo, area, setupBy]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -311,9 +318,15 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
           </span>
           </div>
           {projects && onSwitchProject && <div className="max-md:order-1 max-md:w-full md:order-1"><ProjectSwitch projects={projects} current={projectId} onSwitch={onSwitchProject} /></div>}
+          <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 max-md:order-2 max-md:w-full md:order-1" role="group" aria-label="Suporte ou implantação" data-testid="clientes-area">
+            {([["suporte", "Suporte", ListChecks, "pink"], ["implantacao", "Implantação", Rocket, "violet"]] as const).map(([k, l, Ic, tn]) => { const n = clients.filter((c) => inArea(c.id, k)).length, on = area === k; return (
+              <button key={k} type="button" onClick={() => escolherArea(k)} aria-pressed={on} data-testid={`area-${k}`} style={{ "--glow": `var(--${tn})` } as CSSProperties}
+                className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition duration-300 active:scale-95 max-md:flex-1 max-md:justify-center ${on ? "bg-[color-mix(in_oklab,var(--glow)_22%,transparent)] text-foreground shadow-[0_0_18px_-6px_var(--glow)]" : "text-muted-foreground hover:text-foreground"}`}>
+                <Ic size={14} style={{ color: "var(--glow)" }} />{l}<b className="font-display text-xs tabular-nums" style={{ color: "var(--glow)" }}>{n}</b></button>); })}
+          </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
             <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
-              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["implantando", "Implantando", Rocket, "violet"], ["suporte", "Suporte", ListChecks, "pink"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
+              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
                 <button key={k} onClick={() => setVisao(visao === k ? "todos" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
                   className={`group/v flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition duration-300 active:scale-95 ${visao === k ? "border-[color-mix(in_oklab,var(--glow,white)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow,white)_14%,transparent)] text-foreground shadow-[0_0_18px_-8px_var(--glow,white)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>
                   {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}
@@ -389,7 +402,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
         <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${""}`}>
           <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""} ${sel && !fichaFull ? "xl:mr-[calc(min(640px,48vw)+1rem)]" : ""}`} data-testid="clientes-lista">
             {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" && modo !== "cartoes" ? (() => {
-              const items: MiniItem[] = shown.map((c) => { const su = setupBy.get(c.id); return { id: c.id, name: c.name, initials: ini(c.name), photo: photos[c.id], color: `var(--${colorOf(c.id)})`, action: actionBy.get(c.id)!, pct: su && su.total > 0 ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, selected: selId === c.id, impl: su && su.total > 0 && su.finished < su.total && su.next ? { kind: "implantar" as const, label: su.next, detail: su.chase.requested ? `aguardando ${su.chase.kind} · etapa ${su.finished + 1} de ${su.total}` : `etapa ${su.finished + 1} de ${su.total}` } : undefined }; });
+              const items: MiniItem[] = shown.map((c) => { const su = setupBy.get(c.id); return { id: c.id, name: c.name, initials: ini(c.name), photo: photos[c.id], color: `var(--${colorOf(c.id)})`, action: area === "implantacao" && su && su.total > 0 && su.finished < su.total && su.next ? { kind: "implantar" as const, label: su.next, detail: su.chase.requested ? `aguardando ${su.chase.kind} · etapa ${su.finished + 1} de ${su.total}` : `etapa ${su.finished + 1} de ${su.total}` } as NonNullable<ReturnType<typeof actionBy.get>> : actionBy.get(c.id)!, pct: area === "implantacao" && su && su.total > 0 ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, selected: selId === c.id, impl: su && su.total > 0 && su.finished < su.total && su.next ? { kind: "implantar" as const, label: su.next, detail: su.chase.requested ? `aguardando ${su.chase.kind} · etapa ${su.finished + 1} de ${su.total}` : `etapa ${su.finished + 1} de ${su.total}` } : undefined }; });
               return modo === "painel" ? <ClientPanel items={items} onOpen={abrirCliente} /> : modo === "quadro" ? <ClientLanes items={items} onOpen={abrirCliente} /> : <ClientCompactList items={items} onOpen={abrirCliente} />;
             })() : vista === "cards" ? (
               <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
@@ -401,16 +414,16 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                         <div className="flex items-start gap-3">
                           <span className="icon-tile h-11 w-11 shrink-0 overflow-hidden !rounded-2xl text-sm font-bold shadow-[0_0_20px_-6px_var(--glow)]" style={tint(tone)}>{photos[c.id] ? <img src={photos[c.id]} alt="" className="h-full w-full object-cover" /> : ini(c.name)}</span>
                           <div className="min-w-0 flex-1"><p className="truncate font-display text-base font-semibold">{c.name}</p><p className="truncate text-xs text-muted-foreground">{c.contactName || "sem contato"}{c.segment && ` · ${c.segment}`}</p><div className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} />{dossierName(c.dossierId) && <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />{dossierName(c.dossierId)}</span>}</div></div>
-                          {(() => { const su = setupBy.get(c.id), pct = su ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, has = su ? su.total > 0 : taskProg(c.id).total > 0; return <span title={su ? `Implantação: ${su.finished} de ${su.total} etapas feitas` : has ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{has ? `${pct}%` : "—"}</span></Ring></span>; })()}
+                          {(() => { const su = area === "implantacao" ? setupBy.get(c.id) : undefined, pct = su ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, has = su ? su.total > 0 : taskProg(c.id).total > 0; return <span title={su ? `Implantação: ${su.finished} de ${su.total} etapas feitas` : has ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{has ? `${pct}%` : "—"}</span></Ring></span>; })()}
                         </div>
-                        {actionBy.get(c.id) && <NextActionBar a={actionBy.get(c.id)!} onOpen={() => abrirCliente(c.id, actionBy.get(c.id)!.kind)} />}
+                        {actionBy.get(c.id) && (area === "implantacao" ? actionBy.get(c.id)!.kind === "implantar" : actionBy.get(c.id)!.kind !== "implantar") && <NextActionBar a={actionBy.get(c.id)!} onOpen={() => abrirCliente(c.id, actionBy.get(c.id)!.kind)} />}
                         {(() => {
                           const st = stats.get(c.id)!, sp = clientSteps(allTasks.filter((x) => !isFront(x)), c.id), frentes = allTasks.filter((x) => x.client_id === c.id && isFront(x));
                           const tone2 = sp.total === 0 ? "border-white/10 bg-white/[0.03]" : sp.current === 0 ? "border-emerald/50 bg-emerald/10" : st.overdue > 0 ? "border-rose-400/60 bg-rose-400/10" : "border-cyan/50 bg-cyan/10";
                           const su = setupBy.get(c.id), suCur = su ? Math.min(su.finished + 1, su.total) : 0; const listMode = !!(su && su.total > 0) || c.projectId === ALOHA_PROJECT_ID;
                           return (<>
-                            {!(su && su.total > 0) && <div className="flex"><AddSetupButton clientId={c.id} projectId={c.projectId} /></div>}
-                            {su && su.total > 0 && <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setSelId(c.id); setTab("imp"); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelId(c.id); setTab("imp"); } }} data-testid="cliente-implantacao" className={`mt-3 rounded-xl border px-3 py-2 transition hover:brightness-125 ${su.finished >= su.total ? "border-emerald/50 bg-emerald/10" : su.blocked > 0 ? "border-amber/60 bg-amber/10" : "border-violet/50 bg-violet/10"}`}>
+                            {area === "suporte" && !(su && su.total > 0) && <div className="flex"><AddSetupButton clientId={c.id} projectId={c.projectId} /></div>}
+                            {area === "implantacao" && su && su.total > 0 && <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setSelId(c.id); setTab("imp"); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelId(c.id); setTab("imp"); } }} data-testid="cliente-implantacao" className={`mt-3 rounded-xl border px-3 py-2 transition hover:brightness-125 ${su.finished >= su.total ? "border-emerald/50 bg-emerald/10" : su.blocked > 0 ? "border-amber/60 bg-amber/10" : "border-violet/50 bg-violet/10"}`}>
                               {su.finished >= su.total ? (
                                 <div className="flex items-center gap-3" data-testid="implantacao-concluida">
                                   <span className="flex shrink-0 items-center gap-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-emerald"><Rocket size={11} />Implantação</span>
@@ -429,7 +442,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                               <p className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden><i className="block h-full rounded-full bg-gradient-to-r from-violet to-cyan transition-all duration-700" style={{ width: `${Math.round((su.finished / Math.max(su.total, 1)) * 100)}%` }} /></p>
                               </>)}
                             </div>}
-                            {!(sp.total === 0 && (frentes.length > 0 || (su && su.total > 0))) && <div className={`mt-3 rounded-xl border px-3 py-2 ${tone2}`} data-testid="cliente-etapa">
+                            {area === "suporte" && !(sp.total === 0 && (frentes.length > 0 || (su && su.total > 0))) && <div className={`mt-3 rounded-xl border px-3 py-2 ${tone2}`} data-testid="cliente-etapa">
                               {sp.total === 0 ? <><p className="text-[0.72rem] text-muted-foreground">Nenhuma etapa criada ainda.</p><CreateDefaultButton clientId={c.id} /></> : sp.current === 0 ? (
                                 <div className="flex items-center gap-3" data-testid="tarefas-concluidas">
                                   <span className="flex shrink-0 items-center gap-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-emerald"><ListChecks size={11} />Tarefas</span>
@@ -452,10 +465,10 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                                 </>
                               )}
                             </div>}
-                            <FrontLines fronts={frentes} now={nowMs} />
+                            {area === "suporte" && <FrontLines fronts={frentes} now={nowMs} />}
                           </>);
                         })()}
-                        {(() => {
+                        {area === "suporte" && (() => {
                           const st = stats.get(c.id)!, hasStep = !!clientSteps(allTasks.filter((x) => !isFront(x)), c.id).next, nx = nextDated(allTasks, c.id), meet = compCat ? allTasks.filter((x) => x.client_id === c.id && x.category_id === compCat && !x.done && !!x.due_date && x.due_date >= hoje).sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || (a.due_time ?? "").localeCompare(b.due_time ?? ""))[0] : undefined, who = (peopleByClient.get(c.id) ?? []).map((x) => x.name);
                           return (
                             <div className="mt-2.5 space-y-1.5" data-testid="cliente-resumo">
