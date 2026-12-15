@@ -60,6 +60,14 @@ describe("selo da situação", () => {
     fireEvent.click(screen.getByTestId("situacao-equipe"));
     expect(set.mutate.mock.calls[0]![0]).toEqual({ id: "t1", to: "equipe" });
   });
+  it("avisa o card quando a situação muda, para o cliente sair de 'A resolver'", () => {
+    const moved = vi.fn();
+    render(<StageChip task={{ ...base }} onMoved={moved} />);
+    fireEvent.click(screen.getByTestId("situacao"));
+    fireEvent.click(screen.getByTestId("situacao-cliente"));
+    expect(moved).toHaveBeenCalledTimes(1);
+    expect(set.mutate.mock.calls[0]![0]).toEqual({ id: "t1", to: "cliente" });
+  });
   it("sem situação mostra o convite; concluída não mostra nada", () => {
     const { unmount } = render(<StageChip task={base} />);
     expect(screen.getByTestId("situacao").textContent).toContain("Situação");

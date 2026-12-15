@@ -455,7 +455,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                               ) : (
                                 <>
                                   {listMode ? (
-                                    <><ClientTaskList tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} todayIso={hoje} overdue={st.overdue} today={st.today}
+                                    <><ClientTaskList tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} todayIso={hoje} overdue={st.overdue} today={st.today} onMoved={() => latch.current.ids.delete(c.id)}
                                       askWho={(x) => !!compCat && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento|reuni/i.test(x.title))} />
                                     <QuickWait tasks={sp.missing.map((x) => allTasks.find((y) => y.id === x.id)).filter((x): x is Task => !!x)} onMoved={() => latch.current.ids.delete(c.id)} /></>
                                   ) : (<>

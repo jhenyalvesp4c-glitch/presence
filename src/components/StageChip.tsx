@@ -11,7 +11,7 @@ import type { Task } from "@/lib/types";
 const ICON: Record<Stage, typeof Eye> = { verificar: Eye, enviar: Send, equipe: Users, cliente: Clock, retornar: Undo2 };
 const glow = (tone: string) => ({ "--glow": `var(--${tone})` }) as CSSProperties;
 
-export function StageChip({ task }: { task: Pick<Task, "id" | "done" | "stage" | "waiting_since" | "waiting_days" | "waiting_note" | "waiting_kind" | "waiting_log"> }) {
+export function StageChip({ task, onMoved }: { task: Pick<Task, "id" | "done" | "stage" | "waiting_since" | "waiting_days" | "waiting_note" | "waiting_kind" | "waiting_log">; onMoved?: (() => void) | undefined }) {
   const set = useStageActions(), [open, setOpen] = useState(false), [pos, setPos] = useState<{ left: number; top: number } | null>(null), ref = useRef<HTMLSpanElement>(null), menuRef = useRef<HTMLDivElement>(null), cur = stageOf(task);
   // o menu sai do card (portal no body, posição fixa): os cards cortam o que passa da borda deles
   const abrir = () => { if (open) return setOpen(false); const r = ref.current?.getBoundingClientRect(); if (r) { const w = 240, h = 290, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top = r.bottom + 4 + h > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4; setPos({ left, top }); } setOpen(true); };
@@ -24,7 +24,7 @@ export function StageChip({ task }: { task: Pick<Task, "id" | "done" | "stage" |
     return () => { window.removeEventListener("pointerdown", h); window.removeEventListener("keydown", k); window.removeEventListener("scroll", s, true); };
   }, [open]);
   if (task.done) return null;
-  const pick = (to: Stage | null) => { setOpen(false); set.mutate({ id: task.id, to }, { onError: (e) => toast.error((e as Error).message) }); };
+  const pick = (to: Stage | null) => { setOpen(false); onMoved?.(); set.mutate({ id: task.id, to }, { onError: (e) => toast.error((e as Error).message) }); };
   const s = cur ? STAGE_BY_KEY[cur] : null, Ic = cur ? ICON[cur] : null;
   return (
     <span ref={ref} className="relative inline-block" onClick={(e) => e.stopPropagation()}>
@@ -46,7 +46,7 @@ export function StageChip({ task }: { task: Pick<Task, "id" | "done" | "stage" |
 }
 
 /** Dois botões no card do cliente: manda a próxima tarefa que ainda não foi enviada para "Aguardando cliente" ou "Aguardando equipe" (e o cliente sai de "A resolver"). */
-export function QuickWait({ tasks, onMoved }: { tasks: Task[]; onMoved?: () => void }) {
+export function QuickWait({ tasks, onMoved }: { tasks: Task[]; onMoved?: (() => void) | undefined }) {
   const set = useStageActions();
   const next = tasks.find((t) => { if (t.done) return false; const s = stageOf(t); return s !== "equipe" && s !== "cliente"; });
   if (!next) return null;

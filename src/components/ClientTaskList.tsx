@@ -11,7 +11,7 @@ const SHOW = 2;
 
 /** Tarefas abertas do cliente, uma debaixo da outra. O círculo conclui; clicar no título abre a tarefa maior
  *  (aviso, espera pelo cliente, prazo). Só uma fica aberta por vez. */
-export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, todayIso, askWho, overdue, today }: { tasks: Task[]; clientId: string; clientNote: string; clientNoteAt?: string | null | undefined; todayIso: string; askWho: (t: Task) => boolean; overdue: number; today: number }) {
+export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, todayIso, askWho, overdue, today, onMoved }: { onMoved?: (() => void) | undefined; tasks: Task[]; clientId: string; clientNote: string; clientNoteAt?: string | null | undefined; todayIso: string; askWho: (t: Task) => boolean; overdue: number; today: number }) {
   const [openId, setOpenId] = useState<string | null>(null), [all, setAll] = useState(false), now = Date.now();
   const shown = all ? tasks : tasks.slice(0, SHOW);
   return (
@@ -39,7 +39,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                 <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(open ? null : t.id); }} aria-expanded={open} aria-label={open ? "Ver menos" : "Ver mais"} data-testid="cliente-tarefa-seta" className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-foreground active:scale-90"><ChevronDown size={14} aria-hidden className={`transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} /></button>
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
-              <div className="px-3 pb-1.5"><StageChip task={t} /></div>
+              <div className="px-3 pb-1.5"><StageChip task={t} onMoved={onMoved} /></div>
               {w.waiting && <div className="px-3 pb-2"><WaitingPanel task={t} compact /></div>}
               <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden">
