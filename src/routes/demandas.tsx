@@ -5,6 +5,8 @@ import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { useMeetings } from "@/lib/data/meetings";
 import { DocsLibrary } from "@/components/DocsLibrary";
 import { ClientsView } from "@/components/ClientsView";
+import { MeetingBoard } from "@/components/MeetingBoard";
+import { useMeetingRequests } from "@/lib/data/meeting-requests";
 import { AllTasksView } from "@/components/AllTasksView";
 import { PostIt } from "@/components/PostIt";
 import { setLoginScope } from "@/lib/login-store";
@@ -42,7 +44,7 @@ import { createPortal } from "react-dom";
 import { DictateButton, appendSpoken } from "@/components/DictateButton";
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowRight, Atom, Hourglass, ListChecks, Play, RotateCcw, Users, Calendar, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronRight, Circle, Clock, FileText,
+  ArrowLeft, ArrowRight, Atom, CalendarClock, Hourglass, ListChecks, Play, RotateCcw, Users, Calendar, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronRight, Circle, Clock, FileText,
   Filter, Folder, FolderOpen, Globe, Hexagon, History, LayoutGrid, Layers, List, Loader, MapPin,
   Mic, MessageSquare, MoreHorizontal, Network, Pencil, Plus, Search, Send, SquareCheck, StickyNote, Table2, Trash2, X,
 } from "lucide-react";
@@ -50,7 +52,7 @@ import {
 export const Route = createFileRoute("/demandas")({
   validateSearch: (s: Record<string, unknown>): { projeto?: string | undefined; aba?: string | undefined; secao?: string | undefined } => ({
     projeto: typeof s["projeto"] === "string" ? (s["projeto"] as string) : undefined,
-    aba: ["notas", "docs", "dossies", "agenda", "reunioes", "clientes", "tarefas"].includes(String(s["aba"])) ? String(s["aba"]) : undefined,
+    aba: ["notas", "docs", "dossies", "agenda", "reunioes", "horarios", "clientes", "tarefas"].includes(String(s["aba"])) ? String(s["aba"]) : undefined,
     secao: ["lib", "tre", "cli", "pla"].includes(String(s["secao"])) ? String(s["secao"]) : undefined,
   }),
   head: () => ({
@@ -167,7 +169,7 @@ function Demandas() {
   const tm = typeMetaFor(L);
   const [items, setItems, itemsReady] = useDbState<Demand[]>(pid, [], () => loadDemands(pid!), (p, n) => saveDemands(pid!, p, n));
   const ready = pid !== null && stReady && itemsReady;
-  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "clientes" | "tarefas">(() => (abaUrl as "docs" | undefined) ?? restorePlace("aba", (v): v is "docs" => typeof v === "string" && ["overview", "notas", "docs", "dossies", "agenda", "reunioes", "clientes", "tarefas"].includes(v)) ?? "clientes");
+  const [tab, setTab] = useState<"overview" | DType | "notas" | "docs" | "dossies" | "agenda" | "reunioes" | "horarios" | "clientes" | "tarefas">(() => (abaUrl as "docs" | undefined) ?? restorePlace("aba", (v): v is "docs" => typeof v === "string" && ["overview", "notas", "docs", "dossies", "agenda", "reunioes", "clientes", "tarefas"].includes(v)) ?? "clientes");
   useEffect(() => { keepPlace("aba", tab); }, [tab]);
   useEffect(() => { if (abaUrl) setTab(abaUrl as "docs"); }, [abaUrl, secaoUrl]);
   const [view, setView] = useState<"kanban" | "lista" | "matriz">("kanban");
@@ -390,6 +392,7 @@ function Demandas() {
   const done = items.length - pend;
 
   const clientsQ = useClients(pid ?? defaultProjectId());
+  const meetReqQ = useMeetingRequests(pid ?? defaultProjectId());
   const meetingsQ = useMeetings(), meetingCount = (meetingsQ.data ?? []).filter((m) => m.dossierProject === (pid ?? defaultProjectId())).length;
   const tabs = [
     { k: "clientes" as const, label: "Clientes", sub: "Carteira e fichas", icon: Users, color: "amber", n: clientsQ.data?.length ?? 0 },
@@ -397,9 +400,10 @@ function Demandas() {
     { k: "dossies" as const, label: L.plural, sub: "Cadastro", icon: Folder, color: "pink", n: ds.dossiers.length },
     { k: "docs" as const, label: "Documentação", sub: "Biblioteca", icon: FolderOpen, color: "violet", n: docN },
     { k: "reunioes" as const, label: "Reuniões", sub: "Atas e decisões", icon: Mic, color: "violet", n: meetingCount },
+    { k: "horarios" as const, label: "Horários", sub: "Reuniões a marcar", icon: CalendarClock, color: "pink", n: (meetReqQ.data ?? []).filter((x) => x.status === "proposta" || x.status === "equipe" || x.status === "cliente" || x.status === "remarcar").length },
     { k: "tarefas" as const, label: "Tarefas", sub: "Todos os projetos", icon: ListChecks, color: "cyan", n: allTasksQ.data?.filter((t) => !t.done).length ?? 0 },
   ];
-  const filterBar = tab !== "tarefas" && tab !== "notas" &&tab !== "clientes" && tab !== "docs" && tab !== "dossies" && tab !== "agenda" && tab !== "reunioes";
+  const filterBar = tab !== "tarefas" && tab !== "notas" &&tab !== "clientes" && tab !== "docs" && tab !== "dossies" && tab !== "agenda" && tab !== "reunioes" && tab !== "horarios";
   const boardItems = (t: typeof tab) => filtered.filter((i) => t === "overview" || i.type === t);
 
   return (
@@ -521,6 +525,8 @@ function Demandas() {
             </div>
           ) : tab === "tarefas" ? (
             <AllTasksView />
+          ) : tab === "horarios" ? (
+            <MeetingBoard projectId={pid ?? defaultProjectId()} onCalendar={(d) => saveAppt(d)} />
           ) : tab === "reunioes" ? (
             <MeetingsPage embedded projectId={pid ?? defaultProjectId()} />
           ) : tab === "clientes" ? (
