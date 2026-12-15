@@ -6,7 +6,6 @@ vi.mock("@/components/ClientCardParts", () => ({
   CardNotes: ({ task }: { task: { id: string } }) => <div data-testid={`notas-${task.id}`} />,
   StepDoneButton: ({ taskId }: { taskId: string }) => <button data-testid={`concluir-${taskId}`} />,
 }));
-vi.mock("@/components/WaitingPanel", () => ({ WaitingPanel: ({ task }: { task: { id: string } }) => <div data-testid={`espera-${task.id}`} /> }));
 vi.mock("@/components/StageChip", () => ({ StageChip: ({ task }: { task: { id: string } }) => <span data-testid={`situacao-${task.id}`} /> }));
 import { ClientTaskList } from "@/components/ClientTaskList";
 
@@ -25,20 +24,20 @@ describe("ClientTaskList", () => {
     const [ta, tb] = screen.getAllByTestId("cliente-tarefa-abrir");
     fireEvent.click(ta!);
     expect(screen.getByTestId("notas-a")).toBeTruthy();
-    expect(screen.getByTestId("espera-a")).toBeTruthy();
+    expect(screen.queryByTestId("aguardando")).toBeNull();
     fireEvent.click(tb!);
     expect(screen.queryByTestId("notas-a")).toBeNull();
     expect(screen.getByTestId("notas-b")).toBeTruthy();
     fireEvent.click(tb!);
     expect(screen.queryByTestId("cliente-tarefa-detalhe")).toBeNull();
   });
-  it("mostra espera e prazo na linha, e esconde o excedente", () => {
+  it("mostra situação e prazo na linha, e esconde o excedente", () => {
     const many = ["a", "b", "c", "d", "e", "f"].map((i) => mk(i));
     many[0] = mk("a", { waiting_since: new Date(Date.now() - 2 * 86_400_000).toISOString(), due_date: "2026-12-01" });
     render(<ClientTaskList {...props} tasks={many} />);
-    // a espera aparece sempre aberta, direto no card (sem precisar abrir a tarefa)
-    expect(screen.getByTestId("espera-a")).toBeTruthy();
-    expect(screen.queryByTestId("espera-b")).toBeNull();
+    // só o selo da situação e o prazo: sem painel de cobrança dentro do card
+    expect(screen.getAllByTestId("situacao-a")).toHaveLength(1);
+    expect(screen.queryByTestId("aguardando")).toBeNull();
     expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("cliente-tarefas-mais"));

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ChevronDown, Clock, ListChecks } from "lucide-react";
 import { CardNotes, StepDoneButton } from "@/components/ClientCardParts";
 import { StageChip } from "@/components/StageChip";
-import { WaitingPanel } from "@/components/WaitingPanel";
 import { waitingInfo } from "@/lib/waiting";
 import type { Task } from "@/lib/types";
 
@@ -40,12 +39,10 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
               <div className="px-3 pb-1.5"><StageChip task={t} onMoved={onMoved} /></div>
-              {w.waiting && <div className="px-3 pb-2"><WaitingPanel task={t} compact /></div>}
               <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden">
                   {open && <div className="space-y-1 px-3 pb-3" data-testid="cliente-tarefa-detalhe" onClick={(e) => e.stopPropagation()}>
                     <CardNotes task={t} clientId={clientId} clientNote={clientNote} clientNoteAt={clientNoteAt} only="task" taskLabel="Aviso da tarefa" />
-                    {!w.waiting && <WaitingPanel task={t} />}
                     <p className="pt-1 text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground/70">Criada em {fmt(t.created_at)}</p>
                   </div>}
                 </div>
