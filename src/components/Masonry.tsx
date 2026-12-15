@@ -17,8 +17,10 @@ export function useColumns(max = 3): number {
 }
 
 /** Cards de alturas diferentes sem buracos: cada coluna empilha os seus, e a ordem continua da esquerda para a direita (o 1º, 2º e 3º ficam na primeira linha). */
-export function Masonry({ cols, children, gap = "gap-4", testId }: { cols: number; children: ReactNode; gap?: string; testId?: string }) {
+export function Masonry({ cols, children, gap = "gap-4", testId, linhas = false }: { cols: number; children: ReactNode; gap?: string; testId?: string; linhas?: boolean }) {
   const items = Children.toArray(children), n = Math.max(1, cols);
+  // linhas: cada card começa na mesma altura que os vizinhos (podem sobrar espaços abaixo dos mais baixos), e a ordem lê-se de linha em linha
+  if (linhas) return <div className={`grid w-full min-w-0 items-start ${gap} [&>*]:min-w-0`} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} data-testid={testId}>{items}</div>;
   const columns = Array.from({ length: n }, (_, k) => items.filter((_, i) => i % n === k));
   return <div className={`flex w-full min-w-0 items-start ${gap}`} data-testid={testId}>{columns.map((col, k) => <div key={k} className={`flex min-w-0 basis-0 flex-1 flex-col ${gap} [&>*]:min-w-0`}>{col}</div>)}</div>;
 }
