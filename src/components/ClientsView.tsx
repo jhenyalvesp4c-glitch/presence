@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
+import { Columns3, Hourglass, Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { motion } from "motion/react";
@@ -30,7 +30,9 @@ import { createTaskRow, ensureClientCategory, nextClientOrder, saveClientOrder, 
 import { TaskEditDialog } from "@/components/TaskEditDialog";
 import { ApplyDefaultDialog, DefaultTasksDialog } from "@/components/DefaultTasksDialog";
 import { createDefaultTasks } from "@/lib/data/client-default-tasks";
-import { byUrgentThenName, urgentKey, clientSteps, clientTaskProgress, clientTaskStats, matchesAttention, moveItem, nextDated, orderClientTasks, peopleLabel, type Attention } from "@/lib/client-progress";
+import { byUrgentThenName, urgentKey, clientSteps, clientTaskProgress, clientTaskStats, moveItem, nextDated, orderClientTasks, peopleLabel } from "@/lib/client-progress";
+import { ClientCompactList, ClientLanes, NextActionBar, type MiniItem } from "@/components/ClientMini";
+import { clientFlags, inVisao, nextAction, type ActionKind, type Visao } from "@/lib/next-action";
 import { RemindPicker } from "@/components/RemindPicker";
 import { TaskFilePicker, TaskThumbs, useTaskFiles } from "@/components/TaskFiles";
 import { beforeWords } from "@/lib/reminders";
@@ -134,7 +136,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const waits = useTrainingWaits().data ?? new Map<string, string>();
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
-  const allTasks = useTasks().data ?? [], [atencao, setAtencao] = useState<Attention>("pendentes"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
+  const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("todos"), [modo, setModo] = useState<"cartoes" | "compacto" | "quadro">("cartoes"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
@@ -144,21 +146,27 @@ export function ClientsView({ projectId }: { projectId: string }) {
   const baseList = (filtro: "todos" | ClientStatus) => clients.filter((c) => filtro === "todos" || c.status === filtro);
   // a implantação também é pendência: etapas ainda não concluídas contam como pendentes (e como "tem tarefas" no filtro)
   const filterStats = useMemo(() => new Map(clients.map((c) => { const t = stats.get(c.id)!, su = setupBy.get(c.id); return [c.id, su && su.total > 0 ? { ...t, total: t.total + su.total, done: t.done + su.finished, pending: t.pending + (su.total - su.finished) } : t] as const; })), [clients, stats, setupBy]);
-  const atencaoCount = (a: Attention) => baseList(filtro).filter((c) => matchesAttention(filterStats.get(c.id)!, a)).length;
+  // o que fazer com cada cliente agora (uma frase) e em quais visões ele entra
+  const actionBy = useMemo(() => new Map(clients.map((c) => { const mine = allTasks.filter((x) => x.client_id === c.id && !isFront(x)), su = setupBy.get(c.id); return [c.id, nextAction(mine, su, hoje, nowMs)] as const; })), [clients, allTasks, setupBy, hoje, nowMs]);
+  const flagsBy = useMemo(() => new Map(clients.map((c) => [c.id, clientFlags(allTasks.filter((x) => x.client_id === c.id), setupBy.get(c.id), hoje, nowMs)] as const)), [clients, allTasks, setupBy, hoje, nowMs]);
+  const visaoCount = (v: Visao) => baseList(filtro).filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
+  useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "compacto" || m === "quadro" || m === "cartoes") setModo(m); } catch { /* sem armazenamento */ } }, []);
+  const escolherModo = (m: "cartoes" | "compacto" | "quadro") => { setModo(m); try { localStorage.setItem("orion.clientes.modo", m); } catch { /* sem armazenamento */ } };
+  const abrirCliente = (id: string, kind: ActionKind) => { setSelId(id); setTab(kind === "implantar" ? "imp" : "tar"); };
   // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
   const latch = useRef<{ f: string; ids: Set<string> }>({ f: "", ids: new Set() });
   const shown = useMemo(() => {
     const n = norm(q.trim()); const only = idsFilter ? new Set(idsFilter.ids) : null;
-    if (latch.current.f !== atencao) latch.current = { f: atencao, ids: new Set() };
+    if (latch.current.f !== visao) latch.current = { f: visao, ids: new Set() };
     const keep = latch.current.ids;
     const list = clients.filter((c) => {
-      const hit = only ? only.has(c.id) : matchesAttention(filterStats.get(c.id)!, atencao);
+      const hit = only ? only.has(c.id) : inVisao(flagsBy.get(c.id)!, visao);
       if (hit && !only) keep.add(c.id);
       return (hit || (!only && keep.has(c.id))) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
     const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
     return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
-  }, [clients, filtro, q, docs, atencao, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo]);
+  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -288,10 +296,17 @@ export function ClientsView({ projectId }: { projectId: string }) {
             </>)}
           </span>
           </div>
-          <div className="flex min-w-0 items-center gap-1.5 max-md:order-3 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:order-2 md:flex-wrap" role="group" aria-label="Filtrar pelas tarefas" data-testid="clientes-atencao">
-            {([["todos", "Todos", ""], ["atrasadas", "Atrasadas", "text-rose-400 border-rose-400/50"], ["hoje", "Para hoje", "text-amber border-amber/50"], ["pendentes", "Com pendentes", "text-cyan border-cyan/50"], ["sem", "Sem tarefas", "text-muted-foreground border-white/20"], ["emdia", "Em dia", "text-emerald border-emerald/50"], ["aguardando", "Aguardando retorno", "text-violet border-violet/50"]] as const).map(([k, l, cls]) => (
-              <button key={k} onClick={() => setAtencao(atencao === k ? "todos" : k)} aria-pressed={atencao === k} data-testid={`atencao-${k}`}
-                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${atencao === k ? `bg-white/10 ${cls || "text-foreground border-white/30"}` : "border-white/10 text-muted-foreground hover:text-foreground"}`}>{l} <b className="tabular-nums">{atencaoCount(k)}</b></button>))}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
+            <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
+              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["implantando", "Implantando", Rocket, "violet"], ["suporte", "Suporte", ListChecks, "pink"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
+                <button key={k} onClick={() => setVisao(visao === k ? "todos" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
+                  className={`group/v flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition duration-300 active:scale-95 ${visao === k ? "border-[color-mix(in_oklab,var(--glow,white)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow,white)_14%,transparent)] text-foreground shadow-[0_0_18px_-8px_var(--glow,white)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>
+                  {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}
+            </div>
+            <div className="flex items-center gap-0.5 rounded-full border border-white/10 p-0.5" role="group" aria-label="Jeito de ver a lista" data-testid="clientes-modo">
+              {([["cartoes", "Cartões", LayoutGrid], ["compacto", "Compacto", Rows3], ["quadro", "Quadro por situação", Columns3]] as const).map(([k, l, Ic]) => (
+                <button key={k} type="button" onClick={() => escolherModo(k)} aria-pressed={modo === k} aria-label={l} title={l} data-testid={`modo-${k}`} className={`grid h-7 w-7 place-items-center rounded-full transition duration-300 ${modo === k ? "bg-violet/25 text-violet shadow-[0_0_14px_-4px_var(--violet)]" : "text-muted-foreground hover:text-foreground"}`}><Ic size={13} /></button>))}
+            </div>
           </div>
         </div>
 
@@ -309,7 +324,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
               <div className="ex-card ex-glass absolute left-0 top-full z-30 mt-2 w-72 space-y-2 p-2.5" style={{ "--rail": "var(--emerald)" } as CSSProperties} data-testid="treinamento-opcoes">
                 <div className="space-y-0.5">
                   {([["falta", "Falta agendar", "text-amber"], ["aguardando", "Aguardando confirmação", "text-amber"], ["agendado", "Agendados", "text-cyan"], ["eu", "Feitos por mim", "text-emerald"], ["outros", "Feitos por outros", "text-violet"], ["semnome", "Feitos sem nome", "text-muted-foreground"]] as const).filter(([k]) => k !== "semnome" || treinoCount("semnome") > 0 || treino === "semnome").map(([k, l, cls]) => (
-                    <button key={k} onClick={() => { const on = treino === k; setTreino(on ? "todos" : k); if (!on) setAtencao("todos"); if (k !== "eu" && k !== "outros" && k !== "semnome") { setPeriodo("tudo"); setTreinoOpen(false); } }} aria-pressed={treino === k} data-testid={`treino-${k}`}
+                    <button key={k} onClick={() => { const on = treino === k; setTreino(on ? "todos" : k); if (!on) setVisao("todos"); if (k !== "eu" && k !== "outros" && k !== "semnome") { setPeriodo("tudo"); setTreinoOpen(false); } }} aria-pressed={treino === k} data-testid={`treino-${k}`}
                       className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-white/[0.06] ${treino === k ? `bg-white/10 ${cls}` : "text-muted-foreground hover:text-foreground"}`}><span>{l}</span><b className="tabular-nums">{treinoCount(k)}</b></button>))}
                 </div>
                 {(treino === "eu" || treino === "outros" || treino === "semnome") && (
@@ -358,7 +373,10 @@ export function ClientsView({ projectId }: { projectId: string }) {
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
         <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${""}`}>
           <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""} ${sel && !fichaFull ? "xl:mr-[calc(min(640px,48vw)+1rem)]" : ""}`} data-testid="clientes-lista">
-            {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" ? (
+            {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" && modo !== "cartoes" ? (() => {
+              const items: MiniItem[] = shown.map((c) => { const su = setupBy.get(c.id); return { id: c.id, name: c.name, initials: ini(c.name), photo: photos[c.id], color: `var(--${colorOf(c.id)})`, action: actionBy.get(c.id)!, pct: su && su.total > 0 ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, selected: selId === c.id }; });
+              return modo === "quadro" ? <ClientLanes items={items} onOpen={abrirCliente} /> : <ClientCompactList items={items} onOpen={abrirCliente} />;
+            })() : vista === "cards" ? (
               <Masonry cols={colunas} testId="clientes-cards">{shown.map((c, i) => {
                 const p = perClient(c.id), tone = colorOf(c.id), d = dueOf(c), nDocs = docs.filter((x) => x.clientId === c.id).length + (links[c.id]?.libDocs.length ?? 0);
                 return (
@@ -370,6 +388,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                           <div className="min-w-0 flex-1"><p className="truncate font-display text-base font-semibold">{c.name}</p><p className="truncate text-xs text-muted-foreground">{c.contactName || "sem contato"}{c.segment && ` · ${c.segment}`}</p><div className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusTag s={c.status} /><WhatsLink url={c.whatsappUrl} name={c.name} />{dossierName(c.dossierId) && <span className="tag !py-0.5 !text-[0.7rem]" style={tint("violet")}><Link2 size={9} className="mr-1 inline" />{dossierName(c.dossierId)}</span>}</div></div>
                           {(() => { const su = setupBy.get(c.id), pct = su ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, has = su ? su.total > 0 : taskProg(c.id).total > 0; return <span title={su ? `Implantação: ${su.finished} de ${su.total} etapas feitas` : has ? `${taskProg(c.id).done} de ${taskProg(c.id).total} tarefas feitas` : "Nenhuma tarefa criada para este cliente"} data-testid="cliente-progresso"><Ring pct={pct} color={cssColor(tone)} size={54} thickness={5}><span className="text-[0.62rem] font-semibold tabular-nums">{has ? `${pct}%` : "—"}</span></Ring></span>; })()}
                         </div>
+                        {actionBy.get(c.id) && <NextActionBar a={actionBy.get(c.id)!} onOpen={() => abrirCliente(c.id, actionBy.get(c.id)!.kind)} />}
                         {(() => {
                           const st = stats.get(c.id)!, sp = clientSteps(allTasks.filter((x) => !isFront(x)), c.id), frentes = allTasks.filter((x) => x.client_id === c.id && isFront(x));
                           const tone2 = sp.total === 0 ? "border-white/10 bg-white/[0.03]" : sp.current === 0 ? "border-emerald/50 bg-emerald/10" : st.overdue > 0 ? "border-rose-400/60 bg-rose-400/10" : "border-cyan/50 bg-cyan/10";
@@ -431,7 +450,7 @@ export function ClientsView({ projectId }: { projectId: string }) {
                                 const last = (l: Task[]) => [...l].sort((a, b) => (b.due_date ?? "").localeCompare(a.due_date ?? ""))[0];
                                 return ([["Treinamento concluído", last(fe.filter(isTr))], ["Reunião concluída", last(fe.filter((x) => !isTr(x)))]] as const).flatMap(([label, t]) => t ? [<p key={label} className="flex items-center gap-1.5 text-[0.7rem] font-medium text-emerald" data-testid="cliente-reuniao-concluida"><span className="grid h-4 w-4 place-items-center rounded-full bg-emerald/90 text-background"><Check size={10} strokeWidth={3} /></span>{label}{t.done_by && <span className="font-normal text-foreground/80">· por {t.done_by}</span>}{t.due_date && <span className="font-normal text-muted-foreground">· {dateBR(t.due_date)}</span>}</p>] : []);
                               })()}
-                              {!(compCat && allTasks.some((x) => x.client_id === c.id && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento/i.test(x.title)))) && <ClientTraining client={c} compId={compCat} waitingAt={waits.get(c.id) ?? null} />}
+                              {(() => { const su0 = setupBy.get(c.id); return !su0 || su0.total === 0 || su0.finished >= su0.total; })() && !(compCat && allTasks.some((x) => x.client_id === c.id && x.category_id === compCat && (turmaIds.has(x.id) || /treinamento/i.test(x.title)))) && <ClientTraining client={c} compId={compCat} waitingAt={waits.get(c.id) ?? null} />}
                               {st.total > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.68rem]">
                                 {st.overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 text-rose-300">{st.overdue} atrasada{st.overdue === 1 ? "" : "s"}</span>}
                                 {st.today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 text-amber">{st.today} hoje</span>}

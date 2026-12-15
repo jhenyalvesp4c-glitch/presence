@@ -39,7 +39,7 @@ describe("ClientTaskList", () => {
     expect(screen.getByTestId("espera-a")).toBeTruthy();
     expect(screen.queryByTestId("espera-b")).toBeNull();
     expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
-    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(4);
+    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("cliente-tarefas-mais"));
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(6);
   });

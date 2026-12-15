@@ -6,7 +6,7 @@ import { waitingInfo } from "@/lib/waiting";
 import type { Task } from "@/lib/types";
 
 const fmt = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const SHOW = 4;
+const SHOW = 2;
 
 /** Tarefas abertas do cliente, uma debaixo da outra. O círculo conclui; clicar no título abre a tarefa maior
  *  (aviso, espera pelo cliente, prazo). Só uma fica aberta por vez. */
