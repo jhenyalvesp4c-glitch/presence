@@ -1,0 +1,41 @@
+/** Selo da situação da tarefa ("de quem é a vez"): mostra, em uma palavra, se eu verifico, se falta enviar à equipe, se espero alguém ou se falta retornar ao cliente. Clicar abre o menu para mudar. */
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Check, ChevronDown, Clock, Eye, Send, Undo2, Users } from "lucide-react";
+import { toast } from "sonner";
+
+import { useStageActions } from "@/lib/data/tasks";
+import { STAGES, STAGE_BY_KEY, stageOf, type Stage } from "@/lib/task-stage";
+import type { Task } from "@/lib/types";
+
+const ICON: Record<Stage, typeof Eye> = { verificar: Eye, enviar: Send, equipe: Users, cliente: Clock, retornar: Undo2 };
+const glow = (tone: string) => ({ "--glow": `var(--${tone})` }) as CSSProperties;
+
+export function StageChip({ task }: { task: Pick<Task, "id" | "done" | "stage" | "waiting_since" | "waiting_days" | "waiting_note" | "waiting_kind" | "waiting_log"> }) {
+  const set = useStageActions(), [open, setOpen] = useState(false), ref = useRef<HTMLSpanElement>(null), cur = stageOf(task);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("pointerdown", h);
+    return () => window.removeEventListener("pointerdown", h);
+  }, [open]);
+  if (task.done) return null;
+  const pick = (to: Stage | null) => { setOpen(false); set.mutate({ id: task.id, to }, { onError: (e) => toast.error((e as Error).message) }); };
+  const s = cur ? STAGE_BY_KEY[cur] : null, Ic = cur ? ICON[cur] : null;
+  return (
+    <span ref={ref} className="relative inline-block" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s ? `Situação: ${s.label}. Mudar` : "Definir a situação da tarefa"} data-testid="situacao" data-stage={cur ?? ""} style={s ? glow(s.tone) : undefined}
+        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.62rem] font-semibold transition active:scale-95 ${s ? "border-[color-mix(in_oklab,var(--glow)_45%,transparent)] bg-[color-mix(in_oklab,var(--glow)_14%,transparent)] text-[var(--glow)]" : "border-dashed border-white/20 text-muted-foreground hover:text-foreground"}`}>
+        {Ic ? <Ic size={10} /> : null}{s ? s.label : "Situação"}<ChevronDown size={10} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div role="menu" data-testid="situacao-menu" className="absolute left-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border border-white/15 bg-[oklch(0.16_0.04_275)] p-1 shadow-xl" style={{ animation: "fin-rise .2s both" }}>
+          {STAGES.map((o) => { const I = ICON[o.key]; return (
+            <button key={o.key} type="button" role="menuitem" data-testid={`situacao-${o.key}`} onClick={() => pick(o.key)} style={glow(o.tone)} className="flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-white/[0.06]">
+              <I size={13} className="mt-0.5 shrink-0 text-[var(--glow)]" />
+              <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{o.label}</span><span className="block text-[0.62rem] text-muted-foreground">{o.hint}</span></span>
+              {cur === o.key && <Check size={12} className="mt-0.5 shrink-0 text-[var(--glow)]" />}
+            </button>); })}
+          {cur && <button type="button" role="menuitem" data-testid="situacao-limpar" onClick={() => pick(null)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[0.68rem] text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground">Tirar a situação</button>}
+        </div>)}
+    </span>);
+}

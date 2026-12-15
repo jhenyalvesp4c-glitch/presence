@@ -11,6 +11,7 @@ import { useMeeting } from "@/lib/data/meetings";
 import { toast } from "sonner";
 import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
+import { UserCheck } from "lucide-react";
 import { analysisToMarkdown } from "@/lib/meetings";
 import { LayoutDashboard, Columns3, Hourglass, Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
@@ -327,7 +328,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
             <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
-              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
+              {([["todos", "Todos", null, ""], ["hoje", "Hoje", CalendarClock, "amber"], ["minhavez", "Minha vez", UserCheck, "cyan"], ["aguardando", "Aguardando", Hourglass, "cyan"], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
                 <button key={k} onClick={() => setVisao(visao === k ? "todos" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
                   className={`group/v flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition duration-300 active:scale-95 ${visao === k ? "border-[color-mix(in_oklab,var(--glow,white)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow,white)_14%,transparent)] text-foreground shadow-[0_0_18px_-8px_var(--glow,white)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>
                   {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}

@@ -52,6 +52,8 @@ export type Task = {
   /** Quem se espera: o cliente ou a equipe. */
   waiting_kind?: "cliente" | "equipe" | null;
   waiting_log?: unknown;
+  /** De quem é a vez: eu verifico, preciso enviar à equipe ou falta retornar ao cliente. */
+  stage?: "verificar" | "enviar" | "retornar" | null;
 };
 
 export type RoutineItem = {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, Clock, ListChecks } from "lucide-react";
 import { CardNotes, StepDoneButton } from "@/components/ClientCardParts";
+import { StageChip } from "@/components/StageChip";
 import { WaitingPanel } from "@/components/WaitingPanel";
 import { waitingInfo } from "@/lib/waiting";
 import type { Task } from "@/lib/types";
@@ -38,6 +39,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                 <ChevronDown size={14} aria-hidden className={`mt-1 shrink-0 text-muted-foreground transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} />
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
+              <div className="px-3 pb-1.5"><StageChip task={t} /></div>
               {w.waiting && <div className="px-3 pb-2"><WaitingPanel task={t} compact /></div>}
               <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden">

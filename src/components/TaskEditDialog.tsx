@@ -35,7 +35,7 @@ export function TaskEditDialog({ task, categories, clients = [], people = [], sa
 
   // no body: dentro de um painel com vidro/transform o "fixed" ficaria preso ao painel e cortado
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4 backdrop-blur-sm" {...backdropProps(onClose)}>
+    <div className="fixed inset-0 z-[70] grid place-items-center bg-background/70 p-4 backdrop-blur-sm" {...backdropProps(onClose)}>
       <form onClick={(e) => e.stopPropagation()}
         onPaste={files.onPaste} onDrop={files.onDrop} onDragOver={files.onDragOver}
         onSubmit={async (e) => {

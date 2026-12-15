@@ -7,6 +7,7 @@ vi.mock("@/components/ClientCardParts", () => ({
   StepDoneButton: ({ taskId }: { taskId: string }) => <button data-testid={`concluir-${taskId}`} />,
 }));
 vi.mock("@/components/WaitingPanel", () => ({ WaitingPanel: ({ task }: { task: { id: string } }) => <div data-testid={`espera-${task.id}`} /> }));
+vi.mock("@/components/StageChip", () => ({ StageChip: ({ task }: { task: { id: string } }) => <span data-testid={`situacao-${task.id}`} /> }));
 import { ClientTaskList } from "@/components/ClientTaskList";
 
 const mk = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: `Tarefa ${id}`, description: null, category_id: null, priority: "media", due_date: null, due_time: null, done: false, done_at: null, position: 0, created_at: "2026-12-09T10:00:00Z", ...extra });

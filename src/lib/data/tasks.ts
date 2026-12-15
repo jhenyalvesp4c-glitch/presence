@@ -5,7 +5,7 @@ import type { Category, Color, Priority, Task } from "../types";
 import { must, supabase } from "./db";
 import { parseWaitingLog, type WaitingLog } from "../waiting";
 
-const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks, done_by, waiting_since, waiting_days, waiting_note, waiting_kind, waiting_log";
+const TASK_COLS = "id, title, description, description_at, category_id, priority, due_date, due_time, done, done_at, position, created_at, end_time, place, color, project_id, dossier_id, remind_before, client_id, attachments, client_order, person_id, sub_mode, subtasks, done_by, waiting_since, waiting_days, waiting_note, waiting_kind, waiting_log, stage";
 
 export function useCategories() {
   return useQuery({
@@ -54,6 +54,7 @@ export type NewTask = {
   waiting_note?: string | null;
   waiting_kind?: "cliente" | "equipe" | null;
   waiting_log?: unknown;
+  stage?: "verificar" | "enviar" | "retornar" | null;
 };
 
 /** Cria a tarefa no topo da lista manual (usado pela tela e pelo MCP). `extra` leva os campos novos (origem, vínculos). */
@@ -243,7 +244,7 @@ export async function addDemandAsTask(projectId: string, d: Demand): Promise<{ i
 export function useWaitingActions() {
   const invalidate = useInvalidate();
   const now = () => new Date().toISOString();
-  const read = async (id: string) => must(await supabase.from("tasks").select("description, waiting_log").eq("id", id).single()) as unknown as { description: string | null; waiting_log: unknown };
+  const read = async (id: string) => must(await supabase.from("tasks").select("description, waiting_log, waiting_kind").eq("id", id).single()) as unknown as { description: string | null; waiting_log: unknown; waiting_kind: string | null };
   const log = (cur: unknown, kind: WaitingLog["kind"], text: string): WaitingLog[] => [...parseWaitingLog(cur), { at: now(), kind, text: text.trim().slice(0, 500) }].slice(-50);
   const upd = async (id: string, patch: Record<string, unknown>) => { must(await supabase.from("tasks").update({ ...patch, updated_at: now() }).eq("id", id).select("id")); };
   return {
@@ -252,7 +253,12 @@ export function useWaitingActions() {
     /** "Cobrei": registra que você cobrou agora; o prazo da próxima cobrança conta daqui. */
     chase: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_log: log(r.waiting_log, "cobrou", "") }); }, onSuccess: invalidate }),
     /** "Cliente deu ok": encerra a espera e conclui a tarefa. */
-    ok: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "ok", ""), done: true, done_at: now() }); must(await supabase.from("schedule_items").update({ done: true }).eq("task_id", id).select("id")); }, onSuccess: invalidate }),
+    ok: useMutation({ mutationFn: async (id: string) => {
+      const r = await read(id);
+      // a equipe respondeu: a vez passa para mim (retornar ao cliente), a tarefa continua aberta
+      if (r.waiting_kind === "equipe") { await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "ok", ""), stage: "retornar" }); return; }
+      await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "ok", ""), stage: null, done: true, done_at: now() }); must(await supabase.from("schedule_items").update({ done: true }).eq("task_id", id).select("id"));
+    }, onSuccess: invalidate }),
     /** "Cliente tem dúvida": encerra a espera, deixa a tarefa aberta e guarda a dúvida no aviso. */
     doubt: useMutation({ mutationFn: async (v: { id: string; text: string }) => {
       const r = await read(v.id), d = new Date(), stamp = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, txt = v.text.trim();
@@ -262,4 +268,20 @@ export function useWaitingActions() {
     /** Tira a tarefa da espera sem concluir. */
     cancel: useMutation({ mutationFn: async (id: string) => { const r = await read(id); await upd(id, { waiting_since: null, waiting_days: null, waiting_kind: null, waiting_log: log(r.waiting_log, "cancelou", "") }); }, onSuccess: invalidate }),
   };
+}
+
+/** Muda de quem é a vez na tarefa. "Aguardando equipe/cliente" liga a espera (com cobrança); as outras desligam a espera. */
+export function useStageActions() {
+  const invalidate = useInvalidate();
+  const now = () => new Date().toISOString();
+  return useMutation({
+    mutationFn: async (v: { id: string; to: "verificar" | "enviar" | "equipe" | "cliente" | "retornar" | null }) => {
+      const cur = must(await supabase.from("tasks").select("waiting_log").eq("id", v.id).single()) as unknown as { waiting_log: unknown };
+      const off = { waiting_since: null, waiting_days: null, waiting_kind: null };
+      const wait = (kind: "equipe" | "cliente", text: string) => ({ stage: null, waiting_since: now(), waiting_days: null, waiting_kind: kind, waiting_note: text, waiting_log: [...parseWaitingLog(cur.waiting_log), { at: now(), kind: "resposta" as const, text }].slice(-50) });
+      const patch = v.to === "equipe" ? wait("equipe", "Enviei à equipe Aloha") : v.to === "cliente" ? wait("cliente", "Aguardando o cliente") : { ...off, stage: v.to };
+      must(await supabase.from("tasks").update({ ...patch, updated_at: now() }).eq("id", v.id).select("id"));
+    },
+    onSuccess: invalidate,
+  });
 }

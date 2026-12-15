@@ -1,12 +1,13 @@
 /** A "próxima ação" de cada cliente: uma frase só que responde "o que eu faço com este cliente agora?", e as visões da lista (Hoje, Implantando, Suporte, Aguardando, Em dia). */
+import { isMyTurn, stageOf } from "@/lib/task-stage";
 import { waitingInfo } from "@/lib/waiting";
 
 export type ActionKind = "atrasada" | "cobrar" | "hoje" | "implantar" | "aguardando" | "tarefa" | "emdia";
-export type Visao = "todos" | "hoje" | "implantando" | "suporte" | "aguardando" | "emdia";
-type Tk = { id: string; title: string; done: boolean; due_date?: string | null | undefined; waiting_since?: string | null | undefined; waiting_days?: number | null | undefined; waiting_note?: string | null | undefined; waiting_kind?: string | null | undefined; waiting_log?: unknown };
+export type Visao = "todos" | "hoje" | "minhavez" | "implantando" | "suporte" | "aguardando" | "emdia";
+type Tk = { id: string; title: string; done: boolean; due_date?: string | null | undefined; waiting_since?: string | null | undefined; waiting_days?: number | null | undefined; waiting_note?: string | null | undefined; waiting_kind?: string | null | undefined; waiting_log?: unknown; stage?: "verificar" | "enviar" | "retornar" | null | undefined };
 type Su = { total: number; finished: number; next: string | null; chase: { requested: boolean; due: boolean; kind: "cliente" | "equipe" } };
 export type NextAction = { kind: ActionKind; label: string; detail: string };
-export type Flags = { hoje: boolean; implantando: boolean; suporte: boolean; aguardando: boolean; emdia: boolean };
+export type Flags = { hoje: boolean; minhavez: boolean; implantando: boolean; suporte: boolean; aguardando: boolean; emdia: boolean };
 
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const whoOf = (k: string | null | undefined) => (k === "equipe" ? "equipe" : "cliente");
@@ -34,7 +35,8 @@ export function clientFlags(tasks: Tk[], setup: Su | undefined, todayIso: string
   const hoje = open.some((t) => !!t.due_date && t.due_date <= todayIso) || open.some((t) => waitingInfo(t, now).due) || (impl && setup!.chase.requested && setup!.chase.due);
   const aguardando = open.some((t) => waitingInfo(t, now).waiting) || (impl && setup!.chase.requested);
   const suporte = open.length > 0;
-  return { hoje, implantando: impl, suporte, aguardando, emdia: !hoje && !impl && !suporte };
+  const minhavez = open.some((t) => isMyTurn(stageOf(t, now)));
+  return { hoje, minhavez, implantando: impl, suporte, aguardando, emdia: !hoje && !impl && !suporte };
 }
 export const inVisao = (f: Flags, v: Visao): boolean => v === "todos" || f[v];
 
