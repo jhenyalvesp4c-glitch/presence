@@ -4,7 +4,7 @@ import { useRef, type CSSProperties, type ReactNode } from "react";
 
 /** Pseudo-aleatório estável (mesmas posições no servidor e no navegador). */
 const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const STARS = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i) * 100, y: rnd(i + 99) * 100, s: rnd(i + 7) * 1.8 + 0.6, d: rnd(i + 3) * 6, t: 3 + rnd(i + 5) * 5 }));
+const STARS = Array.from({ length: 36 }, (_, i) => ({ x: rnd(i) * 100, y: rnd(i + 99) * 100, s: rnd(i + 7) * 1.8 + 0.6, d: rnd(i + 3) * 6, t: 3 + rnd(i + 5) * 5 }));
 
 /** Fundo de "sala de controle": auroras, estrelas piscando, feixe de luz e grade em perspectiva. */
 /** Fundo vivo do CRM. Com `contained`, vira um painel opaco dentro do pai (ex.: ficha lateral), sem deixar ver o que está atrás. */

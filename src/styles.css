@@ -464,7 +464,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 @keyframes fin-bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes fin-pop { 0% { transform: scale(.85); opacity: 0; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes fin-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-6px) rotate(.6deg); } }
-@keyframes fin-aurora { 0%,100% { transform: translate3d(-6%, -4%, 0) scale(1); } 50% { transform: translate3d(6%, 5%, 0) scale(1.18); } }
+/* só desliza (sem escalar): escalar uma camada desfocada obriga a refazer o desfoque a cada quadro */
+@keyframes fin-aurora { 0%,100% { transform: translate3d(-6%, -4%, 0); } 50% { transform: translate3d(6%, 5%, 0); } }
 @keyframes fin-sheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(230%) skewX(-18deg); } }
 @keyframes fin-slide { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
 @keyframes fin-slide-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
@@ -505,7 +506,6 @@ html, body { max-width: 100%; overflow-x: clip; }
   transform: perspective(520px) rotateX(62deg);
   transform-origin: 50% 0;
   mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 55%, transparent);
-  animation: fin-grid 4s linear infinite;
 }
 /* Pontinhos de grade bem sutis dentro de painéis. */
 @utility fin-dots {
@@ -953,3 +953,19 @@ html[data-lock="1"] { height: 100%; overflow-x: hidden; }
 /* Ficha do cliente: entra deslizando pela direita, como uma aba lateral. */
 @keyframes ficha-slide { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { @keyframes ficha-slide { from { opacity: 0; } to { opacity: 1; } } }
+
+/* ---------- Desempenho ----------
+   O desfoque do que fica atrás (backdrop-filter) é o efeito mais caro: o navegador refaz o desfoque a cada
+   quadro, em cada cartão e em cada janela, e ainda mais com cartões inclinando em 3D. Foi desligado em tudo;
+   o vidro continua transparente, com reflexo e borda de luz. */
+.glass, .glass-h, .glass-clear, .glass-clear .accent-card, .glass-clear .glass, .ex-card, .ex-glass,
+.ds-button-glass, .ds-card-info, .ds-glass-sample, .ds-sidebar, .cf-id.ds-hologram, .cf-input,
+[class*="backdrop-blur"], [data-sonner-toast] {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+/* o vidro sem desfoque fica mais legível com um fundo um pouco mais escuro por baixo */
+.glass, .glass-h { background-color: color-mix(in oklab, oklch(0.16 0.035 262) 62%, transparent); }
+.ex-card:not(.ex-glass) { background-color: rgba(8, 10, 26, .42); }
+/* borda de luz girando: parada, e só gira quando o mouse passa (eram 16 bordas refazendo a cada quadro) */
+.fin-frame::before { animation-play-state: paused; }
+.fin-frame:hover::before { animation-play-state: running; }
