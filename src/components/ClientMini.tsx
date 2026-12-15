@@ -1,6 +1,6 @@
 /** Peças da lista de clientes que mostram só o essencial: a barra de "próxima ação", a linha compacta e o quadro por situação. */
-import type { CSSProperties } from "react";
-import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, Hourglass, ListChecks, Rocket, type LucideIcon } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, ChevronDown, Hourglass, ListChecks, Rocket, type LucideIcon } from "lucide-react";
 
 import { Ring } from "@/components/finance/charts";
 import { ACTION_TITLE, ACTION_TONE, type ActionKind, type NextAction } from "@/lib/next-action";
@@ -73,5 +73,41 @@ export function ClientLanes({ items, onOpen }: { items: MiniItem[]; onOpen: (id:
           </header>
           {list.length === 0 ? <p className="px-2 py-4 text-center text-[0.7rem] text-muted-foreground/70">Nada aqui</p> : list.map((it, i) => <ClientMini key={it.id} it={it} onOpen={onOpen} i={i} />)}
         </section>); })}
+    </div>);
+}
+
+const BLOCKS: { id: string; title: string; hint: string; kinds: ActionKind[]; tone: string; Icon: LucideIcon; fold?: boolean }[] = [
+  { id: "agora", title: "Agora", hint: "atrasado, vence hoje ou hora de cobrar", kinds: ["atrasada", "cobrar", "hoje"], tone: "amber", Icon: CalendarClock },
+  { id: "esperando", title: "Esperando", hint: "cliente ou equipe ainda vai responder", kinds: ["aguardando"], tone: "cyan", Icon: Hourglass },
+  { id: "implantando", title: "Implantando", hint: "etapa atual de cada implantação", kinds: ["implantar"], tone: "violet", Icon: Rocket },
+  { id: "suporte", title: "Suporte e tarefas", hint: "pedidos abertos, sem prazo apertado", kinds: ["tarefa"], tone: "pink", Icon: ListChecks },
+  { id: "emdia", title: "Em dia", hint: "sem nenhuma pendência", kinds: ["emdia"], tone: "emerald", Icon: CheckCircle2, fold: true },
+];
+/** Painel: uma seção por situação, em ordem de urgência. Responde "o que eu faço agora?" sem abrir cliente nenhum. */
+export function ClientPanel({ items, onOpen }: { items: MiniItem[]; onOpen: (id: string, kind: ActionKind) => void }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  return (
+    <div className="grid gap-4" data-testid="clientes-painel">
+      {BLOCKS.map((b, bi) => {
+        const list = items.filter((x) => b.kinds.includes(x.action.kind));
+        if (list.length === 0 && b.id !== "agora") return null;
+        const folded = !!b.fold && !open[b.id];
+        return (
+          <section key={b.id} data-testid={`bloco-${b.id}`} className="ex-card ex-glass relative overflow-hidden rounded-3xl border border-white/[0.08] p-4 backdrop-blur-sm" style={{ ...glow(b.tone), animation: `fin-rise .5s ${bi * 0.07}s both` }}>
+            <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full opacity-[0.14] blur-3xl" style={{ background: "var(--glow)" }} />
+            <header className="relative flex items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl" style={{ background: "color-mix(in oklab, var(--glow) 18%, transparent)", color: "var(--glow)", boxShadow: "0 0 18px -6px var(--glow)" }}><b.Icon size={16} /></span>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--glow)" }}>{b.title}</h3>
+                <p className="truncate text-[0.7rem] text-muted-foreground">{b.hint}</p>
+              </div>
+              <span className="font-display text-2xl font-semibold tabular-nums" style={{ color: list.length ? "var(--glow)" : undefined }}>{list.length}</span>
+              {b.fold && <button type="button" onClick={() => setOpen((o) => ({ ...o, [b.id]: !o[b.id] }))} aria-expanded={!folded} aria-label={folded ? "Mostrar" : "Esconder"} className="grid h-7 w-7 place-items-center rounded-full border border-white/10 text-muted-foreground transition hover:text-foreground"><ChevronDown size={14} className={`transition-transform duration-300 ${folded ? "" : "rotate-180"}`} /></button>}
+            </header>
+            {!folded && (list.length === 0
+              ? <p className="relative mt-3 rounded-2xl border border-dashed border-white/10 px-3 py-4 text-center text-[0.74rem] text-muted-foreground/80">Nada urgente agora. Bom sinal.</p>
+              : <div className="relative mt-3 grid gap-2 md:grid-cols-2">{list.map((it, i) => <ClientMini key={it.id} it={it} onOpen={onOpen} i={i} />)}</div>)}
+          </section>);
+      })}
     </div>);
 }

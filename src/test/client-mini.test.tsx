@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ClientCompactList, ClientLanes, NextActionBar, type MiniItem } from "@/components/ClientMini";
+import { ClientCompactList, ClientLanes, ClientPanel, NextActionBar, type MiniItem } from "@/components/ClientMini";
 
 const item = (id: string, kind: MiniItem["action"]["kind"], over: Partial<MiniItem> = {}): MiniItem => ({ id, name: `Cliente ${id}`, initials: "CL", color: "var(--violet)", action: { kind, label: `Fazer ${id}`, detail: "detalhe" }, pct: 40, selected: false, ...over });
 
@@ -37,5 +37,34 @@ describe("lista compacta e quadro", () => {
   it("coluna vazia diz que não há nada", () => {
     render(<ClientLanes items={[item("a", "tarefa")]} onOpen={() => undefined} />);
     expect(screen.getByTestId("coluna-implantar").textContent).toContain("Nada aqui");
+  });
+});
+
+describe("painel por situação", () => {
+  const items = [item("a", "atrasada"), item("f", "hoje"), item("c", "aguardando"), item("b", "implantar"), item("d", "tarefa"), item("e", "emdia")];
+  it("agrupa em blocos por urgência e mostra a contagem", () => {
+    render(<ClientPanel items={items} onOpen={() => undefined} />);
+    expect(screen.getByTestId("bloco-agora").textContent).toContain("Cliente a");
+    expect(screen.getByTestId("bloco-agora").textContent).toContain("Cliente f");
+    expect(screen.getByTestId("bloco-esperando").textContent).toContain("Cliente c");
+    expect(screen.getByTestId("bloco-implantando").textContent).toContain("Cliente b");
+    expect(screen.getByTestId("bloco-suporte").textContent).toContain("Cliente d");
+  });
+  it("Em dia começa recolhido e abre ao clicar", () => {
+    render(<ClientPanel items={items} onOpen={() => undefined} />);
+    expect(screen.queryByTestId("cliente-e")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Mostrar"));
+    expect(screen.getByTestId("cliente-e")).toBeTruthy();
+  });
+  it("sem urgências, o bloco Agora diz que está tudo bem e os blocos vazios somem", () => {
+    render(<ClientPanel items={[item("d", "tarefa")]} onOpen={() => undefined} />);
+    expect(screen.getByTestId("bloco-agora").textContent).toContain("Nada urgente");
+    expect(screen.queryByTestId("bloco-esperando")).toBeNull();
+  });
+  it("abre o cliente com o tipo da ação", () => {
+    const onOpen = vi.fn();
+    render(<ClientPanel items={items} onOpen={onOpen} />);
+    fireEvent.click(screen.getByTestId("cliente-b"));
+    expect(onOpen).toHaveBeenCalledWith("b", "implantar");
   });
 });
