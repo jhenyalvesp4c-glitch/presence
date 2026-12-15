@@ -48,9 +48,40 @@ describe("quadro de horários de reunião", () => {
     reqs = [r({})];
     mount();
     fireEvent.click(screen.getByText("Perguntei à equipe"));
+    fireEvent.change(screen.getByLabelText("Horário"), { target: { value: "16:30" } });
+    fireEvent.submit(screen.getByTestId("form-horario"));
     expect(save).toHaveBeenCalledTimes(1);
     const arg = save.mock.calls[0]![0] as MeetReq;
-    expect(arg.status).toBe("equipe"); expect(arg.chaseMin).toBe(30); expect(typeof arg.askedAt).toBe("string");
+    expect(arg.status).toBe("equipe"); expect(arg.chaseMin).toBe(30); expect(typeof arg.askedAt).toBe("string"); expect(arg.time).toBe("16:30");
+  });
+  it("mostra o horário discutido e a observação do pedido", () => {
+    reqs = [r({ status: "cliente", time: "14:00", notes: "Deyvi propôs 14:00" })];
+    mount();
+    expect(screen.getByTestId("horario-discutido").textContent).toContain("14h");
+    expect(screen.getByTestId("horario-discutido").textContent).toContain("perguntei ao cliente");
+    expect(screen.getByTestId("observacao").textContent).toContain("Deyvi propôs 14:00");
+  });
+  it("sem horário discutido avisa que ainda não tem", () => {
+    reqs = [r({ status: "equipe", time: null })];
+    mount();
+    expect(screen.getByTestId("horario-discutido").textContent).toContain("ainda sem horário");
+  });
+  it("confirmar com horário e dia já definidos marca na hora", () => {
+    reqs = [r({ status: "equipe", time: "15:00" })];
+    mount();
+    fireEvent.click(screen.getByTestId("confirmar"));
+    expect(screen.queryByTestId("form-horario")).toBeNull();
+    expect((save.mock.calls[0]![0] as MeetReq).status).toBe("confirmada");
+  });
+  it("confirmar sem horário pergunta qual ficou combinado e grava", () => {
+    reqs = [r({ status: "equipe", time: null })];
+    mount();
+    fireEvent.click(screen.getByTestId("confirmar"));
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Horário"), { target: { value: "09:30" } });
+    fireEvent.submit(screen.getByTestId("form-horario"));
+    const arg = save.mock.calls[0]![0] as MeetReq;
+    expect(arg.status).toBe("confirmada"); expect(arg.time).toBe("09:30"); expect(arg.askedAt).toBeNull();
   });
   it("não deu: registra a tentativa e deixa para remarcar", () => {
     reqs = [r({})];

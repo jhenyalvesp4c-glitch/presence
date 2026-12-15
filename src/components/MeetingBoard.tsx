@@ -1,7 +1,7 @@
 /** Horários de reunião: onde organizar os pedidos de reunião dos clientes, as tentativas de horário e a agenda ocupada da equipe. */
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarClock, CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, History, Hourglass, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Copy, History, Hourglass, Pencil, Plus, StickyNote, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { copyText } from "@/lib/clipboard";
@@ -102,7 +102,15 @@ function ReqCard({ r, all, busy, today, nowMs, onEdit, onPatch, onFail, onCopy, 
   onCopy: (k: MsgKind) => void; onDelete: () => void; onCalendar?: (() => void) | undefined;
 }) {
   const st = STATUS[r.status], cf = conflictsFor(r, all, busy), ci = chaseInfo(r, nowMs), [failing, setFailing] = useState(false), [note, setNote] = useState(""), [nd, setNd] = useState(r.date ?? ""), [nt, setNt] = useState(""), [hist, setHist] = useState(false);
-  const ask = (s: "equipe" | "cliente") => onPatch({ status: s, askedAt: new Date().toISOString(), chaseMin: r.chaseMin ?? 30 });
+  const [ask, setAsk] = useState<null | "equipe" | "cliente" | "confirmada">(null), [at, setAt] = useState(r.time ?? ""), [ad, setAd] = useState(r.date ?? today);
+  const openAsk = (k: "equipe" | "cliente" | "confirmada") => { setAt(r.time ?? ""); setAd(r.date ?? today); setAsk(k); };
+  const saveAsk = (e: FormEvent) => {
+    e.preventDefault(); if (!ask) return;
+    const time = at || null, date = ad || null;
+    if (ask === "confirmada") onPatch({ status: "confirmada", askedAt: null, chaseMin: null, time, date });
+    else onPatch({ status: ask, askedAt: new Date().toISOString(), chaseMin: r.chaseMin ?? 30, time: time ?? r.time, date: date ?? r.date });
+    setAsk(null);
+  };
   const act = "rounded-full border border-white/12 px-2.5 py-1 text-[0.68rem] font-medium text-muted-foreground transition hover:border-[var(--glow)] hover:text-foreground active:scale-95";
   return (
     <article data-testid={`pedido-${r.id}`} data-status={r.status} style={glow(st.tone)} className={`relative overflow-hidden rounded-2xl border bg-white/[0.03] p-3 ${isActive(r.status) && !r.date ? "border-dashed" : ""} ${ci.due ? "border-destructive/60" : "border-white/10"} ${r.status === "desistiu" ? "opacity-60" : ""}`}>
@@ -116,15 +124,33 @@ function ReqCard({ r, all, busy, today, nowMs, onEdit, onPatch, onFail, onCopy, 
         <button type="button" onClick={onEdit} aria-label="Editar pedido" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"><Pencil size={12} /></button>
       </div>
       {(cf.busy || cf.other) && <p className="mt-2 flex items-center gap-1.5 pl-1 text-[0.68rem] text-amber" data-testid="conflito"><AlertTriangle size={12} /> {cf.busy ? `Choca com a equipe (${spoken(cf.busy.start)}–${spoken(cf.busy.end)})` : `Choca com ${cf.other!.clientName || "outro pedido"} (${spoken(cf.other!.time!)})`}</p>}
+      {r.notes && <p className="mt-2 flex items-start gap-1.5 pl-1 text-[0.7rem] leading-snug text-muted-foreground" data-testid="observacao"><StickyNote size={12} className="mt-0.5 shrink-0" /><span className="min-w-0">{r.notes}</span></p>}
+      {(r.status === "equipe" || r.status === "cliente") && (
+        <button type="button" onClick={() => openAsk(r.status as "equipe" | "cliente")} data-testid="horario-discutido" className="mt-2 flex w-[calc(100%-0.25rem)] items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-2.5 py-1.5 text-left text-[0.72rem] transition hover:border-[var(--glow)] active:scale-[0.99]">
+          <Clock size={12} className="shrink-0 text-[var(--glow)]" />
+          <span className="text-muted-foreground">Horário discutido</span>
+          {r.time ? <span className="font-mono font-semibold tabular-nums text-[var(--glow)]">{spoken(r.time)}{r.date ? ` · ${dayWord(r.date, today)}` : ""}</span> : <span className="text-amber">ainda sem horário</span>}
+          <span className="ml-auto truncate text-muted-foreground">{r.status === "equipe" ? "perguntei à equipe" : "perguntei ao cliente"}</span>
+        </button>)}
+      {ask && (
+        <form onSubmit={saveAsk} data-testid="form-horario" className="mt-2 space-y-2 rounded-xl border border-white/10 bg-black/20 p-2.5">
+          <p className="text-[0.7rem] text-muted-foreground">{ask === "confirmada" ? "Qual horário ficou confirmado?" : ask === "equipe" ? "Que horário você propôs à equipe?" : "Que horário você propôs ao cliente?"}</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input type="date" value={ad} onChange={(e) => setAd(e.target.value)} aria-label="Dia" className="rounded-lg border border-white/10 bg-transparent px-2 py-1" />
+            <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Horário" required={ask === "confirmada"} autoFocus className="rounded-lg border border-white/10 bg-transparent px-2 py-1" />
+            <button type="button" onClick={() => setAsk(null)} className="ml-auto rounded-full px-2.5 py-1 text-muted-foreground hover:text-foreground">Cancelar</button>
+            <button type="submit" data-testid="salvar-horario" className="rounded-full bg-gradient-brand px-3 py-1 font-semibold text-primary-foreground">{ask === "confirmada" ? "Confirmar" : "Salvar"}</button>
+          </div>
+        </form>)}
       {ci.waiting && <p className={`mt-2 flex flex-wrap items-center gap-2 pl-1 text-[0.68rem] ${ci.due ? "text-destructive" : "text-muted-foreground"}`} data-testid="cobranca"><span className={`h-1.5 w-1.5 rounded-full bg-current ${ci.due ? "animate-pulse" : ""}`} />{ci.label}{ci.due ? " · hora de cobrar" : ""}
         <label className="ml-auto flex items-center gap-1">cobrar em<select value={r.chaseMin ?? ""} onChange={(e) => onPatch({ chaseMin: e.target.value ? Number(e.target.value) : null })} aria-label="Cobrar em quantos minutos" className="rounded-md border border-white/10 bg-transparent px-1 py-0.5 text-[0.68rem]"><option value="">não</option>{CHASE_OPTIONS.map((m) => <option key={m} value={m}>{m} min</option>)}</select></label></p>}
       {r.attempts.length > 0 && <button type="button" onClick={() => setHist((v) => !v)} className="mt-2 flex items-center gap-1.5 pl-1 text-[0.68rem] text-muted-foreground hover:text-foreground"><History size={12} /> {r.attempts.length} {r.attempts.length === 1 ? "tentativa" : "tentativas"} anteriores</button>}
       {hist && <ul className="mt-1 space-y-0.5 pl-1 text-[0.68rem] text-muted-foreground" data-testid="tentativas">{r.attempts.map((a, i) => <li key={i}>· {a.time ? spoken(a.time) : "sem hora"}{a.date ? ` (${a.date.slice(8, 10)}/${a.date.slice(5, 7)})` : ""}: {a.note || "não deu"} <span className="opacity-60">{a.at ? ago(Math.max(0, Math.floor((nowMs - new Date(a.at).getTime()) / 60000))) : ""}</span></li>)}</ul>}
       {isActive(r.status) || r.status === "remarcar" ? (
         <div className="mt-2.5 flex flex-wrap gap-1.5 pl-1">
-          {r.status !== "equipe" && r.status !== "confirmada" && <button type="button" className={act} onClick={() => ask("equipe")}>Perguntei à equipe</button>}
-          {r.status !== "cliente" && r.status !== "confirmada" && <button type="button" className={act} onClick={() => ask("cliente")}>Perguntei ao cliente</button>}
-          {r.status !== "confirmada" && <button type="button" className={`${act} !border-emerald/50 !text-emerald`} onClick={() => onPatch({ status: "confirmada", askedAt: null, chaseMin: null })} data-testid="confirmar"><Check size={11} className="mr-1 inline" />Confirmada</button>}
+          {r.status !== "equipe" && r.status !== "confirmada" && <button type="button" className={act} onClick={() => openAsk("equipe")} data-testid="perguntei-equipe">Perguntei à equipe</button>}
+          {r.status !== "cliente" && r.status !== "confirmada" && <button type="button" className={act} onClick={() => openAsk("cliente")} data-testid="perguntei-cliente">Perguntei ao cliente</button>}
+          {r.status !== "confirmada" && <button type="button" className={`${act} !border-emerald/50 !text-emerald`} onClick={() => (r.time && r.date ? onPatch({ status: "confirmada", askedAt: null, chaseMin: null }) : openAsk("confirmada"))} data-testid="confirmar"><Check size={11} className="mr-1 inline" />Confirmada</button>}
           {r.status !== "remarcar" && <button type="button" className={act} onClick={() => setFailing((v) => !v)} data-testid="nao-deu">Não deu</button>}
           <button type="button" className={act} onClick={() => onPatch({ status: "desistiu", askedAt: null, chaseMin: null })}>Desistiu</button>
           {r.status === "confirmada" && <button type="button" className={act} onClick={() => onPatch({ status: "feita" })}>Feita</button>}
