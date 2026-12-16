@@ -75,7 +75,7 @@ export function ClientFlow({ tasks, clients, onOpen, todayIso, now = Date.now() 
         {COLS.map((col) => {
           const list = by[col.id], shown = col.id === "feitas" && !allDone ? list.slice(0, SHOW_DONE) : list;
           return (
-            <section key={col.id} data-testid={`fluxo-${col.id}`} style={glow(col.tone)} className="flex w-[17.5rem] shrink-0 flex-col gap-2 rounded-3xl border border-[color-mix(in_oklab,var(--glow)_22%,transparent)] bg-[color-mix(in_oklab,var(--glow)_5%,transparent)] p-2.5">
+            <section key={col.id} data-testid={`fluxo-${col.id}`} style={glow(col.tone)} className="flex max-h-[calc(100vh-16rem)] min-h-[14rem] w-[17.5rem] shrink-0 flex-col gap-2 rounded-3xl border border-[color-mix(in_oklab,var(--glow)_22%,transparent)] bg-[color-mix(in_oklab,var(--glow)_5%,transparent)] p-2.5">
               <header className="px-1.5 pt-0.5">
                 <div className="flex items-center gap-2">
                   <span className="grid h-6 w-6 place-items-center rounded-full text-[var(--glow)]" style={{ background: "color-mix(in oklab, var(--glow) 18%, transparent)" }}><col.Icon size={12} /></span>
@@ -84,6 +84,7 @@ export function ClientFlow({ tasks, clients, onOpen, todayIso, now = Date.now() 
                 </div>
                 <p className="mt-1 text-[0.64rem] leading-snug text-muted-foreground">{col.hint}</p>
               </header>
+              <div className="-mr-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pr-1 scroll-thin" data-testid={`fluxo-lista-${col.id}`}>
               {shown.length === 0 ? <p className="px-2 py-5 text-center text-[0.7rem] text-muted-foreground/70">Nada aqui</p> : shown.map((t, i) => {
                 const late = !t.done && !!t.due_date && t.due_date < todayIso, p = PRIO[t.priority] ?? PRIO["media"]!;
                 const when = t.done ? `concluída ${ago(t.done_at, now)}` : col.id === "equipe" || col.id === "cliente" ? ago(t.waiting_since, now) : `criada ${ago(t.created_at, now)}`;
@@ -104,6 +105,7 @@ export function ClientFlow({ tasks, clients, onOpen, todayIso, now = Date.now() 
                   </article>);
               })}
               {col.id === "feitas" && list.length > SHOW_DONE && <button type="button" onClick={() => setAllDone((v) => !v)} data-testid="fluxo-ver-mais" className="rounded-xl px-2 py-1.5 text-[0.7rem] text-muted-foreground transition hover:text-foreground">{allDone ? "Mostrar menos" : `Ver mais (${list.length - SHOW_DONE})`}</button>}
+              </div>
             </section>);
         })}
       </div>
