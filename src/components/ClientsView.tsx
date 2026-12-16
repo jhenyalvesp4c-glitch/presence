@@ -13,7 +13,7 @@ import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSqu
 import { copyText } from "@/lib/clipboard";
 import { UserCheck } from "lucide-react";
 import { analysisToMarkdown } from "@/lib/meetings";
-import { LayoutDashboard, Columns3, Hourglass, Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
+import { Workflow, LayoutDashboard, Columns3, Hourglass, Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { motion } from "motion/react";
@@ -73,6 +73,7 @@ import { useTrainingWaits } from "@/lib/data/training-wait";
 import { addChase, followFinishStep, followMarkToday, followStartStep, receiveStep, removeChase, requestStep, setChaseMsg, setStepNote, setWaitReason, undoRequest } from "@/lib/data/client-setup";
 import { FollowStrip } from "@/components/FollowStrip";
 import { WaitingPanel } from "@/components/WaitingPanel";
+import { ClientFlow } from "@/components/ClientFlow";
 import { QuickWait } from "@/components/StageChip";
 import { WaitPicker, emptyWait, waitFields, type WaitDraft } from "@/components/WaitPicker";
 import { keepPlace, restorePlace } from "@/lib/reload-state";
@@ -153,7 +154,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const waits = useTrainingWaits().data ?? new Map<string, string>();
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
-  const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("aresolver"), [modo, setModo] = useState<"painel" | "cartoes" | "compacto" | "quadro">("painel"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
+  const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("aresolver"), [modo, setModo] = useState<"painel" | "cartoes" | "compacto" | "quadro" | "fluxo">("painel"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
   const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const stats = useMemo(() => new Map(clients.map((c) => [c.id, clientTaskStats(allTasks, c.id, hoje)] as const)), [clients, allTasks, hoje]);
@@ -168,14 +169,14 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   const actionBy = useMemo(() => new Map(clients.map((c) => { const mine = allTasks.filter((x) => x.client_id === c.id && !isFront(x)), su = setupBy.get(c.id); return [c.id, nextAction(mine, su, hoje, nowMs)] as const; })), [clients, allTasks, setupBy, hoje, nowMs]);
   const flagsBy = useMemo(() => new Map(clients.map((c) => [c.id, clientFlags(allTasks.filter((x) => x.client_id === c.id), setupBy.get(c.id), hoje, nowMs)] as const)), [clients, allTasks, setupBy, hoje, nowMs]);
   const visaoCount = (v: Visao) => baseList(filtro, v === "emdia").filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
-  useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "painel" || m === "compacto" || m === "quadro" || m === "cartoes") setModo(m); } catch { /* sem armazenamento */ } }, []);
+  useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "painel" || m === "compacto" || m === "quadro" || m === "cartoes" || m === "fluxo") setModo(m); } catch { /* sem armazenamento */ } }, []);
   const [area, setArea] = useState<ClientArea>("suporte");
   useEffect(() => { try { const a = localStorage.getItem("orion.clientes.area"); if (a === "suporte" || a === "implantacao") setArea(a); } catch { /* sem armazenamento */ } }, []);
   const escolherArea = (a: ClientArea) => { setArea(a); try { localStorage.setItem("orion.clientes.area", a); } catch { /* sem armazenamento */ } };
   const implementing = (id: string) => { const su = setupBy.get(id); return !!su && su.total > 0 && su.finished < su.total; };
   /** Implantação: só quem está implantando. Suporte: todos, menos quem só está implantando e não tem tarefa aberta. */
   const inArea = (id: string, a: ClientArea) => clientInArea(a, implementing(id), stats.get(id)?.pending ?? 0, !!q.trim() || visao === "emdia");
-  const escolherModo = (m: "painel" | "cartoes" | "compacto" | "quadro") => { setModo(m); try { localStorage.setItem("orion.clientes.modo", m); } catch { /* sem armazenamento */ } };
+  const escolherModo = (m: "painel" | "cartoes" | "compacto" | "quadro" | "fluxo") => { setModo(m); try { localStorage.setItem("orion.clientes.modo", m); } catch { /* sem armazenamento */ } };
   const abrirCliente = (id: string, kind: ActionKind) => { setSelId(id); setTab(kind === "implantar" ? "imp" : "tar"); };
   // quem já apareceu neste filtro continua aparecendo (mesmo depois de concluir a última tarefa) até recarregar a página ou trocar o filtro: nada some nem sobe sozinho
   const latch = useRef<{ f: string; ids: Set<string> }>({ f: "", ids: new Set() });
@@ -335,7 +336,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                   {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}
             </div>
             <div className="flex items-center gap-0.5 rounded-full border border-white/10 p-0.5" role="group" aria-label="Jeito de ver a lista" data-testid="clientes-modo">
-              {([["painel", "Painel por situação", LayoutDashboard], ["cartoes", "Cartões", LayoutGrid], ["compacto", "Compacto", Rows3], ["quadro", "Quadro por situação", Columns3]] as const).map(([k, l, Ic]) => (
+              {([["painel", "Painel por situação", LayoutDashboard], ["cartoes", "Cartões", LayoutGrid], ["compacto", "Compacto", Rows3], ["quadro", "Quadro por situação", Columns3], ["fluxo", "Fluxo de atendimento", Workflow]] as const).map(([k, l, Ic]) => (
                 <button key={k} type="button" onClick={() => escolherModo(k)} aria-pressed={modo === k} aria-label={l} title={l} data-testid={`modo-${k}`} className={`grid h-7 w-7 place-items-center rounded-full transition duration-300 ${modo === k ? "bg-violet/25 text-violet shadow-[0_0_14px_-4px_var(--violet)]" : "text-muted-foreground hover:text-foreground"}`}><Ic size={13} /></button>))}
             </div>
           </div>
@@ -404,7 +405,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
         {padrao && <DefaultTasksDialog clientIds={clients.map((c) => c.id)} projectId={projectId} onClose={() => setPadrao(false)} />}
         <div className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${""}`}>
           <section className={`${vista === "cards" ? "min-w-0" : "glass min-w-0 overflow-hidden rounded-3xl animate-rise"} ${sel && fichaFull ? "xl:hidden" : ""} ${sel && !fichaFull ? "xl:mr-[calc(min(640px,48vw)+1rem)]" : ""}`} data-testid="clientes-lista">
-            {shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" && modo !== "cartoes" ? (() => {
+            {vista === "cards" && modo === "fluxo" ? <ClientFlow tasks={allTasks} clients={clients} todayIso={hoje} now={nowMs} onOpen={(id) => abrirCliente(id, "tarefa")} /> : shown.length === 0 ? <p className="glass rounded-3xl p-8 text-center text-sm text-muted-foreground">Nenhum cliente com esse filtro.</p> : vista === "cards" && modo !== "cartoes" ? (() => {
               const items: MiniItem[] = shown.map((c) => { const su = setupBy.get(c.id); return { id: c.id, name: c.name, initials: ini(c.name), photo: photos[c.id], color: `var(--${colorOf(c.id)})`, action: area === "implantacao" && su && su.total > 0 && su.finished < su.total && su.next ? { kind: "implantar" as const, label: su.next, detail: su.chase.requested ? `aguardando ${su.chase.kind} · etapa ${su.finished + 1} de ${su.total}` : `etapa ${su.finished + 1} de ${su.total}` } as NonNullable<ReturnType<typeof actionBy.get>> : actionBy.get(c.id)!, pct: area === "implantacao" && su && su.total > 0 ? Math.round((su.finished / Math.max(su.total, 1)) * 100) : taskProg(c.id).pct, selected: selId === c.id, impl: su && su.total > 0 && su.finished < su.total && su.next ? { kind: "implantar" as const, label: su.next, detail: su.chase.requested ? `aguardando ${su.chase.kind} · etapa ${su.finished + 1} de ${su.total}` : `etapa ${su.finished + 1} de ${su.total}` } : undefined }; });
               return modo === "painel" ? <ClientPanel items={items} onOpen={abrirCliente} /> : modo === "quadro" ? <ClientLanes items={items} onOpen={abrirCliente} /> : <ClientCompactList items={items} onOpen={abrirCliente} />;
             })() : vista === "cards" ? (
