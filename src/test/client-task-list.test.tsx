@@ -41,7 +41,6 @@ describe("ClientTaskList", () => {
     expect(screen.queryByTestId("aguardando")).toBeNull();
     expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(6);
-    expect(screen.getByTestId("cliente-tarefas-rolagem").className).toMatch(/max-h-/);
   });
 });
 

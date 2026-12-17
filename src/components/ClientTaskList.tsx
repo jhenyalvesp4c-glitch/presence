@@ -20,7 +20,7 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
         {overdue > 0 && <span className="rounded-full bg-rose-400/20 px-2 py-0.5 normal-case tracking-normal text-rose-300">{overdue} {overdue === 1 ? "atrasada" : "atrasadas"}</span>}
         {today > 0 && <span className="rounded-full bg-amber/20 px-2 py-0.5 normal-case tracking-normal text-amber">{today} para hoje</span>}
       </p>
-      <ul data-testid="cliente-tarefas-rolagem" className="scroll-thin mt-1 max-h-[17rem] divide-y divide-white/[0.06] overflow-y-auto overscroll-contain pr-1">
+      <ul data-testid="cliente-tarefas-rolagem" className="mt-1 divide-y divide-white/[0.06]">
         {shown.map((t, i) => {
           const w = waitingInfo(t, now), open = openId === t.id, late = !!t.due_date && t.due_date < todayIso;
           const bar = late ? "bg-rose-400" : w.waiting ? (w.kind === "equipe" ? "bg-violet" : "bg-amber") : "bg-violet";
