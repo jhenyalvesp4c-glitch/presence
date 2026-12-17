@@ -7,6 +7,7 @@ vi.mock("@/components/ClientCardParts", () => ({
   StepDoneButton: ({ taskId }: { taskId: string }) => <button data-testid={`concluir-${taskId}`} />,
 }));
 vi.mock("@/components/StageChip", () => ({ StageChip: ({ task }: { task: { id: string } }) => <span data-testid={`situacao-${task.id}`} /> }));
+vi.mock("@/components/TaskSubs", () => ({ TaskSubs: ({ task }: { task: { id: string } }) => <span data-testid={`subs-${task.id}`} /> }));
 import { ClientTaskList } from "@/components/ClientTaskList";
 
 const mk = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: `Tarefa ${id}`, description: null, category_id: null, priority: "media", due_date: null, due_time: null, done: false, done_at: null, position: 0, created_at: "2026-12-09T10:00:00Z", ...extra });
@@ -39,9 +40,8 @@ describe("ClientTaskList", () => {
     expect(screen.getAllByTestId("situacao-a")).toHaveLength(1);
     expect(screen.queryByTestId("aguardando")).toBeNull();
     expect(screen.getByText(/Venceu 01\/12/)).toBeTruthy();
-    expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(2);
-    fireEvent.click(screen.getByTestId("cliente-tarefas-mais"));
     expect(screen.getAllByTestId("cliente-tarefa")).toHaveLength(6);
+    expect(screen.getByTestId("cliente-tarefas-rolagem").className).toMatch(/max-h-/);
   });
 });
 
