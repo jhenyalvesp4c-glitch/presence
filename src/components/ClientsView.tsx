@@ -11,7 +11,9 @@ import { useMeeting } from "@/lib/data/meetings";
 import { toast } from "sonner";
 import { Briefcase, ClipboardCopy, Gavel, GraduationCap, ListChecks, MessagesSquare, Mic } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
-import { UserCheck } from "lucide-react";
+import { UserCheck, PauseCircle } from "lucide-react";
+import { PauseClient, fmtPause } from "@/components/PauseClient";
+import { pauseActive, useClientPauses } from "@/lib/data/client-pause";
 import { analysisToMarkdown } from "@/lib/meetings";
 import { Workflow, LayoutDashboard, Columns3, Hourglass, Maximize2, Minimize2, ChevronDown, Rows3, GripVertical, Building2, CalendarClock, Check, ArrowRight, Bell, ClipboardList, Copy, Eye, EyeOff, Download, FileText, FlaskConical, FolderOpen, KeyRound, LayoutGrid, Link2, List, Loader2, MoreHorizontal, Paperclip, Pencil, Plus, Rocket, Search, Send, Sparkles, Trash2, Undo2, Users, X } from "lucide-react";
 
@@ -152,7 +154,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   const peopleByClient = useMemo(() => { const m = new Map<string, Person[]>(); for (const x of peopleQ.data ?? []) (m.get(x.client_id) ?? m.set(x.client_id, []).get(x.client_id)!).push(x); return m; }, [peopleQ.data]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60_000); return () => clearInterval(t); }, []);
-  const waits = useTrainingWaits().data ?? new Map<string, string>();
+  const waits = useTrainingWaits().data ?? new Map<string, string>(), pausesQ = useClientPauses().data;
   const compCat = useCategories().data?.find((x) => x.slug === "comp")?.id, turmaIds = new Set((useTrainings().data ?? []).map((x) => x.taskId));
   const allTasks = useTasks().data ?? [], [visao, setVisao] = useState<Visao>("aresolver"), [modo, setModo] = useState<"painel" | "cartoes" | "compacto" | "quadro" | "fluxo">("painel"), [padrao, setPadrao] = useState(false), [ligarWa, setLigarWa] = useState(false);
   const photos = useClientPhotos(clients.map((c) => c.id)).data ?? {};
@@ -168,7 +170,8 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
   // o que fazer com cada cliente agora (uma frase) e em quais visões ele entra
   const actionBy = useMemo(() => new Map(clients.map((c) => { const mine = allTasks.filter((x) => x.client_id === c.id && !isFront(x)), su = setupBy.get(c.id); return [c.id, nextAction(mine, su, hoje, nowMs)] as const; })), [clients, allTasks, setupBy, hoje, nowMs]);
   const flagsBy = useMemo(() => new Map(clients.map((c) => [c.id, clientFlags(allTasks.filter((x) => x.client_id === c.id), setupBy.get(c.id), hoje, nowMs)] as const)), [clients, allTasks, setupBy, hoje, nowMs]);
-  const visaoCount = (v: Visao) => baseList(filtro, v === "emdia").filter((c) => inVisao(flagsBy.get(c.id)!, v)).length;
+  const pausedIds = useMemo(() => new Set([...(pausesQ ?? new Map<string, never>()).entries()].filter(([, p]) => pauseActive(p, hoje)).map(([id]) => id)), [pausesQ, hoje]);
+  const visaoCount = (v: Visao) => v === "pausados" ? clients.filter((c) => pausedIds.has(c.id) && (filtro === "todos" || c.status === filtro)).length : baseList(filtro, v === "emdia").filter((c) => !pausedIds.has(c.id) && inVisao(flagsBy.get(c.id)!, v)).length;
   useEffect(() => { try { const m = localStorage.getItem("orion.clientes.modo"); if (m === "painel" || m === "compacto" || m === "quadro" || m === "cartoes" || m === "fluxo") setModo(m); } catch { /* sem armazenamento */ } }, []);
   const [area, setArea] = useState<ClientArea>("suporte");
   useEffect(() => { try { const a = localStorage.getItem("orion.clientes.area"); if (a === "suporte" || a === "implantacao") setArea(a); } catch { /* sem armazenamento */ } }, []);
@@ -185,13 +188,16 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
     if (latch.current.f !== visao) latch.current = { f: visao, ids: new Set() };
     const keep = latch.current.ids;
     const list = clients.filter((c) => {
+      const isPaused = pausedIds.has(c.id);
+      if (visao === "pausados" && !only && !n) return isPaused && (filtro === "todos" || c.status === filtro);
+      if (isPaused && !only && !n) return false;
       const hit = only ? only.has(c.id) : !!n || inVisao(flagsBy.get(c.id)!, visao);
       if (hit && !only) keep.add(c.id);
       return (hit || (!only && keep.has(c.id))) && inArea(c.id, area) && (filtro === "todos" || c.status === filtro) && matchesTraining(trainFor.get(c.id)!, treino, periodo, hoje) && (!n || norm([c.name, c.contactName, c.segment, c.email, ...docs.filter((d) => d.clientId === c.id).map((d) => d.title)].join(" ")).includes(n));
     });
     const key = new Map(list.map((c) => [c.id, urgentKey(allTasks, c.id, hoje)] as const));
     return [...list].sort((a, b) => byUrgentThenName({ key: key.get(a.id) ?? null, name: a.name }, { key: key.get(b.id) ?? null, name: b.name }));
-  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo, area, setupBy, visao]);
+  }, [clients, filtro, q, docs, visao, flagsBy, stats, idsFilter, allTasks, hoje, trainFor, treino, periodo, area, setupBy, visao, pausedIds]);
   const open = demands.filter((d) => d.status !== "done").length, sum = summarize(clients, open);
   const saude = useMemo(() => {
     const last: Record<string, string> = {}, bump = (id: string, d: string | null | undefined) => { if (d && (!last[id] || d > last[id]!)) last[id] = d; };
@@ -330,7 +336,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-3 max-md:w-full md:order-2" data-testid="clientes-atencao">
             <div className="flex min-w-0 items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:flex-wrap" role="group" aria-label="Filtrar clientes pelo que preciso fazer">
-              {([["aresolver", "A resolver", ListChecks, "pink"], ["hoje", "Hoje", CalendarClock, "amber"], ["minhavez", "Minha vez", UserCheck, "cyan"], ["aguardcliente", "Aguardando cliente", Hourglass, "amber"], ["aguardequipe", "Aguardando equipe", Users, "violet"], ["todos", "Todos", null, ""], ["emdia", "Em dia", Check, "emerald"]] as const).map(([k, l, Ic, tn]) => (
+              {([["aresolver", "A resolver", ListChecks, "pink"], ["hoje", "Hoje", CalendarClock, "amber"], ["minhavez", "Minha vez", UserCheck, "cyan"], ["aguardcliente", "Aguardando cliente", Hourglass, "amber"], ["aguardequipe", "Aguardando equipe", Users, "violet"], ["todos", "Todos", null, ""], ["emdia", "Em dia", Check, "emerald"], ["pausados", "Pausados", PauseCircle, "violet"]] as const).map(([k, l, Ic, tn]) => (
                 <button key={k} onClick={() => setVisao(visao === k ? "aresolver" : k)} aria-pressed={visao === k} data-testid={`visao-${k}`} style={tn ? ({ "--glow": `var(--${tn})` } as CSSProperties) : undefined}
                   className={`group/v flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition duration-300 active:scale-95 ${visao === k ? "border-[color-mix(in_oklab,var(--glow,white)_55%,transparent)] bg-[color-mix(in_oklab,var(--glow,white)_14%,transparent)] text-foreground shadow-[0_0_18px_-8px_var(--glow,white)]" : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground"}`}>
                   {Ic && <Ic size={12} style={{ color: "var(--glow)" }} />}{l}<b className="font-display tabular-nums" style={visao === k || visaoCount(k) > 0 ? { color: tn ? "var(--glow)" : undefined } : undefined}>{visaoCount(k)}</b></button>))}
@@ -488,7 +494,7 @@ export function ClientsView({ projectId, projects, onSwitchProject }: { projectI
                               {nx && nx.id !== meet?.id && st.pending === 0 && <p className="truncate text-[0.68rem] text-muted-foreground" title={nx.title}>Próxima: <span className="text-foreground/80">{nx.title}</span> · {dateBR(nx.due_date!)}{nx.due_time ? ` ${nx.due_time.slice(0, 5)}` : ""}</p>}
                               {who.length > 0 && <p className="truncate text-[0.68rem] text-muted-foreground" data-testid="cliente-pessoas-resumo"><Users size={10} className="mr-1 inline" />{peopleLabel(who)}</p>}
                               {(!hasStep || c.projectId === ALOHA_PROJECT_ID) && !((setupBy.get(c.id)?.total ?? 0) > 0) && <CardNotes clientId={c.id} clientNote={c.notes} clientNoteAt={c.notesAt} />}
-                              <div className="flex"><QuickTask clientId={c.id} /></div>
+                              <div className="flex flex-wrap items-center gap-2"><QuickTask clientId={c.id} /><PauseClient clientId={c.id} pause={pausedIds.has(c.id) ? pausesQ?.get(c.id) : undefined} todayIso={hoje} onChanged={() => latch.current.ids.delete(c.id)} />{pausedIds.has(c.id) && <span className="text-[0.68rem] text-violet" data-testid="cliente-pausado">Pausado {pausesQ?.get(c.id)?.until ? `até ${fmtPause(pausesQ.get(c.id)!.until!)}` : "até você retomar"}</span>}</div>
                             </div>);
                         })()}
                       </div>

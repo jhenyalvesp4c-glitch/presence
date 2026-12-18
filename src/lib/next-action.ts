@@ -3,7 +3,7 @@ import { isMyTurn, stageOf } from "@/lib/task-stage";
 import { waitingInfo } from "@/lib/waiting";
 
 export type ActionKind = "atrasada" | "cobrar" | "hoje" | "implantar" | "aguardando" | "tarefa" | "emdia";
-export type Visao = "todos" | "aresolver" | "aguardcliente" | "aguardequipe" | "hoje" | "minhavez" | "implantando" | "suporte" | "aguardando" | "emdia";
+export type Visao = "todos" | "aresolver" | "aguardcliente" | "aguardequipe" | "hoje" | "minhavez" | "implantando" | "suporte" | "aguardando" | "emdia" | "pausados";
 type Tk = { id: string; title: string; done: boolean; due_date?: string | null | undefined; waiting_since?: string | null | undefined; waiting_days?: number | null | undefined; waiting_note?: string | null | undefined; waiting_kind?: string | null | undefined; waiting_log?: unknown; stage?: "verificar" | "enviar" | "retornar" | null | undefined };
 type Su = { total: number; finished: number; next: string | null; chase: { requested: boolean; due: boolean; kind: "cliente" | "equipe" } };
 export type NextAction = { kind: ActionKind; label: string; detail: string };
@@ -41,7 +41,7 @@ export function clientFlags(tasks: Tk[], setup: Su | undefined, todayIso: string
   const aresolver = open.some((t) => !waitKind(t)), aguardcliente = open.some((t) => waitKind(t) === "cliente"), aguardequipe = open.some((t) => waitKind(t) === "equipe");
   return { hoje, aresolver, aguardcliente, aguardequipe, minhavez, implantando: impl, suporte, aguardando, emdia: !hoje && !impl && !suporte };
 }
-export const inVisao = (f: Flags, v: Visao): boolean => v === "todos" || f[v];
+export const inVisao = (f: Flags, v: Visao): boolean => v === "todos" || (v !== "pausados" && f[v]);
 
 /** Tom (variável de cor) de cada tipo de ação: sempre o mesmo, para entender o card pela cor. */
 export const ACTION_TONE: Record<ActionKind, string> = { atrasada: "destructive", cobrar: "amber", hoje: "amber", implantar: "violet", aguardando: "cyan", tarefa: "pink", emdia: "emerald" };
