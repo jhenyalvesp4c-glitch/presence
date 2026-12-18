@@ -3,6 +3,7 @@ import { ChevronDown, Clock, ListChecks } from "lucide-react";
 import { CardNotes, StepDoneButton } from "@/components/ClientCardParts";
 import { StageChip } from "@/components/StageChip";
 import { TaskSubs } from "@/components/TaskSubs";
+import { LastUpdate, TaskTimeline } from "@/components/TaskTimeline";
 import { waitingInfo } from "@/lib/waiting";
 import type { Task } from "@/lib/types";
 
@@ -38,10 +39,11 @@ export function ClientTaskList({ tasks, clientId, clientNote, clientNoteAt, toda
                 <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(open ? null : t.id); }} aria-expanded={open} aria-label={open ? "Ver menos" : "Ver mais"} data-testid="cliente-tarefa-seta" className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-foreground active:scale-90"><ChevronDown size={14} aria-hidden className={`transition-transform duration-300 ${open ? "rotate-180 text-violet" : ""}`} /></button>
                 <StepDoneButton taskId={t.id} title={t.title} askWho={askWho(t)} />
               </div>
-              <div className="px-3 pb-1.5"><StageChip task={t} onMoved={onMoved} /><TaskSubs task={t} /></div>
+              <div className="px-3 pb-1.5"><StageChip task={t} onMoved={onMoved} /><LastUpdate taskId={t.id} /><TaskSubs task={t} /></div>
               <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden">
                   {open && <div className="space-y-1 px-3 pb-3" data-testid="cliente-tarefa-detalhe" onClick={(e) => e.stopPropagation()}>
+                    <TaskTimeline taskId={t.id} onMoved={onMoved} />
                     <CardNotes task={t} clientId={clientId} clientNote={clientNote} clientNoteAt={clientNoteAt} only="task" taskLabel="Aviso da tarefa" />
                     <p className="pt-1 text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground/70">Criada em {fmt(t.created_at)}</p>
                   </div>}
