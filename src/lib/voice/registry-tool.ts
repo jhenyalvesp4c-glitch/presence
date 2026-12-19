@@ -111,7 +111,7 @@ export async function runRegistryTool(args: Record<string, unknown>): Promise<R>
       };
       const novo = (must(await supabase.from("clients").insert(row).select("id")) as { id: string }[])[0]!;
       let passos = 0;
-      if (args["com_roteiro"] !== false) passos = await seedSetup(novo.id, proj.id).catch(() => 0);
+      if (args["com_roteiro"] === true) passos = await seedSetup(novo.id, proj.id).catch(() => 0);
       return { result: { ok: true, acao: "cliente criado", cliente: nome, dossie_criado: criouDossie, passos_do_roteiro: passos } };
     }
 

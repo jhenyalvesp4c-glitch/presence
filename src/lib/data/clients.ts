@@ -136,10 +136,7 @@ export async function importDossiersAsClients(projectId: string, dossiers: { id:
   const have = new Set((must(await supabase.from("clients").select("dossier_id").eq("project_id", projectId).not("dossier_id", "is", null)) as { dossier_id: string }[]).map((r) => r.dossier_id));
   const rows = dossiers.filter((d) => !have.has(d.id)).map((d) => ({ project_id: projectId, dossier_id: d.id, name: d.name.trim().slice(0, 160), status: "ativo" }));
   if (rows.length) {
-    const made = must(await supabase.from("clients").insert(rows).select("id")) as { id: string }[];
-    const { seedSetup } = await import("./client-setup"); // todo cliente novo já nasce com o roteiro padrão
-    const { createDefaultTasks } = await import("./client-default-tasks"); // e as tarefas padrão (editáveis)
-    for (const m of made) { await seedSetup(m.id, projectId).catch(() => 0); await createDefaultTasks(m.id).catch(() => 0); }
+    must(await supabase.from("clients").insert(rows).select("id")); // cliente novo nasce sem implantação nem tarefas: a implantação é criada só quando a usuária pedir
   }
   return rows.length;
 }

@@ -727,7 +727,7 @@ function MeetingsTab({ client, meets, tasks, acts, err }: { client: Client; meet
     if (busy || !data) return; setBusy(true);
     try {
       await scheduleClientMeeting({ clientId: client.id, clientName: client.name, projectId: client.projectId, dossierId: client.dossierId, compId, kind: tipo, title: titulo.trim() || (tipo === "treinamento" ? trainingTitle(client.name) : `Reunião — ${client.name}`), date: data, time: hora, place: local, notes: notas, remind: lembrar, ...(editId ? { id: editId } : {}) });
-      void qc.invalidateQueries({ queryKey: ["tasks"] }); void qc.invalidateQueries({ queryKey: ["schedule"] }); void qc.invalidateQueries({ queryKey: ["trainings"] });
+      void qc.invalidateQueries({ queryKey: ["tasks"] }); void qc.invalidateQueries({ queryKey: ["schedule"] }); void qc.invalidateQueries({ queryKey: ["trainings"] }); void qc.invalidateQueries({ queryKey: ["meeting-board"] });
       toast.success(editId ? "Atualizado" : tipo === "treinamento" ? "Treinamento agendado" : "Reunião agendada", { description: tipo === "treinamento" ? "Aparece nas Tarefas, no Calendário e em Turmas." : "Aparece nas Tarefas e no Calendário." }); limpar();
     } catch (e) { err(e); } finally { setBusy(false); }
   };

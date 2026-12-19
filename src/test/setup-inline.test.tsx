@@ -8,7 +8,7 @@ const steps = [mk("a", "Acessos e usuários", 0, 0, { chaseDays: 1, chaseMsg: "O
 const mutate = vi.fn(), m = () => ({ mutate, isPending: false });
 vi.mock("@/lib/data/client-setup", () => ({
   useClientSetup: () => ({ data: steps, isPending: false, isError: false, isSuccess: true }),
-  useSetupActions: () => ({ seed: m(), syncMissing: m(), switchPlaybook: m(), setStatusMany: m(), setStatus: m(), setNote: m(), addStep: m(), rename: m(), setHint: m(), move: m(), renamePhase: m(), removePhase: m(), addPhase: m(), remove: m(), chase: m(), request: m(), receive: m(), unchase: m(), unrequest: m(), setChase: m() }),
+  useSetupActions: () => ({ clear: m(), seed: m(), syncMissing: m(), switchPlaybook: m(), setStatusMany: m(), setStatus: m(), setNote: m(), addStep: m(), rename: m(), setHint: m(), move: m(), renamePhase: m(), removePhase: m(), addPhase: m(), remove: m(), chase: m(), request: m(), receive: m(), unchase: m(), unrequest: m(), setChase: m() }),
 }));
 vi.mock("@/lib/data/setup-templates", () => ({ useSetupTemplate: () => ({ data: { phases: [], custom: false }, isPending: false }), useSetupTemplateActions: () => ({ save: m() }) }));
 vi.mock("@/lib/data/setup-playbooks", () => ({ useSetupPlaybooks: () => ({ data: [] }) }));
@@ -33,6 +33,18 @@ describe("Implantação direto na ficha", () => {
     expect(mutate).toHaveBeenCalledWith("a", expect.anything());
     fireEvent.click(screen.getByTestId("passo-check-b"));
     expect(mutate).toHaveBeenCalledWith({ id: "b", status: "done" }, expect.anything());
+  });
+
+  it("remove a implantação inteira só depois de confirmar", async () => {
+    const { SetupSummary } = await import("@/components/SetupGuide");
+    render(<SetupSummary clientId="c1" projectId="p" />);
+    mutate.mockClear();
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fireEvent.click(screen.getByTestId("remover-implantacao"));
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("remover-implantacao"));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    ask.mockRestore();
   });
 
   it("mostra o card Agora, a trilha de etapas e filtra os passos", async () => {

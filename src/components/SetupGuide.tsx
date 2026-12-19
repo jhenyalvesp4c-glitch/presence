@@ -3,7 +3,7 @@
  * Cada passo abre ali mesmo: como fazer, situação, solicitação/cobranças, anotações.
  */
 import { copyText } from "@/lib/clipboard";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowDown, ArrowUp, Bell, Check, ChevronDown, Copy, Lightbulb, Loader2, MapPin, Pencil, Play, Plus, Rocket, Sparkles, ToggleRight, Trash2, Trophy, X } from "lucide-react";
 
@@ -118,9 +118,6 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
   const ordered = useMemo(() => [...steps].sort((a, b) => a.phaseIndex - b.phaseIndex || a.position - b.position), [steps]);
   const [filter, setFilter] = useState<Filter>("all"), [openStep, setOpenStep] = useState<string | null>(null), [phases, setPhases] = useState<Record<string, boolean>>({}), [adding, setAdding] = useState<Record<string, string>>({});
   const [renaming, setRenaming] = useState<string | null>(null), [phaseName, setPhaseName] = useState(""), [newPhase, setNewPhase] = useState<string | null>(null);
-  // cliente sem roteiro (recém-criado ou importado): já cria a partir do padrão do projeto, sem precisar clicar
-  const tried = useRef(false);
-  useEffect(() => { if (q.isSuccess && steps.length === 0 && !tried.current && !tpl.isPending) { tried.current = true; acts.seed.mutate(undefined, { onError: () => undefined }); } }, [q.isSuccess, steps.length, tpl.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isPending) return <p className="py-6 text-center text-sm text-muted-foreground"><Loader2 size={14} className="mr-2 inline animate-spin" />Carregando…</p>;
   if (q.isError) return <p className="py-4 text-center text-sm text-muted-foreground">Não consegui carregar a implantação agora.</p>;
   if (steps.length === 0 && acts.seed.isPending) return <p className="py-6 text-center text-sm text-muted-foreground"><Loader2 size={14} className="mr-2 inline animate-spin" />Montando o roteiro do projeto…</p>;
@@ -154,6 +151,7 @@ export function SetupSummary({ clientId, projectId }: { clientId: string; client
         <div className="min-w-0 flex-1"><p className="mono-caps">Implantação</p><p className="font-display text-base font-semibold">{prog.finished} de {prog.total} passos</p>{prog.next ? <p className="truncate text-xs text-muted-foreground">Próximo: {prog.next.title}</p> : <p className="text-xs text-emerald">Tudo concluído</p>}</div>
         <button onClick={() => { if (!window.confirm("Usar o roteiro deste cliente como padrão do projeto? Os próximos clientes começam com estas etapas, passos e \"como fazer\" (sem status nem anotações).")) return; tplActs.save.mutate(templateFromSteps(steps), { onSuccess: () => toast.success("Padrão do projeto salvo. Os próximos clientes já começam com ele."), onError: (e) => toast.error(`Não consegui salvar o padrão: ${(e as Error).message}`) }); }} disabled={tplActs.save.isPending} data-testid="implantacao-salvar-padrao" title="Usar o roteiro deste cliente como padrão do projeto" className="group/pad flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.7rem] text-violet/80 ring-1 ring-violet/25 transition duration-300 hover:text-violet hover:ring-violet/60 hover:shadow-[0_0_18px_-6px_var(--violet)] disabled:opacity-50"><Sparkles size={11} /> Padrão</button>
       </div>
+      <div className="flex justify-end"><button type="button" data-testid="remover-implantacao" disabled={acts.clear.isPending} onClick={() => { if (window.confirm("Remover a implantação deste cliente? Os passos e anotações da implantação serão apagados. O cliente e as tarefas continuam.")) acts.clear.mutate(undefined, { onSuccess: () => toast.success("Implantação removida"), onError: err }); }} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[0.68rem] text-muted-foreground transition hover:border-rose-400/50 hover:text-rose-300"><Trash2 size={11} />Remover implantação</button></div>
       {pbs.length > 0 && <label className="group/rot relative flex items-center gap-3 border-b border-white/[0.08] pb-2 text-xs transition hover:border-violet/50 focus-within:border-violet/70" data-testid="implantacao-roteiro"><span className="mono-caps !text-[0.58rem]">Roteiro</span><span aria-hidden className="h-1 w-1 rounded-full bg-[var(--violet)] shadow-[0_0_8px_var(--violet)]" />
         <select value={curPb ?? ""} disabled={acts.switchPlaybook.isPending} onChange={(e) => { const to = e.target.value || null; if (!window.confirm("Trocar o roteiro deste cliente? O andamento dos passos que existem nos dois é mantido; passos antigos que ninguém mexeu saem.")) return; acts.switchPlaybook.mutate(to, { onSuccess: () => toast.success("Roteiro trocado"), onError: err }); }} aria-label="Roteiro de implantação do cliente" className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent text-[0.8rem] font-medium text-foreground outline-none"><option value="">Padrão do projeto</option>{pbs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <ChevronDown size={12} className="shrink-0 text-muted-foreground transition group-hover/rot:text-violet" /></label>}

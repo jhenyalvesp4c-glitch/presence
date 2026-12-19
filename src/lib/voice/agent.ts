@@ -218,7 +218,7 @@ export const TOOLS = [
     descricao: { type: "string" }, prazo: { type: "string", description: "AAAA-MM-DD" }, status: { type: "string" },
     segmento: { type: "string" }, contato: { type: "string" }, email: { type: "string" }, telefone: { type: "string" }, plano: { type: "string" }, valor_mensal: { type: "number" }, observacoes: { type: "string" },
     texto: { type: "string", description: "registrar_contato: o que aconteceu." }, data: { type: "string", description: "AAAA-MM-DD, opcional." },
-    com_roteiro: { type: "boolean", description: "cliente criar: false para não aplicar o roteiro padrão (padrão: aplica)." },
+    com_roteiro: { type: "boolean", description: "cliente criar: true só se a usuária pedir a implantação (padrão: cria o cliente sem implantação)." },
     confirmado: { type: "boolean", description: "true só depois de ela confirmar a exclusão." },
   }, required: ["entidade", "acao"] }),
   fn("gravar_reuniao", "COMEÇA a gravar uma reunião, entrevista, treinamento ou conversa livre: abre a página de Reuniões e a gravação começa sozinha assim que esta conversa por voz termina (para não gravar a sua fala). Diga em uma frase: 'Abrindo as reuniões, a gravação começa já. Quando acabar, toque em finalizar que eu organizo tudo.' Não dá para parar a gravação por voz: ela termina no botão Finalizar.", { type: "object", properties: {
