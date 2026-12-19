@@ -78,4 +78,13 @@ describe("cobrança em etapa sem cobrança configurada", () => {
     fireEvent.click(screen.getByTestId("solicitei-confirmar"));
     expect(onRequest).toHaveBeenCalledWith("equipe", "", 3);
   });
+  it("o Espaço digitado no motivo não vaza para o card (que usa Espaço para abrir a ficha)", () => {
+    const parentKey = vi.fn((e: React.KeyboardEvent) => { if (e.key === " ") e.preventDefault(); });
+    render(<div onKeyDown={parentKey}><ChaseLine {...props({ chase: { ...base, requested: false } })} /></div>);
+    fireEvent.click(screen.getByTestId("solicitei"));
+    const input = screen.getByTestId("cobranca-motivo");
+    const notPrevented = fireEvent.keyDown(input, { key: " " });
+    expect(notPrevented).toBe(true);
+    expect(parentKey).not.toHaveBeenCalled();
+  });
 });

@@ -106,7 +106,7 @@ function RequestBox({ chase, onRequest, onSaveMsg, busy, askDays }: { chase: Cha
           {onSaveMsg && <MsgEditor msg={chase.msg} onSave={onSaveMsg} />}
         </div>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (askDays) onRequest(pick, reason.trim(), Number(days)); else onRequest(pick, reason.trim()); setPick(null); setReason(""); }} className="space-y-1.5" data-testid="cobranca-motivo-form" style={{ animation: "fin-rise .25s both" }}>
+        <form onKeyDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (askDays) onRequest(pick, reason.trim(), Number(days)); else onRequest(pick, reason.trim()); setPick(null); setReason(""); }} className="space-y-1.5" data-testid="cobranca-motivo-form" style={{ animation: "fin-rise .25s both" }}>
           <p className={`text-[0.66rem] font-semibold ${pick === "equipe" ? "text-violet" : "text-cyan"}`}>{pick === "equipe" ? "Aguardando a equipe" : "Aguardando o cliente"}</p>
           <input value={reason} onChange={(e) => setReason(e.target.value.slice(0, 140))} autoFocus data-testid="cobranca-motivo" aria-label="Motivo (opcional)" placeholder={pick === "equipe" ? "Motivo (opcional). Ex.: não estou no grupo" : "Motivo (opcional). Ex.: aguardando os nomes"} className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs outline-none placeholder:text-muted-foreground/50 focus:border-cyan/50" />
           {askDays && <label className="flex items-center gap-2 text-[0.66rem] text-muted-foreground">Cobrar em
